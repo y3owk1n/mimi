@@ -23,11 +23,11 @@ if useZip then
       {
         "aarch64-darwin" = {
           url = "https://github.com/y3owk1n/mimi/releases/download/v${version}/mimi-darwin-arm64.zip";
-          sha256 = "sha256-GRCQIzMYYZgNodjxQZstdlopUAJv2WdRpk3EdeDzQWI=";
+          sha256 = "sha256-kmCiCDltXW8q5MYx2wJWHjpibzt9Mi3lnuSr4ckUAIw=";
         };
         "x86_64-darwin" = {
           url = "https://github.com/y3owk1n/mimi/releases/download/v${version}/mimi-darwin-amd64.zip";
-          sha256 = "sha256-tqM4aqAvuErZlz4KUoB3D4OeV3widiZzzXTpueOSuC4=";
+          sha256 = "sha256-4qSAN4FbE3cR3+WaL40pybgjQGZLa7zN+C6VTRm+cSY=";
         };
       }
       .${stdenv.hostPlatform.system} or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
