@@ -318,7 +318,9 @@ func (w *appWorker) run() {
 					// it, so the window ends at its finish, not where it
 					// stalled. It does so even when the failed step was the
 					// finish.
+					wrote = time.Now()
 					err = w.stepper.StepWindowFrame(windowID, window.finish)
+					report.Slowest = max(report.Slowest, time.Since(wrote))
 					report.Frames++
 
 					// The client got its answer when the windows started
