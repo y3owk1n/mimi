@@ -376,6 +376,7 @@ func setupEventPipeline(
 	// the tiling engine while the button is down.
 	tiler.SetMouse(native.LeftMouseButtonDown)
 	tiler.SetModifiers(native.ModifierKeys)
+	tiler.SetMissionControl(native.MissionControlActive)
 
 	zone := dropzone.New(
 		tiler,
