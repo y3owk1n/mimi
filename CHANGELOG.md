@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.22.2](https://github.com/y3owk1n/mimi/compare/v0.22.1...v0.22.2) (2026-12-06)
+
+
+### Bug Fixes
+
+* **tiling:** let a slow app finish its animation without a second layout ([#459](https://github.com/y3owk1n/mimi/issues/459)) ([b0df83d](https://github.com/y3owk1n/mimi/commit/b0df83d1423a71140b94f6df30b12915411f16ee))
+* **tiling:** wait for Mission Control to close before tiling ([#457](https://github.com/y3owk1n/mimi/issues/457)) ([b701d74](https://github.com/y3owk1n/mimi/commit/b701d749cd5890758b1e9bcb4053ba7a245ecbb9))
+
 ## [0.22.1](https://github.com/y3owk1n/mimi/compare/v0.22.0...v0.22.1) (2026-11-30)
 
 
