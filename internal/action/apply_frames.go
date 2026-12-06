@@ -307,6 +307,28 @@ func (e *Executor) ApplyFrames(args ApplyFramesArgs) error {
 	return framesError(failures, len(args.Frames))
 }
 
+// WaitForFrames blocks until every window an animated apply_frames set
+// moving has landed, or timeout passes. It reports when the last one
+// landed, and whether every one has. A timeout of 0 asks without waiting.
+// With no animation run yet, it reports the zero time as landed.
+func (e *Executor) WaitForFrames(timeout time.Duration) (time.Time, bool) {
+	e.animationMu.Lock()
+	animation := e.animation
+	e.animationMu.Unlock()
+
+	if animation == nil {
+		return time.Time{}, true
+	}
+
+	return animation.wait(timeout)
+}
+
+// WaitForFrames is Executor.WaitForFrames on the desktop mimi is running
+// on.
+func WaitForFrames(timeout time.Duration) (time.Time, bool) {
+	return defaultExecutor.WaitForFrames(timeout)
+}
+
 // framesError is apply_frames' error for the frames that did not land, nil
 // when every one did.
 func framesError(failures []string, total int) error {

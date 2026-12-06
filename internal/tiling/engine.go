@@ -38,6 +38,15 @@ type Desktop interface {
 	Focus(number uint32) error
 }
 
+// lander is a Desktop that can tell when the windows an animated Apply
+// set moving have landed. WaitLanded blocks until they have, or timeout
+// passes, and reports when the last one landed and whether every one has.
+// On a Desktop without it, the engine assumes the windows land within
+// twice the animation's length.
+type lander interface {
+	WaitLanded(timeout time.Duration) (time.Time, bool)
+}
+
 // Serializer runs fn where the desktop is safe to drive. The daemon hands in
 // the IPC server's action worker, so a pass never interleaves with an action
 // arriving over the socket; nil runs fn where it stands.
@@ -215,6 +224,11 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 // defaultResizeGrace covers the router's resize debounce plus an
 // application's own settling after a write.
 const defaultResizeGrace = time.Second
+
+// landingLimit is how long the read-back after an animated apply waits for
+// the windows to land. If an application answers no step for that long,
+// the engine reads its windows where they are.
+const landingLimit = 5 * time.Second
 
 // missionControlRecheck is how often the engine checks whether Mission
 // Control has closed while a pass waits for it. The borders check at the
@@ -1952,7 +1966,7 @@ func (e *Engine) userDragged() (string, []uint32) {
 		return EventRelayout, nil
 	}
 
-	if time.Since(e.appliedAt) < e.resizeGrace {
+	if e.ownWriteLocked() {
 		e.rememberFrames(windows, false)
 
 		return "", nil
@@ -2035,6 +2049,26 @@ func (e *Engine) draggedLocked(windows action.WindowsInfo) (string, []uint32) {
 // read.
 const confirmRefusal = 500 * time.Millisecond
 
+// ownWriteLocked reports whether the windows' frames are still the
+// engine's own write landing. They are within the grace after an apply.
+// An animation outlasts that grace when an application is slow to answer
+// a step. So they also are while any window is still on its way, and
+// within the grace after the last one landed. The caller holds the lock.
+func (e *Engine) ownWriteLocked() bool {
+	if time.Since(e.appliedAt) < e.resizeGrace {
+		return true
+	}
+
+	lander, ok := e.desktop.(lander)
+	if !ok {
+		return false
+	}
+
+	landedAt, landed := lander.WaitLanded(0)
+
+	return !landed || time.Since(landedAt) < e.resizeGrace
+}
+
 // rememberLater reads back where the windows the engine placed actually
 // are, and keeps that. Nothing in the pass needs the answer, so the read
 // runs after the pass has returned rather than holding it, and it keeps
@@ -2055,9 +2089,14 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 
 	e.background.Go(func() {
 		// An animated apply returns as the windows set off, so the read
-		// waits for them to land.
+		// waits for them to land. An application slow to answer a step
+		// lands its windows late, and the read waits for that too.
 		if settle := e.animationSettle(); settle > 0 {
 			time.Sleep(settle)
+
+			if lander, ok := e.desktop.(lander); ok {
+				lander.WaitLanded(landingLimit)
+			}
 		}
 
 		windows, err := e.readWindows(titles)

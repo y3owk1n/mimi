@@ -25,6 +25,11 @@ type steppingDesktop struct {
 	writtenOn int
 	reports   []action.StepReport
 	landed    chan action.StepReport
+	// fail picks the steps that fail without being written, as when their
+	// application answers too late. It is given each step's number, counted
+	// from 1 across every window, and its frame. nil fails none.
+	fail    func(step int, frame geometry.Rect) bool
+	stepped int
 }
 
 func newSteppingDesktop() *steppingDesktop {
@@ -53,12 +58,18 @@ func (d *steppingDesktop) SetWindowFrame(windowID action.WindowID, frame geometr
 	return d.fakeDesktop.SetWindowFrame(windowID, frame)
 }
 
-func (d *steppingDesktop) StepWindowFrame(id action.WindowID, frame geometry.Rect) error {
+func (d *steppingDesktop) StepWindowFrame(windowID action.WindowID, frame geometry.Rect) error {
 	d.mu.Lock()
-	d.steps[id] = append(d.steps[id], frame)
+	d.stepped++
+	failed := d.fail != nil && d.fail(d.stepped, frame)
+	d.steps[windowID] = append(d.steps[windowID], frame)
 	d.mu.Unlock()
 
-	return d.SetWindowFrame(id, frame)
+	if failed {
+		return derrors.New(derrors.CodeAccessibilityFailed, "failed to set window position")
+	}
+
+	return d.SetWindowFrame(windowID, frame)
 }
 
 func (d *steppingDesktop) FinishSteps(report action.StepReport) {
@@ -224,6 +235,114 @@ func TestExecutor_ApplyFrames_StepsEveryWindowHomeInTheBackground(t *testing.T) 
 
 	if writtenOn != 0 {
 		t.Errorf("%d frames written with the enhanced interface on, want 0", writtenOn)
+	}
+}
+
+func TestExecutor_WaitForFrames_ReturnsOnceTheWindowsLand(t *testing.T) {
+	t.Parallel()
+
+	desktop := newSteppingDesktop()
+	executor := action.NewExecutor(desktop)
+
+	if _, landed := executor.WaitForFrames(0); !landed {
+		t.Fatal("WaitForFrames reported a window on its way before any animation")
+	}
+
+	animation := action.Animation{DurationMS: 60, Easing: linearEasing}
+	target := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 300, Y: 25, Width: 640, Height: 1055},
+	}
+
+	started := time.Now()
+
+	err := executor.ExecuteCommand(animatedApplyFramesCommand(&animation, target))
+	if err != nil {
+		t.Fatalf("ExecuteCommand(apply_frames) error = %v, want nil", err)
+	}
+
+	if _, landed := executor.WaitForFrames(0); landed {
+		t.Error("WaitForFrames(0) reported landed as the window set off")
+	}
+
+	landedAt, landed := executor.WaitForFrames(2 * time.Second)
+	if !landed {
+		t.Fatal("WaitForFrames timed out, want the window landed")
+	}
+
+	if landedAt.Before(started.Add(60 * time.Millisecond)) {
+		t.Errorf("landed %s after the apply, want after the animation", landedAt.Sub(started))
+	}
+
+	if got := desktop.frameOf(0); got != rectOf(target.Frame) {
+		t.Errorf("window landed at %+v, want %+v", got, rectOf(target.Frame))
+	}
+}
+
+func TestExecutor_ApplyFrames_SendsAWindowWhoseStepFailedOnToItsFinish(t *testing.T) {
+	t.Parallel()
+
+	target := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 300, Y: 25, Width: 640, Height: 1055},
+	}
+	finish := rectOf(target.Frame)
+
+	for _, testCase := range []struct {
+		name string
+		fail func(step int, frame geometry.Rect) bool
+	}{
+		{
+			name: "a step on the way",
+			fail: func(step int, _ geometry.Rect) bool { return step == 2 },
+		},
+		{
+			name: "the first write of the finish",
+			fail: func() func(int, geometry.Rect) bool {
+				failed := false
+
+				return func(_ int, frame geometry.Rect) bool {
+					if frame != finish || failed {
+						return false
+					}
+
+					failed = true
+
+					return true
+				}
+			}(),
+		},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := newSteppingDesktop()
+			desktop.fail = testCase.fail
+			animation := action.Animation{DurationMS: 60, Easing: linearEasing}
+
+			err := action.NewExecutor(desktop).
+				ExecuteCommand(animatedApplyFramesCommand(&animation, target))
+			if err != nil {
+				t.Fatalf("ExecuteCommand(apply_frames) error = %v, want nil", err)
+			}
+
+			desktop.waitLanded(t, 1)
+
+			if got := desktop.frameOf(0); got != finish {
+				t.Errorf("window landed at %+v after a failed step, want %+v", got, finish)
+			}
+
+			desktop.mu.Lock()
+			failed := desktop.reports[0].Failed
+			desktop.mu.Unlock()
+
+			if failed != 0 {
+				t.Errorf(
+					"report counted %d failed windows, want 0 once the finish was written",
+					failed,
+				)
+			}
+		})
 	}
 }
 
