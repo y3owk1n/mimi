@@ -95,6 +95,58 @@ func TestEngine_Run_HoldsAPassWhileMissionControlIsUp(t *testing.T) {
 	waitForCount(t, desktop, 2)
 }
 
+// TestEngine_Run_RemembersNoThumbnailFrame pins that the engine does not
+// store a thumbnail frame as the window's placed frame. A resize event
+// arrives while Mission Control is up, within the resize grace after a
+// pass. If the engine stored the thumbnail frame, the next event after
+// Mission Control closes would take the window's real frame for a user's
+// resize and run a pass.
+func TestEngine_Run_RemembersNoThumbnailFrame(t *testing.T) {
+	t.Parallel()
+
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 300 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout:         `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 800, height: 800}}]}'`,
+	}, "/bin/sh")
+
+	var mcUp atomic.Bool
+
+	engine.SetMissionControl(mcUp.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	// The engine reads back the startup pass's frames first. Mission
+	// Control then opens within the resize grace.
+	waitForCount(t, desktop, 1)
+	time.Sleep(50 * time.Millisecond)
+
+	mcUp.Store(true)
+	desktop.drag(-300)
+
+	sub <- events.Event{Kind: events.WindowResize, PID: 10}
+
+	time.Sleep(engine.resizeGrace)
+	desktop.drag(300)
+	mcUp.Store(false)
+	time.Sleep(300 * time.Millisecond)
+
+	sub <- events.Event{Kind: events.WindowResize, PID: 10}
+
+	time.Sleep(300 * time.Millisecond)
+
+	if applies := desktop.count(); applies != 1 {
+		t.Fatalf("laid out %d times after Mission Control closed, want none", applies-1)
+	}
+}
+
 // waitForCount waits for the desktop to have been written count times.
 func waitForCount(t *testing.T, desktop *snappingDesktop, count int) {
 	t.Helper()
