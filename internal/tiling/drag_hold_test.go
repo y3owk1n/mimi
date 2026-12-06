@@ -57,6 +57,44 @@ func TestEngine_Run_WaitsForTheMouseBeforeLayingOutADrag(t *testing.T) {
 	waitForCount(t, desktop, 2)
 }
 
+// TestEngine_Run_HoldsAPassWhileMissionControlIsUp pins that an event
+// raised while Mission Control is up runs no pass until it closes, and
+// then runs one.
+func TestEngine_Run_HoldsAPassWhileMissionControlIsUp(t *testing.T) {
+	t.Parallel()
+
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, nil)
+	engine.Update(config.TilingConfig{
+		Enabled:     true,
+		DebounceMS:  10,
+		TimeoutSecs: 5,
+		Layout:      `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 800, height: 800}}]}'`,
+	}, "/bin/sh")
+
+	var mcUp atomic.Bool
+
+	engine.SetMissionControl(mcUp.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop, 1)
+	mcUp.Store(true)
+
+	sub <- events.Event{Kind: events.AppActivate, PID: 10}
+
+	time.Sleep(300 * time.Millisecond)
+
+	if applies := desktop.count(); applies != 1 {
+		t.Fatalf("laid out %d times while Mission Control was up, want none", applies-1)
+	}
+
+	mcUp.Store(false)
+	waitForCount(t, desktop, 2)
+}
+
 // waitForCount waits for the desktop to have been written count times.
 func waitForCount(t *testing.T, desktop *snappingDesktop, count int) {
 	t.Helper()

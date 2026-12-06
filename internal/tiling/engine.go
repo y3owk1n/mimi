@@ -139,6 +139,9 @@ type Engine struct {
 	// mouseDown reports whether the left button is held, which is when a
 	// settled drag is still going on; nil never is.
 	mouseDown func() bool
+	// missionControl reports whether Mission Control or App Expose is up.
+	// No pass runs while it is. nil never is.
+	missionControl func() bool
 	// applied is where every window the engine last wrote actually landed,
 	// read back rather than as requested, keyed by window number; and
 	// appliedAt is when. Together they tell the engine's own resizes from
@@ -212,6 +215,11 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 // defaultResizeGrace covers the router's resize debounce plus an
 // application's own settling after a write.
 const defaultResizeGrace = time.Second
+
+// missionControlRecheck is how often the engine checks whether Mission
+// Control has closed while a pass waits for it. The borders check at the
+// same interval.
+const missionControlRecheck = 200 * time.Millisecond
 
 // samePoint is how far two frames may differ and still be the same
 // placement: macOS stores frames in whole points, and rounds.
@@ -334,6 +342,17 @@ func (e *Engine) SetMouse(down func() bool) {
 	defer e.mu.Unlock()
 
 	e.mouseDown = down
+}
+
+// SetMissionControl names the function that reports whether Mission
+// Control or App Expose is up. While it is, Accessibility reports each
+// window's thumbnail frame instead of its real one, so the engine holds
+// every pass until it closes.
+func (e *Engine) SetMissionControl(active func() bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.missionControl = active
 }
 
 // SetModifiers names the function that reports the modifier keys held. The
@@ -493,14 +512,16 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 		// nothing. The engine's own writes echo back as drags, and so do
 		// the windows a space switch slides.
 		asked *Event
+		// holding is whether the pending pass is waiting for Mission
+		// Control to close.
+		holding bool
 	)
 
-	arm := func(event Event) {
+	arm := func(event Event, delay time.Duration) {
 		pending = event
 
-		settle := e.settleWindow()
 		if timer == nil {
-			timer = time.NewTimer(settle)
+			timer = time.NewTimer(delay)
 			fire = timer.C
 
 			return
@@ -513,7 +534,7 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 			}
 		}
 
-		timer.Reset(settle)
+		timer.Reset(delay)
 	}
 
 	for {
@@ -537,14 +558,32 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 				asked = &displaced
 			}
 
-			arm(event)
+			arm(event, e.settleWindow())
 		case event := <-e.wake:
 			asked = &event
 
-			arm(event)
+			arm(event, e.settleWindow())
 		case <-fire:
 			timer = nil
 			fire = nil
+
+			// While Mission Control is up, the engine reads no frames, not
+			// even to tell a drag. Accessibility reports every window's
+			// thumbnail frame then. The engine runs the pending pass once
+			// Mission Control closes.
+			if e.missionControlUp() {
+				if !holding {
+					holding = true
+
+					e.logger.Debugw("pass held, Mission Control is up", "kind", pending.Kind)
+				}
+
+				arm(pending, missionControlRecheck)
+
+				continue
+			}
+
+			holding = false
 
 			// A drag settles into one pass, whatever mix of move and
 			// resize events it raised on the way: what it was is decided
@@ -553,7 +592,7 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 			// and is looked at again a little later.
 			if isDrag(pending.Kind) {
 				if e.dragHeld() {
-					arm(pending)
+					arm(pending, e.settleWindow())
 
 					continue
 				}
@@ -671,6 +710,14 @@ func (e *Engine) Preview(ctx context.Context, event Event) ([]Input, []Output, e
 	outputs, err := e.reduceAll(ctx, inputs)
 
 	return inputs, outputs, err
+}
+
+// missionControlUp reports whether Mission Control or App Expose is up.
+func (e *Engine) missionControlUp() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	return e.missionControl != nil && e.missionControl()
 }
 
 // dragHeld reports whether the user is still holding a drag, and while
