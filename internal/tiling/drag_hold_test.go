@@ -69,7 +69,7 @@ func TestEngine_Run_HoldsAPassWhileMissionControlIsUp(t *testing.T) {
 		Enabled:     true,
 		DebounceMS:  10,
 		TimeoutSecs: 5,
-		Layout:      `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 800, height: 800}}]}'`,
+		Layout:      placeOneWindow,
 	}, "/bin/sh")
 
 	var mcUp atomic.Bool
@@ -112,7 +112,7 @@ func TestEngine_Run_RemembersNoThumbnailFrame(t *testing.T) {
 		RelayoutOnDrag: true,
 		DebounceMS:     10,
 		TimeoutSecs:    5,
-		Layout:         `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 800, height: 800}}]}'`,
+		Layout:         placeOneWindow,
 	}, "/bin/sh")
 
 	var mcUp atomic.Bool
@@ -146,6 +146,10 @@ func TestEngine_Run_RemembersNoThumbnailFrame(t *testing.T) {
 		t.Fatalf("laid out %d times after Mission Control closed, want none", applies-1)
 	}
 }
+
+// placeOneWindow is a layout that places window 1 at 800 by 800 in the
+// display's corner, whatever it is given.
+const placeOneWindow = `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 800, height: 800}}]}'`
 
 // waitForCount waits for the desktop to have been written count times.
 func waitForCount(t *testing.T, desktop *snappingDesktop, count int) {

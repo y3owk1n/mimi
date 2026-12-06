@@ -22,10 +22,68 @@ const stepInterval = 10 * time.Millisecond
 type animator struct {
 	mu      sync.Mutex
 	workers map[int]*appWorker
+	// running counts the workers stepping windows. landed is closed while
+	// no worker is stepping, and landedAt is when the last one finished.
+	running  int
+	landed   chan struct{}
+	landedAt time.Time
 }
 
 func newAnimator() *animator {
-	return &animator{workers: map[int]*appWorker{}}
+	landed := make(chan struct{})
+	close(landed)
+
+	return &animator{workers: map[int]*appWorker{}, landed: landed}
+}
+
+// wait blocks until no window is on its way, or timeout passes. It
+// reports when the last window landed, and whether every one has.
+func (a *animator) wait(timeout time.Duration) (time.Time, bool) {
+	a.mu.Lock()
+	landed := a.landed
+	a.mu.Unlock()
+
+	select {
+	case <-landed:
+	default:
+		timer := time.NewTimer(timeout)
+		defer timer.Stop()
+
+		select {
+		case <-landed:
+		case <-timer.C:
+			return time.Time{}, false
+		}
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.landedAt, true
+}
+
+// takeOff counts a worker that starts stepping.
+func (a *animator) takeOff() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if a.running == 0 {
+		a.landed = make(chan struct{})
+	}
+
+	a.running++
+}
+
+// land counts a worker whose windows have all landed.
+func (a *animator) land() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.running--
+	if a.running == 0 {
+		a.landedAt = time.Now()
+		close(a.landed)
+	}
 }
 
 // start sends the frames on their way and reports, at once, the frames
@@ -110,7 +168,12 @@ func (a *animator) worker(pid int, stepper FrameStepper) *appWorker {
 
 	worker, ok := a.workers[pid]
 	if !ok {
-		worker = &appWorker{pid: pid, stepper: stepper, moving: map[WindowID]*stepping{}}
+		worker = &appWorker{
+			pid:     pid,
+			stepper: stepper,
+			owner:   a,
+			moving:  map[WindowID]*stepping{},
+		}
 		a.workers[pid] = worker
 	}
 
@@ -122,6 +185,7 @@ func (a *animator) worker(pid int, stepper FrameStepper) *appWorker {
 type appWorker struct {
 	pid     int
 	stepper FrameStepper
+	owner   *animator
 
 	mu      sync.Mutex
 	moving  map[WindowID]*stepping
@@ -203,6 +267,7 @@ func (w *appWorker) wake() {
 	}
 
 	w.running = true
+	w.owner.takeOff()
 
 	go w.run()
 }
@@ -248,11 +313,24 @@ func (w *appWorker) run() {
 				report.Frames++
 
 				if err != nil {
+					// An application too slow to answer a step still applies
+					// it once it answers. The worker writes the finish after
+					// it, so the window ends at its finish, not where it
+					// stalled. It does so even when the failed step was the
+					// finish.
+					wrote = time.Now()
+					err = w.stepper.StepWindowFrame(windowID, window.finish)
+					report.Slowest = max(report.Slowest, time.Since(wrote))
+					report.Frames++
+
 					// The client got its answer when the windows started
 					// moving, so a failed step shows up nowhere else.
-					logger().Debugw("animation step failed, window left where it is", "pid", w.pid, "err", err)
+					if err != nil {
+						logger().Debugw("animation step failed, window left where it is", "pid", w.pid, "err", err)
 
-					report.Failed++
+						report.Failed++
+					}
+
 					landed = true
 				}
 
@@ -278,6 +356,7 @@ func (w *appWorker) run() {
 
 	report.Elapsed = time.Since(began)
 	w.stepper.FinishSteps(report)
+	w.owner.land()
 }
 
 // between is the frame progress of the way from start to finish, in whole

@@ -1,6 +1,10 @@
 package tiling
 
-import "github.com/y3owk1n/mimi/internal/action"
+import (
+	"time"
+
+	"github.com/y3owk1n/mimi/internal/action"
+)
 
 // LiveDesktop is the Desktop macOS itself, through action's queries and
 // apply_frames, so the engine reads and writes exactly what the CLI does.
@@ -48,4 +52,10 @@ func (LiveDesktop) Apply(frames []action.WindowFrame, animation *action.Animatio
 	cmd.ApplyFrames.Animation = animation
 
 	return action.ExecuteCommand(cmd)
+}
+
+// WaitLanded waits for the windows an animated Apply set moving to land,
+// as action.WaitForFrames does.
+func (LiveDesktop) WaitLanded(timeout time.Duration) (time.Time, bool) {
+	return action.WaitForFrames(timeout)
 }
