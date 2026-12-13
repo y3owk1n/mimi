@@ -23,11 +23,11 @@ if useZip then
       {
         "aarch64-darwin" = {
           url = "https://github.com/y3owk1n/mimi/releases/download/v${version}/mimi-darwin-arm64.zip";
-          sha256 = "sha256-kmCiCDltXW8q5MYx2wJWHjpibzt9Mi3lnuSr4ckUAIw=";
+          sha256 = "sha256-9csSRJ67c5tcRPNhpqthhqs7OISqiAVZXkermjM1CRs=";
         };
         "x86_64-darwin" = {
           url = "https://github.com/y3owk1n/mimi/releases/download/v${version}/mimi-darwin-amd64.zip";
-          sha256 = "sha256-4qSAN4FbE3cR3+WaL40pybgjQGZLa7zN+C6VTRm+cSY=";
+          sha256 = "sha256-cO10gSZ8AwbOe2nCfMUVilLryO/hMXQbJrAmrwmro4s=";
         };
       }
       .${stdenv.hostPlatform.system} or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
@@ -124,7 +124,7 @@ else
 
     # scripts/update-nix-hashes.sh writes this, and the two zip hashes above.
     # The nix-hashes workflow runs it after every push to main.
-    vendorHash = "sha256-REX74KKs8Ogm/Itq6K7KJgJ0QMMGf60kYch89VUDzK4=";
+    vendorHash = "sha256-IzNNY6PgGM2zin7lqwKM+MoSLvzSQDyLTcJMzC2ghjc=";
 
     ldflags = [
       "-s"
