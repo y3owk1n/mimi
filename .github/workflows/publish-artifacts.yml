@@ -134,8 +134,12 @@ jobs:
               run: |
                   gh release upload "${{ inputs.release_tag }}" mimi-darwin-arm64.zip mimi-darwin-arm64.zip.sha256 --clobber
 
+    # This job cross-compiles on Apple silicon. For cgo, Go passes
+    # -arch x86_64 to clang, so clang builds the Objective-C code for Intel
+    # too. An Intel runner would build cmake from source during the toolchain
+    # setup, because Homebrew no longer ships Intel bottles.
     build-darwin-amd64-artifacts:
-        runs-on: macos-15-intel
+        runs-on: macos-latest
         permissions:
             contents: write # upload the release files
             id-token: write # attest-build-provenance: sign the provenance
