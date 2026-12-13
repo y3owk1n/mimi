@@ -31,32 +31,32 @@ verified = 'manifest'
 name = 'go'
 ref = './.oku/go.toml'
 manifest_sha256 = '850dfc0af428be9b5da144c08de9d6c247b2bd41a401c160d99a076a8ce62691'
-version = '1.27.4'
-tag = 'go1.27.4'
+version = '1.27.5'
+tag = 'go1.27.5'
 
 [package.platform]
 [package.platform.darwin-amd64]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.darwin-amd64.tar.gz'
-sha256 = '2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43'
+url = 'https://dl.google.com/go/go1.27.5.darwin-amd64.tar.gz'
+sha256 = '830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597'
 verified = 'checksum-file'
 
 [package.platform.darwin-arm64]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.darwin-arm64.tar.gz'
-sha256 = '91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4'
+url = 'https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz'
+sha256 = 'fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0'
 verified = 'checksum-file'
 
 [package.platform.linux-arm64-glibc]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.linux-arm64.tar.gz'
-sha256 = '3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92'
+url = 'https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz'
+sha256 = '6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb'
 verified = 'checksum-file'
 
 [[package]]
 name = 'gofumpt'
 ref = 'github:mvdan/gofumpt'
-commit = '361d571111e81218c1fdf3419c9a60c918a66a7f'
+commit = '36613d3e26ea4d9f9bf49b1288e5cf9170e4dc3d'
 manifest_sha256 = 'd59a925191cd2b5c4b62e0ad97d0eaec628a2f9c1f19edeb79225c47d8037ac2'
 version = '0.12.0'
 tag = 'v0.12.0'
@@ -86,77 +86,77 @@ verified = 'published'
 name = 'goimports'
 ref = 'go:golang.org/x/tools/cmd/goimports'
 manifest_sha256 = '7da2e53838e13f12d00f680f57e45b2e923f68183bb981df3d1106d3ac2593b9'
-version = '0.52.0'
+version = '0.54.0'
 inferred = true
 manifest = "[package]\nname = \"goimports\"\nhomepage = \"https://pkg.go.dev/golang.org/x/tools/cmd/goimports\"\n\n[version]\nfrom = \"go\"\nrepo = \"golang.org/x/tools\"\n\n[build]\ndeps = [{ ref = \"./.oku/go.toml\", version = \"1.27\" }]\n\n[[build.step]]\nvendor = \"go\"\npackage = \"golang.org/x/tools/cmd/goimports\"\n"
 
 [package.platform]
 [package.platform.darwin-amd64]
 strategy = 'build'
-vendor_sha256 = 'acafd9119405d9f197318efdf44f2e59b4398a711ad5722108cf1a0a49d7b8f6'
+vendor_sha256 = '527642b35f6a380db443a9d1d54a443c35de49dbc15a3443d50188c0d58eb5b4'
 
 [package.platform.darwin-arm64]
 strategy = 'build'
-vendor_sha256 = 'acafd9119405d9f197318efdf44f2e59b4398a711ad5722108cf1a0a49d7b8f6'
+vendor_sha256 = '527642b35f6a380db443a9d1d54a443c35de49dbc15a3443d50188c0d58eb5b4'
 
 [package.platform.linux-arm64-glibc]
 strategy = 'build'
-vendor_sha256 = 'acafd9119405d9f197318efdf44f2e59b4398a711ad5722108cf1a0a49d7b8f6'
+vendor_sha256 = '527642b35f6a380db443a9d1d54a443c35de49dbc15a3443d50188c0d58eb5b4'
 
 [[package.dep]]
 name = 'go'
 ref = './.oku/go.toml'
 manifest_sha256 = '850dfc0af428be9b5da144c08de9d6c247b2bd41a401c160d99a076a8ce62691'
-version = '1.27.4'
-tag = 'go1.27.4'
+version = '1.27.5'
+tag = 'go1.27.5'
 
 [package.dep.platform]
 [package.dep.platform.darwin-amd64]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.darwin-amd64.tar.gz'
-sha256 = '2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43'
+url = 'https://dl.google.com/go/go1.27.5.darwin-amd64.tar.gz'
+sha256 = '830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597'
 verified = 'checksum-file'
 
 [package.dep.platform.darwin-arm64]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.darwin-arm64.tar.gz'
-sha256 = '91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4'
+url = 'https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz'
+sha256 = 'fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0'
 verified = 'checksum-file'
 
 [package.dep.platform.linux-arm64-glibc]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.linux-arm64.tar.gz'
-sha256 = '3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92'
+url = 'https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz'
+sha256 = '6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb'
 verified = 'checksum-file'
 
 [[package]]
 name = 'golangci-lint'
 ref = 'github:golangci/golangci-lint'
-commit = 'b6379d175cf23337327359361a1876c44ae1e6ac'
+commit = 'd83bed39bbd1605e9a85a8d6e082be4600afd851'
 manifest_sha256 = '8f030364eaab0e5419bd194768bf1180031aca7b614e52922b9c3b38b084176b'
-version = '2.15.0'
+version = '2.16.0'
 signer_workflow = 'golangci/golangci-lint/.github/workflows/release.yml'
-tag = 'v2.15.0'
+tag = 'v2.16.0'
 inferred = true
 manifest = "[package]\nname = \"golangci-lint\"\nhomepage = \"https://github.com/golangci/golangci-lint\"\nsigner_workflow = \"golangci/golangci-lint/.github/workflows/release.yml\"\nattestations = true\n\n[version]\nfrom = \"github-releases\"\nrepo = \"golangci/golangci-lint\"\nstrip_prefix = \"v\"\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"amd64\" }\nurl = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-linux-amd64.tar.gz\"\nsha256_url = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-checksums.txt\"\nstrip = 1\nbin = [\"golangci-lint\"]\n\n[[artifact]]\nmatch = { os = \"darwin\", arch = \"amd64\" }\nurl = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-darwin-amd64.tar.gz\"\nsha256_url = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-checksums.txt\"\nstrip = 1\nbin = [\"golangci-lint\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"arm64\" }\nurl = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-linux-arm64.tar.gz\"\nsha256_url = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-checksums.txt\"\nstrip = 1\nbin = [\"golangci-lint\"]\n\n[[artifact]]\nmatch = { os = \"darwin\", arch = \"arm64\" }\nurl = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-darwin-arm64.tar.gz\"\nsha256_url = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-checksums.txt\"\nstrip = 1\nbin = [\"golangci-lint\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"386\" }\nurl = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-linux-386.tar.gz\"\nsha256_url = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-checksums.txt\"\nstrip = 1\nbin = [\"golangci-lint\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"arm\" }\nurl = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-linux-armv7.tar.gz\"\nsha256_url = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-checksums.txt\"\nstrip = 1\nbin = [\"golangci-lint\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"riscv64\" }\nurl = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-linux-riscv64.tar.gz\"\nsha256_url = \"https://github.com/golangci/golangci-lint/releases/download/{{tag}}/golangci-lint-{{version}}-checksums.txt\"\nstrip = 1\nbin = [\"golangci-lint\"]\n"
 
 [package.platform]
 [package.platform.darwin-amd64]
 strategy = 'artifact'
-url = 'https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-darwin-amd64.tar.gz'
-sha256 = '767b899a28285e88ded2823d5dcc4bc5ef681173eb2d80f029a7b17ee4ece3b8'
+url = 'https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-darwin-amd64.tar.gz'
+sha256 = '7710ab59de86192b35ec8426689c2f872a76ee4bd9bb32d1b5250a46bcdbe073'
 verified = 'sigstore'
 
 [package.platform.darwin-arm64]
 strategy = 'artifact'
-url = 'https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-darwin-arm64.tar.gz'
-sha256 = 'd1e409481a8ca846c4bc97e781eb5cb1bd5c23353a0b3977a1cbda1b1b6447d5'
+url = 'https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-darwin-arm64.tar.gz'
+sha256 = '8f3104e0d219eab74e020263cc3b7a19f5b8868bbf4778ccce2eaaa86bfe5bcf'
 verified = 'sigstore'
 
 [package.platform.linux-arm64-glibc]
 strategy = 'artifact'
-url = 'https://github.com/golangci/golangci-lint/releases/download/v2.15.0/golangci-lint-2.15.0-linux-arm64.tar.gz'
-sha256 = 'b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c318649c114a6998'
+url = 'https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-arm64.tar.gz'
+sha256 = '528fd13315d32c624407cbd1f8e0193cbb469c3911ff5c998fbc5a40091e1066'
 verified = 'sigstore'
 
 [[package]]
@@ -191,7 +191,7 @@ verified = 'checksum-file'
 [[package]]
 name = 'golines'
 ref = 'github:golangci/golines'
-commit = '4b142f1ca4d4dae68088b2d8998583cc41e786c0'
+commit = '7bbbb4f5fbe7882db9429a77f0a462e9884eb06d'
 manifest_sha256 = 'eecd65b16333bf8406731df2a3ea87d4fc31cf17b2f9c31dbe8e962c21758eae'
 version = '0.16.1'
 tag = 'v0.16.1'
@@ -221,53 +221,53 @@ verified = 'checksum-file'
 name = 'gopls'
 ref = 'go:golang.org/x/tools/gopls'
 manifest_sha256 = 'e7f00a3b4d9aedb853553a6a36d0a2539ba5d2a273d38cf23e8b32d4da328a5e'
-version = '0.24.0'
+version = '0.25.0'
 inferred = true
 manifest = "[package]\nname = \"gopls\"\nhomepage = \"https://pkg.go.dev/golang.org/x/tools/gopls\"\n\n[version]\nfrom = \"go\"\nrepo = \"golang.org/x/tools/gopls\"\n\n[build]\ndeps = [{ ref = \"./.oku/go.toml\", version = \"1.27\" }]\n\n[[build.step]]\nvendor = \"go\"\npackage = \"golang.org/x/tools/gopls\"\n"
 
 [package.platform]
 [package.platform.darwin-amd64]
 strategy = 'build'
-vendor_sha256 = '94a0c91a3e5e3aef7fc87ee2cab559a9bb1c1305a3ec5eaa537bb2080dae94c7'
+vendor_sha256 = '1d8a15e13acb9e3c42ab29d08c8e3b8a39188ad1d8e97b7106200e733fb9a91f'
 
 [package.platform.darwin-arm64]
 strategy = 'build'
-vendor_sha256 = '94a0c91a3e5e3aef7fc87ee2cab559a9bb1c1305a3ec5eaa537bb2080dae94c7'
+vendor_sha256 = '1d8a15e13acb9e3c42ab29d08c8e3b8a39188ad1d8e97b7106200e733fb9a91f'
 
 [package.platform.linux-arm64-glibc]
 strategy = 'build'
-vendor_sha256 = '94a0c91a3e5e3aef7fc87ee2cab559a9bb1c1305a3ec5eaa537bb2080dae94c7'
+vendor_sha256 = '1d8a15e13acb9e3c42ab29d08c8e3b8a39188ad1d8e97b7106200e733fb9a91f'
 
 [[package.dep]]
 name = 'go'
 ref = './.oku/go.toml'
 manifest_sha256 = '850dfc0af428be9b5da144c08de9d6c247b2bd41a401c160d99a076a8ce62691'
-version = '1.27.4'
-tag = 'go1.27.4'
+version = '1.27.5'
+tag = 'go1.27.5'
 
 [package.dep.platform]
 [package.dep.platform.darwin-amd64]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.darwin-amd64.tar.gz'
-sha256 = '2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43'
+url = 'https://dl.google.com/go/go1.27.5.darwin-amd64.tar.gz'
+sha256 = '830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597'
 verified = 'checksum-file'
 
 [package.dep.platform.darwin-arm64]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.darwin-arm64.tar.gz'
-sha256 = '91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4'
+url = 'https://dl.google.com/go/go1.27.5.darwin-arm64.tar.gz'
+sha256 = 'fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0'
 verified = 'checksum-file'
 
 [package.dep.platform.linux-arm64-glibc]
 strategy = 'artifact'
-url = 'https://dl.google.com/go/go1.27.4.linux-arm64.tar.gz'
-sha256 = '3392582988a273a87ab5043ee1b2c9c17a2c3c00580bf9326c47a2e0aaaeac92'
+url = 'https://dl.google.com/go/go1.27.5.linux-arm64.tar.gz'
+sha256 = '6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb'
 verified = 'checksum-file'
 
 [[package]]
 name = 'just'
 ref = 'github:casey/just'
-commit = '7b7b51bec9359a5b4a76321018db65d07978fecc'
+commit = 'c03e6340d3f31a789d3a7d7beb68a28130a35c26'
 manifest_sha256 = '433f4c587cf42161bf04be4fe20110cc064fed1c38716b56e429ffade5b33435'
 version = '1.59.0'
 inferred = true
@@ -295,27 +295,27 @@ verified = 'checksum-file'
 [[package]]
 name = 'just-lsp'
 ref = 'github:terror/just-lsp'
-commit = 'db9f80bd4ba648c35f9157fda9542d5780b495bf'
+commit = 'dd296e56a9364568ece8f3fd71de3a5a2af51662'
 manifest_sha256 = 'd8fb3a91d44c8fe44ee0b82cfdd874d014acd46a69dc09d98ac1c394a9041e37'
-version = '0.11.1'
+version = '0.13.1'
 inferred = true
 manifest = "[package]\nname = \"just-lsp\"\nhomepage = \"https://github.com/terror/just-lsp\"\n\n[version]\nfrom = \"github-releases\"\nrepo = \"terror/just-lsp\"\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"amd64\", libc = \"glibc\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-x86_64-unknown-linux-gnu.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"amd64\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-x86_64-unknown-linux-musl.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n\n[[artifact]]\nmatch = { os = \"darwin\", arch = \"amd64\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-x86_64-apple-darwin.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"arm64\", libc = \"glibc\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-aarch64-unknown-linux-gnu.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"arm64\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-aarch64-unknown-linux-musl.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n\n[[artifact]]\nmatch = { os = \"darwin\", arch = \"arm64\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-aarch64-apple-darwin.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"arm\", libc = \"glibc\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-armv7-unknown-linux-gnueabihf.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n\n[[artifact]]\nmatch = { os = \"linux\", arch = \"arm\" }\nurl = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/just-lsp-{{tag}}-armv7-unknown-linux-musleabihf.tar.gz\"\nsha256_url = \"https://github.com/terror/just-lsp/releases/download/{{tag}}/SHA256SUMS\"\nbin = [\"just-lsp\"]\n"
 
 [package.platform]
 [package.platform.darwin-amd64]
 strategy = 'artifact'
-url = 'https://github.com/terror/just-lsp/releases/download/0.11.1/just-lsp-0.11.1-x86_64-apple-darwin.tar.gz'
-sha256 = '368dceb0957602b01e0167c55f9a9d6a4ecdc9be13fb6b67631cebf020518d85'
+url = 'https://github.com/terror/just-lsp/releases/download/0.13.1/just-lsp-0.13.1-x86_64-apple-darwin.tar.gz'
+sha256 = '2eff1aa49bfe2f670821ed7f1611bbc8d04a30d267f73b4936e9ec99d6297a51'
 verified = 'checksum-file'
 
 [package.platform.darwin-arm64]
 strategy = 'artifact'
-url = 'https://github.com/terror/just-lsp/releases/download/0.11.1/just-lsp-0.11.1-aarch64-apple-darwin.tar.gz'
-sha256 = 'ae471d9697bbba168dd9f2e8ac5385279f4764cce3e93b0d64d5cfa68ec33a20'
+url = 'https://github.com/terror/just-lsp/releases/download/0.13.1/just-lsp-0.13.1-aarch64-apple-darwin.tar.gz'
+sha256 = 'c66e9fdf127aa25c44eb878ba8185388e9ef981ec7040d3ba73e699caeb11848'
 verified = 'checksum-file'
 
 [package.platform.linux-arm64-glibc]
 strategy = 'artifact'
-url = 'https://github.com/terror/just-lsp/releases/download/0.11.1/just-lsp-0.11.1-aarch64-unknown-linux-gnu.tar.gz'
-sha256 = '7aeb606f59a826dd067542cd145107fc83892e08e0b5d4fc5519231d80877c16'
+url = 'https://github.com/terror/just-lsp/releases/download/0.13.1/just-lsp-0.13.1-aarch64-unknown-linux-gnu.tar.gz'
+sha256 = '767be499b61168005c08429f495df3e516c6c1b3c61b751df09ade411c8df979'
 verified = 'checksum-file'
