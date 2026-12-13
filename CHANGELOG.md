@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.3](https://github.com/y3owk1n/mimi/compare/v0.22.2...v0.22.3) (2026-12-13)
+
+
+### Bug Fixes
+
+* build the Intel release on Apple silicon ([#465](https://github.com/y3owk1n/mimi/issues/465)) ([44dcfb5](https://github.com/y3owk1n/mimi/commit/44dcfb5c3790ca992cff9ffa121ff3f68c427769))
+
 ## [0.22.2](https://github.com/y3owk1n/mimi/compare/v0.22.1...v0.22.2) (2026-12-13)
 
 
