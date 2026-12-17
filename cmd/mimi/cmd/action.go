@@ -319,7 +319,7 @@ func sameDisplayFromFlags(
 }
 
 func buildMoveWindowToSpaceCommand(state *cliState) *cobra.Command {
-	var follow bool
+	var follow, wholeApp bool
 
 	cmd := &cobra.Command{
 		Use:   "move_window_to_space <number|next|prev|recent>",
@@ -343,6 +343,10 @@ addition or disabled SIP. On macOS 27.3 and later, a window whose
 application has other windows moves with the keyboard space-switch slide,
 and the display comes back after it without --follow.
 
+--whole-app moves every window of the window's application instead,
+minimized ones and ones on other spaces included. That move is instant and
+switches no space.
+
 With --follow, focus switches to the destination space once the window is
 there, the same way "mimi action space" switches, and the moved window is
 brought back to the front on that space. Without it the window leaves and
@@ -357,7 +361,8 @@ Examples:
   mimi action move_window_to_space prev          Move window to previous space (with wrap)
   mimi action move_window_to_space recent --follow
                                                  Move window to the recent space and go with it
-  mimi action move_window_to_space next --follow Move window to next space and go with it`,
+  mimi action move_window_to_space next --follow Move window to next space and go with it
+  mimi action move_window_to_space 3 --whole-app Move every window of the app to space 3`,
 		Args: validateSpaceArg(action.NameMoveWindowToSpace),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			moveCmd, err := action.NewMoveWindowToSpaceCommand(args, follow)
@@ -366,6 +371,7 @@ Examples:
 			}
 
 			moveCmd.Window = windowArgsFromFlags(cobraCmd)
+			moveCmd.MoveWindowToSpace.WholeApp = wholeApp
 
 			moveCmd.MoveWindowToSpace.Space, err = sameDisplayFromFlags(
 				cobraCmd,
@@ -382,6 +388,8 @@ Examples:
 
 	cmd.Flags().
 		BoolVar(&follow, "follow", false, "Switch to the destination space after moving the window")
+	cmd.Flags().
+		BoolVar(&wholeApp, "whole-app", false, "Move every window of the window's application, instantly")
 	addNumberFlag(cmd)
 	addSameDisplayFlag(cmd)
 

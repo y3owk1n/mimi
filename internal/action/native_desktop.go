@@ -588,6 +588,11 @@ func (d *nativeDesktop) MoveWindowToSpace(index int, follow bool) (Window, error
 	return Window{PID: pid, Number: number}, nil
 }
 
+// MoveApplicationToSpace moves every window of an application to a space.
+func (d *nativeDesktop) MoveApplicationToSpace(pid int, index int) error {
+	return native.MoveApplicationToSpace(pid, index)
+}
+
 // MoveWindowNumberToSpace moves a window to a space by number.
 func (d *nativeDesktop) MoveWindowNumberToSpace(number uint32, index int, follow bool) error {
 	return native.MoveWindowNumberToSpace(number, index, follow)

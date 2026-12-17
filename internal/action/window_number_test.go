@@ -1,6 +1,7 @@
 package action_test
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -61,6 +62,59 @@ func TestExecuteCommand_MoveWindowToSpace_MovesTheWindowNumbered(t *testing.T) {
 			"moved %v to space %d, want window 4242 to space 3",
 			desktop.movedByNumber,
 			desktop.windowSpace,
+		)
+	}
+}
+
+func TestExecuteCommand_MoveWindowToSpace_WholeAppMovesTheApplicationAndFollows(t *testing.T) {
+	t.Parallel()
+
+	desktop := desktopWithListedWindows()
+	desktop.spaceCount = spaceCount
+	desktop.activeSpace = 1
+	// The follow raises window 4242 among its application's windows.
+	desktop.appWindows = map[int][]action.AppWindow{100: {{Number: 4242, SpaceIndex: 3}}}
+
+	cmd, err := action.NewMoveWindowToSpaceCommand([]string{"3"}, true)
+	if err != nil {
+		t.Fatalf("NewMoveWindowToSpaceCommand(3, follow) error = %v, want nil", err)
+	}
+
+	cmd.Window = numbered
+	cmd.MoveWindowToSpace.WholeApp = true
+
+	// The daemon runs the command it decodes from the socket.
+	payload, err := json.Marshal(cmd)
+	if err != nil {
+		t.Fatalf("json.Marshal(command) error = %v", err)
+	}
+
+	var decoded action.Command
+
+	err = json.Unmarshal(payload, &decoded)
+	if err != nil {
+		t.Fatalf("json.Unmarshal(command) error = %v", err)
+	}
+
+	err = action.NewExecutor(desktop).ExecuteCommand(decoded)
+	if err != nil {
+		t.Fatalf("move_window_to_space 3 --whole-app --follow error = %v, want nil", err)
+	}
+
+	if len(desktop.movedApps) != 1 || desktop.movedApps[0] != 100 ||
+		len(desktop.movedByNumber) != 0 {
+		t.Fatalf(
+			"moved apps %v and windows %v, want application 100 and no single window",
+			desktop.movedApps,
+			desktop.movedByNumber,
+		)
+	}
+
+	if desktop.windowSpace != 3 || desktop.activeSpace != 3 {
+		t.Fatalf(
+			"window space = %d, active space = %d, want both 3",
+			desktop.windowSpace,
+			desktop.activeSpace,
 		)
 	}
 }

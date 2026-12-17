@@ -214,11 +214,15 @@ moment. That window must be on the space in front, and the destination must
 be on the same display. See [Moving a window on
 macOS 27.3 and later](TROUBLESHOOTING.md#moving-a-window-on-macos-273-and-later).
 
+`--whole-app` moves every window of the application at once, minimized ones
+and ones on other spaces included, with no slide on any macOS version.
+
 | Flag           | Description                                                      |
 | -------------- | ---------------------------------------------------------------- |
 | `--follow`     | Switch to the destination space once the window is there         |
 | `--same-display` | With `next` or `prev`, cycle among the spaces of the active space's display only |
 | `--number <n>` | Move the window with that window-server number instead of the frontmost |
+| `--whole-app`  | Move every window of the window's application, instantly         |
 
 With `--follow`, the switch uses the same dock-swipe gesture as `space`, and
 mimi raises the moved window again once the switch lands. If the move lands

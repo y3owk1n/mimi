@@ -191,6 +191,10 @@ int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID, int stay);
 /// Move a window to a space by its window server number, as
 /// MimiMoveWindowToSpace does.
 int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID, int stay);
+/// Move every window of an application, minimized ones and ones on other
+/// spaces included, to a space at once. The display stays where it is.
+/// Returns 1 once they are all there.
+int MimiMoveApplicationToSpace(int pid, uint64_t spaceID);
 /// Make the Dock let go of any window it holds for a carry.
 void MimiEndDockWindowCarry(void);
 uint32_t MimiCursorDisplayID(void);

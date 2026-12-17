@@ -118,6 +118,8 @@ type fakeDesktop struct {
 	movedWindow action.WindowID
 	// movedByNumber is every window MoveWindowNumberToSpace moved, in order.
 	movedByNumber []uint32
+	// movedApps is every application MoveApplicationToSpace moved, by pid.
+	movedApps []int
 	// windowOwners is WindowOwnerPID's answer, by window number.
 	windowOwners map[uint32]int
 	// spaceOf puts a window, by number, on one space: it is listed only
@@ -568,6 +570,17 @@ func (d *fakeDesktop) MoveWindowNumberToSpace(number uint32, index int, _ bool) 
 	}
 
 	d.movedByNumber = append(d.movedByNumber, number)
+	d.windowSpace = index
+
+	return nil
+}
+
+func (d *fakeDesktop) MoveApplicationToSpace(pid int, index int) error {
+	if d.moveErr != nil {
+		return d.moveErr
+	}
+
+	d.movedApps = append(d.movedApps, pid)
 	d.windowSpace = index
 
 	return nil

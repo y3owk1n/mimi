@@ -1098,6 +1098,18 @@ int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID, int stay) {
 	return MimiMoveFailed;
 }
 
+int MimiMoveApplicationToSpace(int pid, uint64_t spaceID) {
+	@autoreleasepool {
+		NSArray<NSNumber *> *windows = mimiProcessSpaceWindows((pid_t)pid);
+		if (windows.count == 0) {
+			MimiLog(MimiLogLevelDebug, @"application has no window on a space", @{@"pid" : @(pid)});
+			return 0;
+		}
+
+		return mimiAssignProcessToSpace((pid_t)pid, windows, spaceID) ? 1 : 0;
+	}
+}
+
 void MimiEndDockWindowCarry(void) {
 	MimiDockDragWindowFn drag = mimiDockDragWindow();
 	if (drag) {

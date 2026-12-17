@@ -251,6 +251,12 @@ type Desktop interface {
 	// follow set the display may already show that space on return.
 	MoveWindowNumberToSpace(number uint32, index int, follow bool) error
 
+	// MoveApplicationToSpace moves every window of application pid, on any
+	// space and minimized ones included, to the Mission Control space at the
+	// given 1-based index, which the caller has already checked against
+	// SpaceCount. The display stays where it is.
+	MoveApplicationToSpace(pid int, index int) error
+
 	// MoveWindowToSpace moves the frontmost window to the Mission Control
 	// space at the given 1-based index, which the caller has already checked
 	// against SpaceCount, and reports the window it moved. The window's ID is

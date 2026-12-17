@@ -128,6 +128,9 @@ type MoveWindowToSpaceArgs struct {
 	// Follow switches to the destination space once the window is there, so
 	// one hotkey does what "move_window_to_space N" then "space N" would.
 	Follow bool `json:"follow"`
+	// WholeApp moves every window of the window's application, which macOS
+	// does at once with no space switch.
+	WholeApp bool `json:"wholeApp,omitempty"`
 }
 
 // FocusWindowArgs is focus_window's typed payload.
@@ -621,6 +624,20 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 		index, err := e.resolveSpaceArg(NameMoveWindowToSpace, cmd.MoveWindowToSpace.Space)
 		if err != nil {
 			return err
+		}
+
+		if cmd.MoveWindowToSpace.WholeApp {
+			win, err := e.windowFor(cmd.Window)
+			if err != nil {
+				return err
+			}
+
+			return e.MoveApplicationToSpace(
+				win.PID,
+				win.Number,
+				index,
+				cmd.MoveWindowToSpace.Follow,
+			)
 		}
 
 		if cmd.Window.Number != 0 {

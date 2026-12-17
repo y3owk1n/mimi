@@ -281,6 +281,31 @@ func displayNotBackError(index int) error {
 	)
 }
 
+// MoveApplicationToSpace moves every window of application pid to the space
+// at index, minimized ones and ones on other spaces included. macOS moves
+// them at once and the display stays where it is.
+func MoveApplicationToSpace(pid int, index int) error {
+	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
+	if sid == 0 {
+		return derrors.Newf(
+			derrors.CodeActionFailed,
+			"failed to resolve Mission Control space at index %d",
+			index,
+		)
+	}
+
+	if C.MimiMoveApplicationToSpace(C.int(pid), C.uint64_t(sid)) == 0 {
+		return derrors.Newf(
+			derrors.CodeActionFailed,
+			"failed to move application %d to space %d",
+			pid,
+			index,
+		)
+	}
+
+	return nil
+}
+
 // stayFlag tells a move whether the display may stay on the target space. A
 // move that switches spaces to carry the window returns to the start without
 // it.
