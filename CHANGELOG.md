@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.23.0](https://github.com/y3owk1n/mimi/compare/v0.22.3...v0.23.0) (2026-12-17)
+
+
+### Features
+
+* **space:** add --whole-app to move every window of an app at once ([#471](https://github.com/y3owk1n/mimi/issues/471)) ([f4ab39e](https://github.com/y3owk1n/mimi/commit/f4ab39e321a34ad7a54ad6ef36ccbe1e37879f5c))
+
+
+### Bug Fixes
+
+* **permissions:** open the Accessibility list on macOS 27.3 ([#470](https://github.com/y3owk1n/mimi/issues/470)) ([6f4afdf](https://github.com/y3owk1n/mimi/commit/6f4afdffc4e7a1e0bc07b037d52cf12f3fd550de))
+* **space:** move windows between spaces again on macOS 27.3 ([#469](https://github.com/y3owk1n/mimi/issues/469)) ([8e8cf60](https://github.com/y3owk1n/mimi/commit/8e8cf60ea977a5ea70a90f338ef3e3171c41ff66))
+* **space:** stop a jump of several spaces sliding back on macOS 27.3 ([#467](https://github.com/y3owk1n/mimi/issues/467)) ([06466de](https://github.com/y3owk1n/mimi/commit/06466de65f87ad68b1a1133a89e9efa699855725))
+
 ## [0.22.3](https://github.com/y3owk1n/mimi/compare/v0.22.2...v0.22.3) (2026-12-13)
 
 
