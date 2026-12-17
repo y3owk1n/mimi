@@ -142,7 +142,7 @@ func (e *Executor) MoveWindowToSpace(index int, follow bool) error {
 		return err
 	}
 
-	moved, err := e.desktop.MoveWindowToSpace(index)
+	moved, err := e.desktop.MoveWindowToSpace(index, follow)
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to move window")
 	}
@@ -227,7 +227,7 @@ func (e *Executor) MoveWindowNumberToSpace(pid int, number uint32, index int, fo
 		return err
 	}
 
-	err = e.desktop.MoveWindowNumberToSpace(number, index)
+	err = e.desktop.MoveWindowNumberToSpace(number, index, follow)
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to move window")
 	}

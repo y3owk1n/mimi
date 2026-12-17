@@ -203,7 +203,15 @@ fails.
 
 Move the frontmost window to a space by 1-based index, or cycle with
 wrapping. `recent` names the space `space recent` would go back to. This
-uses private SkyLight APIs and does not require disabling SIP.
+uses private SkyLight and Dock APIs and does not require disabling SIP.
+
+On macOS 27.3 and later the move depends on the window's application. The
+window of an application with one window moves at once. A window of an
+application with several windows moves the way dragging it by its title bar
+does. The display slides to the destination with the normal keyboard
+space-switch animation, and without `--follow` it slides back after a
+moment. That window must be on the space in front. See [Moving a window on
+macOS 27.3 and later](TROUBLESHOOTING.md#moving-a-window-on-macos-273-and-later).
 
 | Flag           | Description                                                      |
 | -------------- | ---------------------------------------------------------------- |

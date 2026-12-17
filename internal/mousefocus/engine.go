@@ -138,7 +138,16 @@ func (e *Engine) settle(point native.Point) {
 		return
 	}
 
-	err := e.serialize(func() error { return e.desktop.Focus(number) })
+	// The focus waits behind any running action. An action that switches
+	// spaces can put another window under the pointer before the focus runs.
+	// Focusing the old window would then switch back to its space.
+	err := e.serialize(func() error {
+		if _, under, found := e.desktop.WindowAt(point); !found || under != number {
+			return nil
+		}
+
+		return e.desktop.Focus(number)
+	})
 	if err != nil {
 		e.logger.Debugw("focus failed", "window", number, "err", err)
 	}

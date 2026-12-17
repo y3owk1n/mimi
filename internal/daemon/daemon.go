@@ -66,6 +66,11 @@ func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, versi
 	native.SetLogger(logger.Named("native"))
 	action.SetLogger(logger.Named("action"))
 
+	// A daemon that died in the middle of a window move can leave the Dock
+	// holding the window, and the Dock drops every space switch until it
+	// lets go.
+	native.EndDockWindowCarry()
+
 	warnUnknownKeys(cfg, logger)
 
 	reload := func(ctx context.Context, path string) error {

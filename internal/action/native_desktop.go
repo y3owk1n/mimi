@@ -579,8 +579,8 @@ func (d *nativeDesktop) FocusSpace(index int) error {
 
 // MoveWindowToSpace moves the frontmost window to the space at the given
 // 1-based index and reports which window it moved.
-func (d *nativeDesktop) MoveWindowToSpace(index int) (Window, error) {
-	pid, number, err := native.MoveWindowToSpace(index)
+func (d *nativeDesktop) MoveWindowToSpace(index int, follow bool) (Window, error) {
+	pid, number, err := native.MoveWindowToSpace(index, follow)
 	if err != nil {
 		return Window{}, err
 	}
@@ -589,8 +589,8 @@ func (d *nativeDesktop) MoveWindowToSpace(index int) (Window, error) {
 }
 
 // MoveWindowNumberToSpace moves a window to a space by number.
-func (d *nativeDesktop) MoveWindowNumberToSpace(number uint32, index int) error {
-	return native.MoveWindowNumberToSpace(number, index)
+func (d *nativeDesktop) MoveWindowNumberToSpace(number uint32, index int, follow bool) error {
+	return native.MoveWindowNumberToSpace(number, index, follow)
 }
 
 // RefreshWorkspaceTitle brings the systray's title up to date with the active

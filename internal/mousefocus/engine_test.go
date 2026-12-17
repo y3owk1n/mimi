@@ -139,6 +139,55 @@ func TestEngine_LeavesFocusAloneWhileAButtonIsDownOrOverNothing(t *testing.T) {
 	}
 }
 
+func TestEngine_SkipsAFocusWhoseWindowLeftThePointerWhileQueued(t *testing.T) {
+	t.Parallel()
+
+	desktop := &fakeDesktop{front: 1}
+	fake := desktop.desktop()
+	windowAt := fake.WindowAt
+
+	var switchMu sync.Mutex
+
+	switched := false
+	fake.WindowAt = func(point native.Point) (int, uint32, bool) {
+		switchMu.Lock()
+		defer switchMu.Unlock()
+
+		if switched {
+			return 12, 3, true
+		}
+
+		return windowAt(point)
+	}
+
+	// An action ahead in the queue switches spaces, so window 3 is under
+	// the pointer by the time the focus runs.
+	serialize := func(fn func() error) error {
+		switchMu.Lock()
+		switched = true
+		switchMu.Unlock()
+
+		return fn()
+	}
+
+	engine := mousefocus.New(fake, serialize, nil)
+	engine.Update(config.MouseConfig{FocusFollowsMouse: true})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	moves := make(chan native.Point, 1)
+	go engine.Run(ctx, moves)
+
+	moves <- native.Point{X: 700, Y: 100}
+
+	time.Sleep(120 * time.Millisecond)
+
+	if got := desktop.focusedWindows(); len(got) != 0 {
+		t.Fatalf("focused = %v, want none", got)
+	}
+}
+
 func TestEngine_Update_StartsAndStopsThePointerTap(t *testing.T) {
 	t.Parallel()
 

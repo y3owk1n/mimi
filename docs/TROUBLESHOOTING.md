@@ -18,6 +18,25 @@ Then:
 3. Check the space index. Spaces are 1-based in Mission Control order (`mimi action space 1` is the first space).
 4. Close Mission Control or App Expose. Both actions refuse to run while either is open.
 
+### Moving a window on macOS 27.3 and later
+
+macOS 27.3 stopped letting an app move another app's window to a space. mimi
+now moves windows in one of two ways:
+
+- When the window is its application's only window, minimized ones included,
+  mimi assigns the application to the destination space and drops the
+  assignment. The window moves at once and the display does not switch.
+- Otherwise the Dock carries the window, as when you drag a window by its title
+  bar and switch spaces. The display slides to the destination with the normal
+  animation, and without `--follow` mimi slides it back after a moment. The window
+  must be on the space in front. mimi presses Switch to Desktop N, and turns
+  that shortcut on for the press when it is off. With more than one display
+  it presses Move left a space or Move right a space instead.
+
+If space switching stops working after mimi quit in the middle of a move, the
+Dock is still holding the window. Starting the daemon, or the next move,
+releases it.
+
 ### Space switching on macOS 27 and later
 
 macOS 27 changed how the Dock reads a synthetic swipe. The gesture fields on the

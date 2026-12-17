@@ -338,8 +338,10 @@ the active space is on, and wrap on that display.
 The "recent" keyword names the space you were on before the last switch, as
 "mimi action space recent" does, and needs the daemon running.
 
-This command uses private APIs (SkyLight) to move the window instantly
-without scripting additions or disabling SIP on macOS.
+This command uses private SkyLight and Dock APIs and needs no scripting
+addition or disabled SIP. On macOS 27.3 and later, a window whose
+application has other windows moves with the keyboard space-switch slide,
+and the display comes back after it without --follow.
 
 With --follow, focus switches to the destination space once the window is
 there, the same way "mimi action space" switches, and the moved window is
