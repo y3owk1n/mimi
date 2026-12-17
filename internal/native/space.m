@@ -15,6 +15,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <Foundation/Foundation.h>
 #import <dispatch/dispatch.h>
+#import <dlfcn.h>
 #import <mach-o/dyld.h>
 #import <mach-o/loader.h>
 #import <mach-o/nlist.h>
@@ -699,44 +700,93 @@ void MimiActivateDisplay(uint32_t did) { mimiSetActiveMenuBarDisplay(did); }
 - (instancetype)initWithWindows:(id)windows spaceID:(uint64_t)spaceID;
 @end
 
-int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID) {
-	if (!windowElement) {
-		return 0;
-	}
+extern CFArrayRef SLSCopySpacesForWindows(int cid, int mask, CFArrayRef windows);
+// Binds every window of a process to one space, as the Dock's Assign To menu
+// does, and moves them there. Space 0 drops the binding and leaves the
+// windows where they are. It reports success either way.
+extern CGError SLSProcessAssignToSpace(int cid, pid_t pid, uint64_t sid);
+extern CGError SLSGetSymbolicHotKeyValue(int hotKey, unichar *character, unichar *keyCode, uint64_t *modifiers);
+extern bool SLSIsSymbolicHotKeyEnabled(int hotKey);
+extern CGError SLSSetSymbolicHotKeyEnabled(int hotKey, bool enabled);
 
-	CGWindowID windowId = 0;
-	AXError err = _AXUIElementGetWindow((AXUIElementRef)windowElement, &windowId);
-	if (err != kAXErrorSuccess || windowId == 0) {
-		MimiLog(MimiLogLevelDebug, @"_AXUIElementGetWindow failed", @{@"ax_error" : @(err), @"window" : @(windowId)});
-		return 0;
-	}
+// Symbolic hotkeys for Move left a space, Move right a space, and Switch to
+// Desktop 1, the first of sixteen numbered in a row.
+static const int kMimiHotKeySpaceLeft = 79;
+static const int kMimiHotKeySpaceRight = 81;
+static const int kMimiHotKeyDesktop1 = 118;
+static const int kMimiHotKeyDesktopCount = 16;
 
-	return MimiMoveWindowNumberToSpace(windowId, spaceID);
+// CoreDockSendDragWindowMessage messages. Between start and end the Dock
+// takes the window along on every space switch, as when you hold a window by
+// its title bar and switch. End clears the Dock's held window, whatever
+// window it names. While the Dock holds a window it drops every dock swipe.
+static const int kMimiDockDragWindowStart = 1;
+static const int kMimiDockDragWindowEnd = 2;
+typedef void (*MimiDockDragWindowFn)(int message, uint32_t window);
+
+static const CFTimeInterval kMimiDockCarryTimeout = 1.5;
+static const CFTimeInterval kMimiDockCarryDwell = 0.15;
+
+/// SLSCopySpacesForWindows mask for current, other, and full-screen spaces.
+static const int kMimiSpacesMaskAll = 0x7;
+
+static MimiDockDragWindowFn mimiDockDragWindow(void) {
+	static MimiDockDragWindowFn fn = NULL;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		fn = (MimiDockDragWindowFn)dlsym(RTLD_DEFAULT, "CoreDockSendDragWindowMessage");
+	});
+
+	return fn;
 }
 
-int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID) {
-	if (number == 0) {
-		return 0;
+static bool mimiAwaitWindowOnSpace(uint32_t number, uint64_t sid, CFTimeInterval timeout) {
+	CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + timeout;
+	while (MimiSpaceForWindowNumber(number) != sid) {
+		if (CFAbsoluteTimeGetCurrent() >= deadline) {
+			return false;
+		}
+
+		mimiPumpRunLoop(0.005);
 	}
 
-	mimiEnsureApplication();
+	return true;
+}
+
+static bool mimiAwaitDisplaySpaceChange(uint32_t did, uint64_t from, CFTimeInterval timeout) {
+	CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + timeout;
+	while (mimiDisplaySpaceID(did) == from) {
+		if (CFAbsoluteTimeGetCurrent() >= deadline) {
+			return false;
+		}
+
+		mimiPumpRunLoop(0.005);
+	}
+
+	return true;
+}
+
+/// Move a window with the SkyLight calls that worked up to macOS 27.2. On
+/// 27.3 WindowManager rejects the bridged operation from any client but the
+/// Dock, and the older call moves only the caller's own windows, so both are
+/// skipped there.
+static bool mimiMoveWindowBySkyLight(uint32_t number, uint64_t sid) {
+	static const NSOperatingSystemVersion macOS273 = {27, 3, 0};
+	if ([[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:macOS273]) {
+		return false;
+	}
 
 	CGWindowID windowId = number;
-
-	// Create CFArray of window ID
 	CFNumberRef windowNumber = CFNumberCreate(NULL, kCFNumberSInt32Type, &windowId);
 	if (!windowNumber) {
-		return 0;
+		return false;
 	}
 	CFArrayRef windowList = CFArrayCreate(NULL, (const void **)&windowNumber, 1, &kCFTypeArrayCallBacks);
 	CFRelease(windowNumber);
 	if (!windowList) {
-		return 0;
+		return false;
 	}
 
-	int success = 0;
-
-	// Resolve SLSPerformAsynchronousBridgedWindowManagementOperation dynamically
 	static int64_t (*SLSPerformAsynchronousBridgedWindowManagementOperation)(void *) = NULL;
 	static dispatch_once_t onceToken;
 	dispatch_once(&onceToken, ^{
@@ -762,37 +812,295 @@ int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID) {
 		    });
 	});
 
-	if (cls) {
-		id operation = [(id<SLSBridgedMoveWindowsToManagedSpaceOperationProtocol>)[cls alloc]
-		    initWithWindows:(__bridge id)windowList
-		            spaceID:spaceID];
-		if (operation) {
-			SLSPerformAsynchronousBridgedWindowManagementOperation((__bridge void *)operation);
-			success = 1;
+	id operation = cls ? [(id<SLSBridgedMoveWindowsToManagedSpaceOperationProtocol>)[cls alloc]
+	                         initWithWindows:(__bridge id)windowList
+	                                 spaceID:sid]
+	                   : nil;
+	if (operation) {
+		SLSPerformAsynchronousBridgedWindowManagementOperation((__bridge void *)operation);
+	} else {
+		SLSMoveWindowsToManagedSpace(SLSMainConnectionID(), windowList, sid);
+	}
+
+	CFRelease(windowList);
+
+	// Neither call reports anything, so the move worked only if the window
+	// is on the space once the window server has processed it.
+	return mimiAwaitWindowOnSpace(number, sid, kMimiMoveWindowProcessingDelay);
+}
+
+/// The windows of a process that sit on a space, minimized ones included.
+/// These are the windows SLSProcessAssignToSpace moves.
+static NSArray<NSNumber *> *mimiProcessSpaceWindows(pid_t pid) {
+	NSArray<NSDictionary *> *windows = CFBridgingRelease(
+	    CGWindowListCopyWindowInfo(kCGWindowListOptionAll | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+
+	NSMutableArray<NSNumber *> *onSpaces = [NSMutableArray array];
+	for (NSDictionary *info in windows) {
+		if ([info[(__bridge NSString *)kCGWindowOwnerPID] intValue] != pid ||
+		    [info[(__bridge NSString *)kCGWindowLayer] intValue] != 0) {
+			continue;
+		}
+
+		NSNumber *number = info[(__bridge NSString *)kCGWindowNumber];
+		NSArray *spaces = number ? CFBridgingRelease(SLSCopySpacesForWindows(
+		                               SLSMainConnectionID(), kMimiSpacesMaskAll, (__bridge CFArrayRef) @[ number ]))
+		                         : nil;
+		if (spaces.count > 0) {
+			[onSpaces addObject:number];
 		}
 	}
 
-	if (success) {
-		CFRelease(windowList);
-		mimiPumpRunLoop(kMimiMoveWindowProcessingDelay);
+	return onSpaces;
+}
 
-		return success;
+/// Assign a process to a space, which moves every window it has there at
+/// once with no space switch, then drop the binding so its new windows open
+/// where they normally would. Returns true once every window in windows is
+/// on the space.
+static bool mimiAssignProcessToSpace(pid_t pid, NSArray<NSNumber *> *windows, uint64_t sid) {
+	int cid = SLSMainConnectionID();
+	SLSProcessAssignToSpace(cid, pid, sid);
+	bool moved = true;
+	for (NSNumber *number in windows) {
+		moved = mimiAwaitWindowOnSpace(number.unsignedIntValue, sid, kMimiMoveWindowProcessingDelay) && moved;
+	}
+	SLSProcessAssignToSpace(cid, pid, 0);
+
+	return moved;
+}
+
+/// Move a window by assigning its application to the space. That moves
+/// every window the application has, so it runs only when the window is the
+/// only one.
+static bool mimiMoveWindowByProcess(uint32_t number, uint64_t sid) {
+	pid_t pid = (pid_t)MimiWindowOwnerPID(number);
+	if (pid <= 0) {
+		return false;
 	}
 
-	// The fallback returns nothing, so the move worked only if the window
-	// is on the space once the window server has processed it.
-	SLSMoveWindowsToManagedSpace(SLSMainConnectionID(), windowList, spaceID);
-	CFRelease(windowList);
-	mimiPumpRunLoop(kMimiMoveWindowProcessingDelay);
+	NSArray<NSNumber *> *windows = mimiProcessSpaceWindows(pid);
 
-	if (MimiSpaceForWindowNumber(windowId) != spaceID) {
-		MimiLog(
-		    MimiLogLevelDebug, @"window not on its new space after the move",
-		    @{@"window" : @(windowId),
-			  @"space" : @(spaceID)});
+	return windows.count == 1 && windows.firstObject.unsignedIntValue == number &&
+	       mimiAssignProcessToSpace(pid, windows, sid);
+}
 
+/// The N of the Switch to Desktop N shortcut that shows space sid, or 0 when
+/// it has none. Full-screen spaces have no number. Numbering across several
+/// displays is untested, so it is 0 there and the carry uses the arrows.
+static int mimiDesktopNumber(uint64_t sid) {
+	CFArrayRef displaySpaces = SLSCopyManagedDisplaySpaces(SLSMainConnectionID());
+	if (!displaySpaces) {
 		return 0;
 	}
 
-	return 1;
+	int number = 0;
+	int desktops = 0;
+	if (CFArrayGetCount(displaySpaces) == 1) {
+		NSDictionary *display = (__bridge NSDictionary *)CFArrayGetValueAtIndex(displaySpaces, 0);
+		for (NSDictionary *space in display[@"Spaces"]) {
+			if ([space[@"type"] intValue] == kMimiSpaceTypeFullScreen) {
+				continue;
+			}
+
+			desktops++;
+			if ([space[@"id64"] unsignedLongLongValue] == sid) {
+				number = desktops;
+				break;
+			}
+		}
+	}
+
+	CFRelease(displaySpaces);
+
+	return number <= kMimiHotKeyDesktopCount ? number : 0;
+}
+
+/// Press a symbolic hotkey's key with its modifiers, as the keyboard would.
+static bool mimiPostSymbolicHotKey(int hotKey) {
+	unichar character = 0;
+	unichar keyCode = 0;
+	uint64_t modifiers = 0;
+	if (SLSGetSymbolicHotKeyValue(hotKey, &character, &keyCode, &modifiers) != kCGErrorSuccess) {
+		return false;
+	}
+
+	CGEventRef down = CGEventCreateKeyboardEvent(NULL, keyCode, true);
+	CGEventRef up = CGEventCreateKeyboardEvent(NULL, keyCode, false);
+	if (down && up) {
+		CGEventSetFlags(down, (CGEventFlags)modifiers);
+		CGEventSetFlags(up, (CGEventFlags)modifiers);
+		CGEventPost(kCGHIDEventTap, down);
+		CGEventPost(kCGHIDEventTap, up);
+	}
+
+	if (down) {
+		CFRelease(down);
+	}
+	if (up) {
+		CFRelease(up);
+	}
+
+	return down && up;
+}
+
+/// Move a window by having the Dock hold it while the space shortcut
+/// switches to the space, which is how the Dock carries a window dragged by
+/// its title bar. The Dock moves the window as the switch starts, but the
+/// switch slides as a keyboard one does. The window must be on the space in
+/// front on the target's display. With stay false the display returns to
+/// the space it was on.
+static MimiMoveResult mimiCarryWindowWithDock(uint32_t number, uint64_t sid, bool stay) {
+	MimiDockDragWindowFn drag = mimiDockDragWindow();
+	uint32_t did = MimiSpaceDisplayID(sid);
+	uint64_t from = MimiSpaceForWindowNumber(number);
+	CFIndex fromDisplay = -1;
+	CFIndex toDisplay = -1;
+	int fromIdx = from ? mimiLocalSpaceIndex(from, &fromDisplay) : 0;
+	int toIdx = mimiLocalSpaceIndex(sid, &toDisplay);
+	if (!drag || did == 0 || from != mimiDisplaySpaceID(did) || fromIdx == 0 || toIdx == 0 ||
+	    fromDisplay != toDisplay) {
+		MimiLog(
+		    MimiLogLevelDebug, @"dock carry unavailable", @{
+			    @"window" : @(number),
+			    @"from_index" : @(fromIdx),
+			    @"to_index" : @(toIdx),
+			    @"in_front" : @(from != 0 && from == mimiDisplaySpaceID(did))
+		    });
+
+		return MimiMoveFailed;
+	}
+
+	int desktop = mimiDesktopNumber(sid);
+	int hotKey =
+	    desktop ? kMimiHotKeyDesktop1 + desktop - 1 : (toIdx > fromIdx ? kMimiHotKeySpaceRight : kMimiHotKeySpaceLeft);
+	int presses = desktop ? 1 : abs(toIdx - fromIdx);
+
+	// The numbered shortcuts are off by default. Turn the one in use on for
+	// the press and back off after.
+	bool enabled = SLSIsSymbolicHotKeyEnabled(hotKey);
+	if (!enabled) {
+		SLSSetSymbolicHotKeyEnabled(hotKey, true);
+	}
+
+	// When the window is the last one on its space, its application stays
+	// active there with no window. On the way back macOS would switch to the
+	// window again. Give the desktop focus first, as clicking an empty space
+	// does, so the Dock brings the desktop back instead.
+	NSArray *fromWindows = CFBridgingRelease(MimiCopyRealWindowsOnSpaces((__bridge CFArrayRef) @[ @(from) ], NULL));
+	if (!stay && fromWindows.count == 1 && [fromWindows.firstObject unsignedIntValue] == number) {
+		[[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.finder"].firstObject
+		    activateWithOptions:0];
+		mimiPumpRunLoop(kMimiSpaceGestureProcessingDelay);
+	}
+
+	// End first, in case a carry that crashed left the Dock holding a window.
+	drag(kMimiDockDragWindowEnd, 0);
+	drag(kMimiDockDragWindowStart, number);
+	mimiPumpRunLoop(kMimiSpaceGestureProcessingDelay);
+
+	bool switched = true;
+	for (int i = 0; i < presses && switched; i++) {
+		uint64_t before = mimiDisplaySpaceID(did);
+		switched = mimiPostSymbolicHotKey(hotKey) && mimiAwaitDisplaySpaceChange(did, before, kMimiDockCarryTimeout);
+	}
+
+	drag(kMimiDockDragWindowEnd, number);
+	if (!enabled) {
+		SLSSetSymbolicHotKeyEnabled(hotKey, false);
+	}
+
+	bool moved = MimiSpaceForWindowNumber(number) == sid;
+	MimiLog(
+	    MimiLogLevelDebug, @"dock carry finished", @{
+		    @"window" : @(number),
+		    @"desktop" : @(desktop),
+		    @"presses" : @(presses),
+		    @"switched" : @(switched),
+		    @"moved" : @(moved)
+	    });
+
+	if (stay) {
+		return moved ? MimiMoveDone : MimiMoveFailed;
+	}
+
+	// Arriving on a space activates the application in front there. If mimi
+	// leaves before that finishes, macOS switches back to that space when it
+	// does, so wait first.
+	mimiPumpRunLoop(kMimiDockCarryDwell);
+
+	// The Dock drops a swipe that comes too soon after it lets go, so post
+	// the way back until the display shows the start again.
+	for (int attempt = 0; attempt < 3 && mimiDisplaySpaceID(did) != from; attempt++) {
+		uint64_t current = mimiDisplaySpaceID(did);
+		MimiFocusSpaceUsingGesture(did, from);
+		mimiAwaitDisplaySpaceChange(did, current, kMimiDockCarryTimeout / 5);
+	}
+
+	// The Dock focused the window on the space it went to, so its
+	// application would bring the display back to it. Focus the next window
+	// on the space it left, as macOS does when a window leaves a space.
+	for (NSNumber *other in fromWindows) {
+		uint32_t next = other.unsignedIntValue;
+		if (next != number) {
+			MimiRaiseWindowNumber(MimiWindowOwnerPID(next), next);
+			break;
+		}
+	}
+
+	if (!moved) {
+		return MimiMoveFailed;
+	}
+
+	return mimiDisplaySpaceID(did) == from ? MimiMoveDone : MimiMoveDisplayNotBack;
+}
+
+int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID, int stay) {
+	if (!windowElement) {
+		return 0;
+	}
+
+	CGWindowID windowId = 0;
+	AXError err = _AXUIElementGetWindow((AXUIElementRef)windowElement, &windowId);
+	if (err != kAXErrorSuccess || windowId == 0) {
+		MimiLog(MimiLogLevelDebug, @"_AXUIElementGetWindow failed", @{@"ax_error" : @(err), @"window" : @(windowId)});
+		return 0;
+	}
+
+	return MimiMoveWindowNumberToSpace(windowId, spaceID, stay);
+}
+
+int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID, int stay) {
+	if (number == 0) {
+		return MimiMoveFailed;
+	}
+
+	mimiEnsureApplication();
+
+	if (MimiSpaceForWindowNumber(number) == spaceID) {
+		return MimiMoveDone;
+	}
+
+	if (mimiMoveWindowBySkyLight(number, spaceID) || mimiMoveWindowByProcess(number, spaceID)) {
+		return MimiMoveDone;
+	}
+
+	MimiMoveResult result = mimiCarryWindowWithDock(number, spaceID, stay != 0);
+	if (result != MimiMoveFailed) {
+		return result;
+	}
+
+	MimiLog(
+	    MimiLogLevelDebug, @"window not on its new space after the move",
+	    @{@"window" : @(number),
+		  @"space" : @(spaceID)});
+
+	return MimiMoveFailed;
+}
+
+void MimiEndDockWindowCarry(void) {
+	MimiDockDragWindowFn drag = mimiDockDragWindow();
+	if (drag) {
+		drag(kMimiDockDragWindowEnd, 0);
+	}
 }

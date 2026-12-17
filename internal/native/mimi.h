@@ -174,10 +174,25 @@ int MimiFocusSpaceUsingGesture(uint32_t new_did, uint64_t new_sid);
 /// 1 when "Displays have separate Spaces" is off, so every display shares one
 /// set of spaces.
 int MimiSpacesSpanDisplays(void);
-int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID);
-/// Move a window to a space by its window server number. Returns 1 on
-/// success.
-int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID);
+
+/// How a move to a space ended.
+typedef enum {
+	MimiMoveFailed = 0,
+	MimiMoveDone = 1,
+	/// The window is on the space, but the display did not come back from
+	/// it. Only a move without stay reports this.
+	MimiMoveDisplayNotBack = 2,
+} MimiMoveResult;
+
+/// Move a window to a space. With stay set the display may be left on the
+/// target space, which a caller that follows the window wants. Returns a
+/// MimiMoveResult.
+int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID, int stay);
+/// Move a window to a space by its window server number, as
+/// MimiMoveWindowToSpace does.
+int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID, int stay);
+/// Make the Dock let go of any window it holds for a carry.
+void MimiEndDockWindowCarry(void);
 uint32_t MimiCursorDisplayID(void);
 void MimiActivateDisplay(uint32_t did);
 

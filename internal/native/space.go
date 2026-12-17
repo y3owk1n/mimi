@@ -182,8 +182,12 @@ func FullScreenDisplays(displayIDs []uint32) map[uint32]bool {
 // the destination space is in front. The number is 0 when the window server
 // reports none.
 //
+// With follow set the display may already show that space on return, since
+// a move on macOS 27.3 can switch to it. Without follow the display ends on
+// the space it was on.
+//
 // As with FocusSpace, the index is expected to name a space that exists.
-func MoveWindowToSpace(index int) (int, uint32, error) {
+func MoveWindowToSpace(index int, follow bool) (int, uint32, error) {
 	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
 	if sid == 0 {
 		return 0, 0, derrors.Newf(
@@ -212,8 +216,17 @@ func MoveWindowToSpace(index int) (int, uint32, error) {
 
 	number := frontmost.Number()
 
-	if C.MimiMoveWindowToSpace(frontmost.ref, C.uint64_t(sid)) == 0 { //nolint:nlreturn
+	history.hold()
+	stay := stayFlag(follow)
+	moved := C.MimiMoveWindowToSpace(frontmost.ref, C.uint64_t(sid), stay) //nolint:nlreturn
+	history.release()
+	noteActiveSpace()
+
+	switch moved {
+	case C.MimiMoveFailed:
 		return 0, 0, derrors.New(derrors.CodeActionFailed, "failed to move window to space")
+	case C.MimiMoveDisplayNotBack:
+		return 0, 0, displayNotBackError(index)
 	}
 
 	targetDid := uint32(C.MimiSpaceDisplayID(C.uint64_t(sid)))
@@ -226,8 +239,9 @@ func MoveWindowToSpace(index int) (int, uint32, error) {
 
 // MoveWindowNumberToSpace moves a window to the space at the given 1-based
 // index by its window server number, which reaches a window on any space,
-// where MoveWindowToSpace reaches the frontmost through Accessibility.
-func MoveWindowNumberToSpace(number uint32, index int) error {
+// where MoveWindowToSpace reaches the frontmost through Accessibility. Follow
+// works as it does there.
+func MoveWindowNumberToSpace(number uint32, index int, follow bool) error {
 	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
 	if sid == 0 {
 		return derrors.Newf(
@@ -237,17 +251,52 @@ func MoveWindowNumberToSpace(number uint32, index int) error {
 		)
 	}
 
-	result := C.MimiMoveWindowNumberToSpace(C.uint32_t(number), C.uint64_t(sid))
-	if result == 0 {
+	history.hold()
+	result := C.MimiMoveWindowNumberToSpace(C.uint32_t(number), C.uint64_t(sid), stayFlag(follow))
+	history.release()
+	noteActiveSpace()
+
+	switch result {
+	case C.MimiMoveFailed:
 		return derrors.Newf(
 			derrors.CodeActionFailed,
 			"failed to move window %d to space %d",
 			number,
 			index,
 		)
+	case C.MimiMoveDisplayNotBack:
+		return displayNotBackError(index)
 	}
 
 	return nil
+}
+
+// displayNotBackError reports a move without follow that left the display
+// on the destination.
+func displayNotBackError(index int) error {
+	return derrors.Newf(
+		derrors.CodeActionFailed,
+		"the window is on space %d, but the display did not come back from it",
+		index,
+	)
+}
+
+// stayFlag tells a move whether the display may stay on the target space. A
+// move that switches spaces to carry the window returns to the start without
+// it.
+func stayFlag(follow bool) C.int {
+	if follow {
+		return 1
+	}
+
+	return 0
+}
+
+// EndDockWindowCarry makes the Dock let go of a window it holds for a move.
+// A move that died midway leaves the Dock dropping every space swipe until
+// then.
+func EndDockWindowCarry() {
+	C.MimiEndDockWindowCarry()
 }
 
 // Space is one Mission Control space as the window server lists it: its

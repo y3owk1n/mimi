@@ -541,7 +541,7 @@ func (d *fakeDesktop) FocusSpace(index int) error {
 	return nil
 }
 
-func (d *fakeDesktop) MoveWindowToSpace(index int) (action.Window, error) {
+func (d *fakeDesktop) MoveWindowToSpace(index int, _ bool) (action.Window, error) {
 	if d.moveErr != nil {
 		return action.Window{}, d.moveErr
 	}
@@ -562,7 +562,7 @@ func (d *fakeDesktop) MoveWindowToSpace(index int) (action.Window, error) {
 	return action.Window{PID: moved.PID, Number: moved.Number}, nil
 }
 
-func (d *fakeDesktop) MoveWindowNumberToSpace(number uint32, index int) error {
+func (d *fakeDesktop) MoveWindowNumberToSpace(number uint32, index int, _ bool) error {
 	if d.moveErr != nil {
 		return d.moveErr
 	}
