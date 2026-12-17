@@ -210,7 +210,8 @@ window of an application with one window moves at once. A window of an
 application with several windows moves the way dragging it by its title bar
 does. The display slides to the destination with the normal keyboard
 space-switch animation, and without `--follow` it slides back after a
-moment. That window must be on the space in front. See [Moving a window on
+moment. That window must be on the space in front, and the destination must
+be on the same display. See [Moving a window on
 macOS 27.3 and later](TROUBLESHOOTING.md#moving-a-window-on-macos-273-and-later).
 
 | Flag           | Description                                                      |

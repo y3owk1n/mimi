@@ -174,9 +174,19 @@ int MimiFocusSpaceUsingGesture(uint32_t new_did, uint64_t new_sid);
 /// 1 when "Displays have separate Spaces" is off, so every display shares one
 /// set of spaces.
 int MimiSpacesSpanDisplays(void);
+
+/// How a move to a space ended.
+typedef enum {
+	MimiMoveFailed = 0,
+	MimiMoveDone = 1,
+	/// The window is on the space, but the display did not come back from
+	/// it. Only a move without stay reports this.
+	MimiMoveDisplayNotBack = 2,
+} MimiMoveResult;
+
 /// Move a window to a space. With stay set the display may be left on the
-/// target space, which a caller that follows the window wants. Returns 1
-/// once the window is on the space.
+/// target space, which a caller that follows the window wants. Returns a
+/// MimiMoveResult.
 int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID, int stay);
 /// Move a window to a space by its window server number, as
 /// MimiMoveWindowToSpace does.

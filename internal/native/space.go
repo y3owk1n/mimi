@@ -222,8 +222,11 @@ func MoveWindowToSpace(index int, follow bool) (int, uint32, error) {
 	history.release()
 	noteActiveSpace()
 
-	if moved == 0 {
+	switch moved {
+	case C.MimiMoveFailed:
 		return 0, 0, derrors.New(derrors.CodeActionFailed, "failed to move window to space")
+	case C.MimiMoveDisplayNotBack:
+		return 0, 0, displayNotBackError(index)
 	}
 
 	targetDid := uint32(C.MimiSpaceDisplayID(C.uint64_t(sid)))
@@ -253,16 +256,29 @@ func MoveWindowNumberToSpace(number uint32, index int, follow bool) error {
 	history.release()
 	noteActiveSpace()
 
-	if result == 0 {
+	switch result {
+	case C.MimiMoveFailed:
 		return derrors.Newf(
 			derrors.CodeActionFailed,
 			"failed to move window %d to space %d",
 			number,
 			index,
 		)
+	case C.MimiMoveDisplayNotBack:
+		return displayNotBackError(index)
 	}
 
 	return nil
+}
+
+// displayNotBackError reports a move without follow that left the display
+// on the destination.
+func displayNotBackError(index int) error {
+	return derrors.Newf(
+		derrors.CodeActionFailed,
+		"the window is on space %d, but the display did not come back from it",
+		index,
+	)
 }
 
 // stayFlag tells a move whether the display may stay on the target space. A

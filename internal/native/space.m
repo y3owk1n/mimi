@@ -881,7 +881,8 @@ static bool mimiMoveWindowByProcess(uint32_t number, uint64_t sid) {
 
 	NSArray<NSNumber *> *windows = mimiProcessSpaceWindows(pid);
 
-	return windows.count == 1 && mimiAssignProcessToSpace(pid, windows, sid);
+	return windows.count == 1 && windows.firstObject.unsignedIntValue == number &&
+	       mimiAssignProcessToSpace(pid, windows, sid);
 }
 
 /// The N of the Switch to Desktop N shortcut that shows space sid, or 0 when
@@ -949,7 +950,7 @@ static bool mimiPostSymbolicHotKey(int hotKey) {
 /// switch slides as a keyboard one does. The window must be on the space in
 /// front on the target's display. With stay false the display returns to
 /// the space it was on.
-static bool mimiCarryWindowWithDock(uint32_t number, uint64_t sid, bool stay) {
+static MimiMoveResult mimiCarryWindowWithDock(uint32_t number, uint64_t sid, bool stay) {
 	MimiDockDragWindowFn drag = mimiDockDragWindow();
 	uint32_t did = MimiSpaceDisplayID(sid);
 	uint64_t from = MimiSpaceForWindowNumber(number);
@@ -967,7 +968,7 @@ static bool mimiCarryWindowWithDock(uint32_t number, uint64_t sid, bool stay) {
 			    @"in_front" : @(from != 0 && from == mimiDisplaySpaceID(did))
 		    });
 
-		return false;
+		return MimiMoveFailed;
 	}
 
 	int desktop = mimiDesktopNumber(sid);
@@ -1020,7 +1021,7 @@ static bool mimiCarryWindowWithDock(uint32_t number, uint64_t sid, bool stay) {
 	    });
 
 	if (stay) {
-		return moved;
+		return moved ? MimiMoveDone : MimiMoveFailed;
 	}
 
 	// Arriving on a space activates the application in front there. If mimi
@@ -1047,7 +1048,11 @@ static bool mimiCarryWindowWithDock(uint32_t number, uint64_t sid, bool stay) {
 		}
 	}
 
-	return moved;
+	if (!moved) {
+		return MimiMoveFailed;
+	}
+
+	return mimiDisplaySpaceID(did) == from ? MimiMoveDone : MimiMoveDisplayNotBack;
 }
 
 int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID, int stay) {
@@ -1067,18 +1072,22 @@ int MimiMoveWindowToSpace(void *windowElement, uint64_t spaceID, int stay) {
 
 int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID, int stay) {
 	if (number == 0) {
-		return 0;
+		return MimiMoveFailed;
 	}
 
 	mimiEnsureApplication();
 
 	if (MimiSpaceForWindowNumber(number) == spaceID) {
-		return 1;
+		return MimiMoveDone;
 	}
 
-	if (mimiMoveWindowBySkyLight(number, spaceID) || mimiMoveWindowByProcess(number, spaceID) ||
-	    mimiCarryWindowWithDock(number, spaceID, stay != 0)) {
-		return 1;
+	if (mimiMoveWindowBySkyLight(number, spaceID) || mimiMoveWindowByProcess(number, spaceID)) {
+		return MimiMoveDone;
+	}
+
+	MimiMoveResult result = mimiCarryWindowWithDock(number, spaceID, stay != 0);
+	if (result != MimiMoveFailed) {
+		return result;
 	}
 
 	MimiLog(
@@ -1086,7 +1095,7 @@ int MimiMoveWindowNumberToSpace(uint32_t number, uint64_t spaceID, int stay) {
 	    @{@"window" : @(number),
 		  @"space" : @(spaceID)});
 
-	return 0;
+	return MimiMoveFailed;
 }
 
 void MimiEndDockWindowCarry(void) {

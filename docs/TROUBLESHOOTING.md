@@ -29,9 +29,12 @@ now moves windows in one of two ways:
 - Otherwise the Dock carries the window, as when you drag a window by its title
   bar and switch spaces. The display slides to the destination with the normal
   animation, and without `--follow` mimi slides it back after a moment. The window
-  must be on the space in front. mimi presses Switch to Desktop N, and turns
-  that shortcut on for the press when it is off. With more than one display
-  it presses Move left a space or Move right a space instead.
+  must be on the space in front, and the destination must be on the same
+  display. To send the window to another display's space, run
+  `move_window_to_display` first.
+  mimi presses Switch to Desktop N, and turns that shortcut on for the press
+  when it is off. With more than one display it presses Move left a space or
+  Move right a space instead.
 
 If space switching stops working after mimi quit in the middle of a move, the
 Dock is still holding the window. Starting the daemon, or the next move,
