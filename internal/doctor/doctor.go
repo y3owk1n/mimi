@@ -180,7 +180,7 @@ func accessibilityCheck(facts Facts) Check {
 		Name:   checkAccessibility,
 		Status: Fail,
 		Detail: "not granted",
-		Fix:    "System Settings > Privacy & Security > Accessibility, enable the mimi binary you run, then restart it",
+		Fix:    "System Settings > Privacy & Security > Accessibility, or System & App Protection Override on macOS 27.3. Enable the mimi binary you run, then restart it",
 	}
 }
 
@@ -205,7 +205,7 @@ func daemonAccessibilityCheck(facts Facts) Check {
 			Name:   checkDaemonAccess,
 			Status: Fail,
 			Detail: "not granted, so hooks, tiling and borders do nothing",
-			Fix:    "System Settings > Privacy & Security > Accessibility, remove the mimi binary the daemon runs and add it again, then restart the daemon",
+			Fix:    "System Settings > Privacy & Security > Accessibility, or System & App Protection Override on macOS 27.3. Remove the mimi binary the daemon runs and add it again, then restart the daemon",
 		}
 	}
 }

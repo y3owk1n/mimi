@@ -266,4 +266,4 @@ Notes:
 
 ## Permission prompt keeps appearing
 
-Remove and re-add mimi in System Settings > Privacy & Security > Accessibility. Grant the binary you actually run (the Homebrew cask's `Mimi.app` or a local `bin/mimi`).
+Remove and re-add mimi in System Settings > Privacy & Security > Accessibility. On macOS 27.3 the list is System & App Protection Override. Grant the binary you actually run (the Homebrew cask's `Mimi.app` or a local `bin/mimi`).

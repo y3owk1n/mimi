@@ -87,12 +87,33 @@ int MimiCheckAccessibilityPermissions(void) {
 	return trusted ? 1 : 0;
 }
 
+// macOS 27.3 shows no Accessibility prompt.
+static BOOL MimiPermissionPromptRemoved(void) {
+	static const NSOperatingSystemVersion macOS273 = {27, 3, 0};
+	return [[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:macOS273];
+}
+
+// MimiOpenAccessibilitySettings opens the pane that lists the apps allowed
+// to control the Mac. macOS 27.3 calls it System & App Protection Override.
+static void MimiOpenAccessibilitySettings(void) {
+	NSURL *url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"];
+	if (url == nil || ![[NSWorkspace sharedWorkspace] openURL:url]) {
+		MimiLog(MimiLogLevelWarn, @"accessibility settings pane did not open", nil);
+	}
+}
+
 int MimiRequestAccessibilityPermissions(void) {
 	@autoreleasepool {
 		MimiResetPermissionDecision(@"Accessibility");
 
+		// On macOS 27.3 the request shows no dialog, but it still lists mimi
+		// under Recently Requested. Open the pane where the user adds it.
 		NSDictionary *options = @{(__bridge id)kAXTrustedCheckOptionPrompt : @YES};
 		Boolean trusted = AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
+		if (!trusted && MimiPermissionPromptRemoved()) {
+			MimiOpenAccessibilitySettings();
+		}
+
 		return trusted ? 1 : 0;
 	}
 }
@@ -102,13 +123,18 @@ int MimiShowAccessibilityPermissionStartupAlert(void) {
 		@autoreleasepool {
 			[NSApplication sharedApplication];
 
+			NSString *steps = MimiPermissionPromptRemoved()
+			                      ? @"Click Request Permission to open System Settings. Click +, pick Mimi under "
+			                        @"Recently Requested, then click Override System Protections, not Choose Apps. "
+			                        @"Return here and click Granted, Start Mimi."
+			                      : @"Click Request Permission to open the macOS permission flow, grant access in "
+			                        @"System Settings, then return here and click Granted, Start Mimi.";
+
 			while (MimiCheckAccessibilityPermissions() != 1) {
 				NSAlert *alert = [[NSAlert alloc] init];
 				alert.messageText = @"Accessibility Permission Needed";
-				alert.informativeText =
-				    @"Mimi needs Accessibility permission to receive window focus and title change events. "
-				    @"Click Request Permission to open the macOS permission flow, grant access in System Settings, "
-				    @"then return here and click Granted, Start Mimi.";
+				alert.informativeText = [@"Mimi needs Accessibility permission to receive window focus and title "
+				                         @"change events. " stringByAppendingString:steps];
 				alert.alertStyle = NSAlertStyleWarning;
 				alert.icon = [NSImage imageNamed:NSImageNameCaution];
 
