@@ -210,6 +210,28 @@ func (e *Executor) ResizeWindow(req geometry.Request, args WindowArgs) error {
 // given 1-based index, on whatever space the window is now. With follow set
 // the destination space comes to the front and the window is focused there.
 func (e *Executor) MoveWindowNumberToSpace(pid int, number uint32, index int, follow bool) error {
+	return e.moveToSpace(pid, number, index, follow, func() error {
+		return e.desktop.MoveWindowNumberToSpace(number, index, follow)
+	})
+}
+
+// MoveApplicationToSpace moves every window of application pid to the space
+// at index. With follow it switches there and raises window number.
+func (e *Executor) MoveApplicationToSpace(pid int, number uint32, index int, follow bool) error {
+	return e.moveToSpace(pid, number, index, follow, func() error {
+		return e.desktop.MoveApplicationToSpace(pid, index)
+	})
+}
+
+// moveToSpace runs move once the space exists, then follows window number
+// there when asked.
+func (e *Executor) moveToSpace(
+	pid int,
+	number uint32,
+	index int,
+	follow bool,
+	move func() error,
+) error {
 	err := e.desktop.EnsureAccessible()
 	if err != nil {
 		return err
@@ -227,7 +249,7 @@ func (e *Executor) MoveWindowNumberToSpace(pid int, number uint32, index int, fo
 		return err
 	}
 
-	err = e.desktop.MoveWindowNumberToSpace(number, index, follow)
+	err = move()
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to move window")
 	}

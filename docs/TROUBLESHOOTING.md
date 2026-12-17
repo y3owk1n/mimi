@@ -36,6 +36,9 @@ now moves windows in one of two ways:
   when it is off. With more than one display it presses Move left a space or
   Move right a space instead.
 
+To skip the slide, add `--whole-app`. It moves every window of the
+application at once, the first way above.
+
 If space switching stops working after mimi quit in the middle of a move, the
 Dock is still holding the window. Starting the daemon, or the next move,
 releases it.

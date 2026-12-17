@@ -150,7 +150,7 @@ Actions and queries work without the daemon. Everything else needs it.
 ```bash
 # Spaces
 mimi action space <n|next|prev> [--same-display]
-mimi action move_window_to_space <n|next|prev> [--follow] [--same-display] [--number <id>]
+mimi action move_window_to_space <n|next|prev> [--follow] [--same-display] [--number <id>] [--whole-app]
 mimi action move_window_to_display <n|next|prev> [--number <id>]
 
 # Focus
