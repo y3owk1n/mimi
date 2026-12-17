@@ -571,12 +571,13 @@ int MimiFocusSpaceUsingGesture(uint32_t new_did, uint64_t new_sid) {
 	double sign = (toIdx - fromIdx) > 0 ? 1.0 : -1.0;
 
 	if (MimiDockSwipeRequiresAugmentation()) {
+		// Post every swipe back to back. A pause on a space the jump passes
+		// through lets that space's app start activating. On macOS 27.3 the
+		// activation finishes after the jump, and macOS slides the display back.
 		for (int i = 0; i < count; i++) {
 			if (!mimiPostAugmentedDockSwipe(sign)) {
 				return 0;
 			}
-
-			mimiPumpRunLoop(kMimiSpaceGestureProcessingDelay);
 		}
 	} else {
 		CGEventRef event = CGEventCreate(NULL);
