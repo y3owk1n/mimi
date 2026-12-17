@@ -42,6 +42,7 @@ so after step 2 below, the user's own file is the quickest reference.
    socket is up. Window hooks, borders, tiling, and focus follows mouse need the daemon's grant. Without it, they stay
    off and the daemon logs a warning rather than failing. Send the user to
    System Settings, Privacy & Security, Accessibility if it reads denied.
+   On macOS 27.3 the list is System & App Protection Override.
 
 2. **Find or create the file.** The first existing path wins:
    `--config`, `$XDG_CONFIG_HOME/mimi/config.toml`,

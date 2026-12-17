@@ -51,6 +51,8 @@ func Check() CheckResult {
 
   Grant it in:
     System Settings -> Privacy & Security -> Accessibility -> enable "mimi"
+    On macOS 27.3 the list is System & App Protection Override. Click +,
+    pick mimi under Recently Requested, then Override System Protections.
 
   After granting, restart mimi (or re-run the action command).
   Window events (on_window_focus, on_window_title_change, etc.) and

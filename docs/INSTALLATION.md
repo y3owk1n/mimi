@@ -489,7 +489,11 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for more build options.
 
 ### 1. Grant permissions
 
-Required: open System Settings > Privacy & Security > Accessibility and add Mimi.
+Required: grant Mimi Accessibility. The list is under System Settings > Privacy & Security, and its name depends on the macOS version:
+
+- macOS 26 and earlier: Accessibility.
+- macOS 27.0 to 27.2: Device Control and Data Access.
+- macOS 27.3 and later: System & App Protection Override. macOS no longer shows a prompt, so Request Permission in Mimi's alert opens this list. Click +, pick Mimi under Recently Requested, then click Override System Protections and allow it. Choose Apps, the default button, limits Mimi to the apps you pick.
 
 If you only use the CLI, you are done. To run the daemon, continue with the steps below.
 
@@ -577,7 +581,7 @@ mimi completion fish > ~/.config/fish/completions/mimi.fish
 
 ### "Accessibility Permission Needed" alert
 
-`mimi start` shows this alert while Mimi lacks Accessibility permission. Click Request Permission to open the macOS prompt, grant access in System Settings, then click Granted, Start Mimi. If macOS has not applied the grant to the running process yet, Mimi shows "Mimi Restart Required" and quits. Run `mimi start` again.
+`mimi start` shows this alert while Mimi lacks Accessibility permission. Click Request Permission to open the macOS prompt, grant access in System Settings, then click Granted, Start Mimi. On macOS 27.3 there is no prompt. Request Permission opens the list instead, and you add Mimi as [Grant permissions](#1-grant-permissions) describes. If macOS has not applied the grant to the running process yet, Mimi shows "Mimi Restart Required" and quits. Run `mimi start` again.
 
 ### Command not found: mimi
 

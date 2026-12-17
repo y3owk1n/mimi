@@ -111,7 +111,7 @@ just bundle   # builds build/Mimi.app
 
 ### First run
 
-Grant **Accessibility** in **System Settings > Privacy & Security > Accessibility**. That is all the CLI needs.
+Grant **Accessibility** in **System Settings > Privacy & Security > Accessibility**. On macOS 27.3 the list is **System & App Protection Override**, and you add mimi with **+**. That is all the CLI needs.
 
 ```bash
 mimi action space next      # works right away, no daemon
