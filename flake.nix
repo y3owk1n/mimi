@@ -14,7 +14,7 @@
       ];
 
       # Update this to your latest release version
-      latestVersion = "0.22.3";
+      latestVersion = "0.23.0";
 
       # Function to build package with specific version
       makeMimiPackage =
