@@ -1,6 +1,8 @@
 on:
     pull_request:
         branches: ["*"]
+        # closed is here only to cancel the PR's last run. See concurrency.
+        types: [opened, synchronize, reopened, closed]
         # Release-please PRs only bump versions in CHANGELOG/manifest files.
         # The underlying code was already validated when the feature PRs merged
         # to main, so running the full CI matrix again is pure waste.
@@ -20,8 +22,16 @@ name: CI
 permissions:
     contents: read
     pull-requests: read
+# A newer push cancels the older run, on a PR and on main. The run on main's
+# newest commit checks everything merged before it. Closing a PR cancels its
+# run too, with a run that skips every job. The group uses the PR number because
+# the ref of a merged PR can be main's.
+concurrency:
+    group: ci-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
 jobs:
     checks:
+        if: github.event.action != 'closed'
         name: ${{ matrix.check }} (${{ matrix.os }})
         strategy:
             matrix:
