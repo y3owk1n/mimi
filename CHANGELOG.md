@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.23.1](https://github.com/y3owk1n/mimi/compare/v0.23.0...v0.23.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **action:** keep a window where resize_window and move_window_to_display put it ([#490](https://github.com/y3owk1n/mimi/issues/490)) ([4f38cd9](https://github.com/y3owk1n/mimi/commit/4f38cd9955e33a4bc07d05502ab8a7397dc70106))
+* **action:** move a window parked past the screen edge to another display ([#493](https://github.com/y3owk1n/mimi/issues/493)) ([123fef9](https://github.com/y3owk1n/mimi/commit/123fef9b8070a56a759b509361af6726c59bf8d7))
+* **action:** place windows correctly with a display above the main one ([#481](https://github.com/y3owk1n/mimi/issues/481)) ([770c747](https://github.com/y3owk1n/mimi/commit/770c747284d618ae5a6c4312860e45aa16f82024))
+* **cli:** wait for the service to unload in services stop and uninstall ([#488](https://github.com/y3owk1n/mimi/issues/488)) ([be3e6f1](https://github.com/y3owk1n/mimi/commit/be3e6f1aff6b797ad81c0e2f92720722a1893833))
+* **daemon:** warn that window placement rules are off without Accessibility ([#489](https://github.com/y3owk1n/mimi/issues/489)) ([26df1da](https://github.com/y3owk1n/mimi/commit/26df1daf23388c6a25af5e3ac6065bad56808cfb))
+* **dropzone:** draw the drop zone in the right place on other displays ([#480](https://github.com/y3owk1n/mimi/issues/480)) ([09e1966](https://github.com/y3owk1n/mimi/commit/09e1966b273781c22396ca3f44ffe7730256a542))
+* **systray:** keep the plain title when the space number is off ([#477](https://github.com/y3owk1n/mimi/issues/477)) ([918a0da](https://github.com/y3owk1n/mimi/commit/918a0da4b3f5ee9004ba0401536992c342d23b8a))
+* **tiling:** keep a layout running after it logs more than 4 KB ([#476](https://github.com/y3owk1n/mimi/issues/476)) ([432a2e0](https://github.com/y3owk1n/mimi/commit/432a2e0f2e545e9e328a893406e129cc29b258b0))
+* **tiling:** run preview and relayout when only [[tiling.layouts]] is set ([#478](https://github.com/y3owk1n/mimi/issues/478)) ([4739ab0](https://github.com/y3owk1n/mimi/commit/4739ab031ff10d9fb99266689491240520ee4d1d))
+* **tiling:** stop an animation from pulling back a window placed at once ([#479](https://github.com/y3owk1n/mimi/issues/479)) ([1fc9042](https://github.com/y3owk1n/mimi/commit/1fc904291be3eefc9a73d5b39da3122ab8328c93))
+* **tiling:** tile a window moved to another display right after a focus change ([#491](https://github.com/y3owk1n/mimi/issues/491)) ([367c640](https://github.com/y3owk1n/mimi/commit/367c64000b3b30fdf4db642135f9a10c181c9a97))
+* **tiling:** tile around a window resized right after a focus change ([#492](https://github.com/y3owk1n/mimi/issues/492)) ([d4c2a1e](https://github.com/y3owk1n/mimi/commit/d4c2a1ee8c86823ad2e88ad31149fa66243523c9))
+
 ## [0.23.0](https://github.com/y3owk1n/mimi/compare/v0.22.3...v0.23.0) (2026-12-17)
 
 
