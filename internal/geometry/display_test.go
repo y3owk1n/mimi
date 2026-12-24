@@ -132,3 +132,36 @@ func TestSameFrame_ToleratesHalfAPoint(t *testing.T) {
 		t.Fatal("SameFrame() = true for frames a point apart, want false")
 	}
 }
+
+// The primary's top edge is also the bottom edge of a display above it. The
+// corner of the primary, and a window against its top, belong to the primary.
+func TestScreenAt_ADisplayAboveDoesNotTakeThePrimarysTopEdge(t *testing.T) {
+	const laptopHeight = 982
+
+	laptop := geometry.Rect{X: 0, Y: 0, W: 1512, H: laptopHeight}
+	above := geometry.Rect{X: 0, Y: laptopHeight, W: 2560, H: 1440}
+	frames := []geometry.Rect{laptop, above}
+
+	testCases := []struct {
+		name string
+		cur  geometry.Rect
+		want int
+	}{
+		{"the origin", geometry.Rect{X: 0, Y: 0, W: 1, H: 1}, 0},
+		{"a window at the primary's top", geometry.Rect{X: 300, Y: 0, W: 600, H: 400}, 0},
+		{"a window on the display above", geometry.Rect{X: 300, Y: -1440, W: 600, H: 400}, 1},
+		{"a corner on no display", geometry.Rect{X: -50, Y: 100, W: 600, H: 400}, 0},
+	}
+
+	for _, testCase := range testCases {
+		t.Run(testCase.name, func(t *testing.T) {
+			index, primaryHeight := geometry.ScreenAt(testCase.cur, frames)
+			if index != testCase.want || primaryHeight != laptopHeight {
+				t.Fatalf(
+					"ScreenAt() = %d, %v, want %d, %v",
+					index, primaryHeight, testCase.want, laptopHeight,
+				)
+			}
+		})
+	}
+}

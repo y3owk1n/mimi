@@ -179,19 +179,21 @@ func TestWindowBaseline_ResizeAndFocus(t *testing.T) {
 func liveDisplay(t *testing.T) baseline.Display {
 	t.Helper()
 
-	visX, visY, visW, visH, err := native.ScreenVisibleFrame(0, 0)
+	displays, err := native.Displays()
 	if err != nil {
-		t.Skipf("cannot read the screen's visible frame: %v", err)
+		t.Skipf("cannot read the displays: %v", err)
 	}
 
-	primaryH, err := native.PrimaryScreenHeight()
-	if err != nil {
-		t.Skipf("cannot read the primary screen height: %v", err)
-	}
+	primary := displays[0]
 
 	return baseline.Display{
-		Visible:        baseline.Rect{X: visX, Y: visY, W: visW, H: visH},
-		PrimaryHeight:  primaryH,
+		Visible: baseline.Rect{
+			X: primary.Visible.X,
+			Y: primary.Visible.Y,
+			W: primary.Visible.W,
+			H: primary.Visible.H,
+		},
+		PrimaryHeight:  primary.Frame.H,
 		MarginsEnabled: native.TiledWindowMarginsEnabled(),
 		MarginSize:     native.TiledWindowMarginSize(),
 	}

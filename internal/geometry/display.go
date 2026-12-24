@@ -55,3 +55,19 @@ func ScreenContaining(cur Rect, primaryHeight float64, frames []Rect) (int, bool
 
 	return 0, false
 }
+
+// ScreenAt reports which of the given full frames holds the top-left corner
+// of cur, and the primary height that converts between the two coordinate
+// systems. frames are in screen coordinates with the primary display first,
+// as macOS lists them, and hold at least one. A corner on no display counts as
+// on the primary.
+func ScreenAt(cur Rect, frames []Rect) (int, float64) {
+	primaryHeight := frames[0].H
+
+	index, found := ScreenContaining(Rect{X: cur.X, Y: cur.Y}, primaryHeight, frames)
+	if !found {
+		return 0, primaryHeight
+	}
+
+	return index, primaryHeight
+}

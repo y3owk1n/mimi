@@ -500,68 +500,6 @@ func ApplicationWindowElements(pid int) []ApplicationWindow {
 	return windows
 }
 
-// PrimaryScreenHeight returns the height of the primary display (the one with the menu bar).
-// This is needed to convert between AX (y-down) and NSScreen (y-up) coordinate systems.
-func PrimaryScreenHeight() (float64, error) {
-	_, _, _, h, err := ScreenFrame(0, 0) //nolint:dogsled
-	if err != nil {
-		return 0, err
-	}
-
-	return h, nil
-}
-
-// ScreenFrame returns the full frame [x, y, w, h] of the screen containing (x, y).
-func ScreenFrame(xCoord, yCoord float64) (float64, float64, float64, float64, error) {
-	frame := C.MimiGetScreenFrameForPoint(C.double(xCoord), C.double(yCoord))
-	if frame == nil {
-		return 0, 0, 0, 0, derrors.New(
-			derrors.CodeAccessibilityFailed,
-			"failed to get screen frame",
-		)
-	}
-
-	defer C.free(unsafe.Pointer(frame)) //nolint:nlreturn
-
-	frameArr := (*[4]C.double)(unsafe.Pointer(frame))
-
-	return float64(
-			frameArr[0],
-		), float64(
-			frameArr[1],
-		), float64(
-			frameArr[2],
-		), float64(
-			frameArr[3],
-		), nil
-}
-
-// ScreenVisibleFrame returns the visible frame [x, y, w, h] of the screen containing (x, y),
-// excluding the dock and menu bar.
-func ScreenVisibleFrame(xCoord, yCoord float64) (float64, float64, float64, float64, error) {
-	frame := C.MimiGetScreenVisibleFrameForPoint(C.double(xCoord), C.double(yCoord))
-	if frame == nil {
-		return 0, 0, 0, 0, derrors.New(
-			derrors.CodeAccessibilityFailed,
-			"failed to get screen visible frame",
-		)
-	}
-
-	defer C.free(unsafe.Pointer(frame)) //nolint:nlreturn
-
-	frameArr := (*[4]C.double)(unsafe.Pointer(frame))
-
-	return float64(
-			frameArr[0],
-		), float64(
-			frameArr[1],
-		), float64(
-			frameArr[2],
-		), float64(
-			frameArr[3],
-		), nil
-}
-
 // Frame is a rectangle in NSScreen coordinates: y-up, origin at the primary
 // display's bottom-left.
 type Frame struct {
@@ -576,7 +514,8 @@ type Display struct {
 	Visible Frame
 }
 
-// Displays lists every connected display, in the order macOS reports them.
+// Displays lists every connected display, in the order macOS reports them. The
+// first is the primary one, whose bottom-left corner is the origin.
 func Displays() ([]Display, error) {
 	var count C.int
 
