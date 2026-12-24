@@ -786,16 +786,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	written := frames
 
 	err = e.run(func() error {
-		// The frame here for a window an action changed since this pass
-		// read the desktop does not count that change. The window stays
-		// where the action put it until the next pass.
-		if changer, ok := e.desktop.(windowChanger); ok {
-			changes := changer.WindowChanges(passStart)
-			written = slices.DeleteFunc(slices.Clone(frames), func(frame action.WindowFrame) bool {
-				return changed(changes, frame.Number)
-			})
-		}
-
+		written = e.withoutChanged(frames, passStart)
 		if len(written) == 0 {
 			return nil
 		}

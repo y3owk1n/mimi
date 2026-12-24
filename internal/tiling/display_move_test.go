@@ -81,10 +81,10 @@ func (d *movingDesktop) moveToRight() {
 	d.noteChange(true)
 }
 
-// narrow makes the window 300 points narrower, as resize_window does.
-func (d *movingDesktop) narrow() {
+// widen makes the window by points wider, as resize_window does.
+func (d *movingDesktop) widen(by float64) {
 	d.mu.Lock()
-	d.frame.Width -= 300
+	d.frame.Width += by
 	d.mu.Unlock()
 
 	d.noteChange(false)

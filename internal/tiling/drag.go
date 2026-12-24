@@ -210,6 +210,26 @@ func (e *Engine) actionDraggedLocked(windows action.WindowsInfo) (string, []uint
 	return e.draggedLocked(windows)
 }
 
+// withoutChanged is frames without those of the windows an action changed
+// after since, when the pass behind frames read the desktop. Such a frame does
+// not count the change, so the window stays where the action put it until the
+// next pass.
+func (e *Engine) withoutChanged(
+	frames []action.WindowFrame,
+	since time.Time,
+) []action.WindowFrame {
+	changer, ok := e.desktop.(windowChanger)
+	if !ok {
+		return frames
+	}
+
+	changes := changer.WindowChanges(since)
+
+	return slices.DeleteFunc(slices.Clone(frames), func(frame action.WindowFrame) bool {
+		return changed(changes, frame.Number)
+	})
+}
+
 // changed reports whether changes has window number.
 func changed(changes []action.WindowChange, number uint32) bool {
 	return slices.ContainsFunc(changes, func(change action.WindowChange) bool {

@@ -119,6 +119,7 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 	// The pass replaces the titles map rather than writing to it, so the map
 	// taken here does not change while the reads below use it.
 	titles := e.titles
+	readAt := e.readAt
 
 	e.background.Go(func() {
 		// An animated apply returns as the windows set off, so the read
@@ -178,7 +179,14 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 		}
 
 		if animated && len(suspect) > 0 {
-			err := e.run(func() error { return e.desktop.Apply(suspect, nil) })
+			err := e.run(func() error {
+				suspect = e.withoutChanged(suspect, readAt)
+				if len(suspect) == 0 {
+					return nil
+				}
+
+				return e.desktop.Apply(suspect, nil)
+			})
 			if err != nil {
 				e.logger.Debugw(
 					"rewriting suspect frames failed",

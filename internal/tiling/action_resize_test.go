@@ -19,14 +19,27 @@ func TestEngine_Run_LaysOutAnActionResizeInsideTheGrace(t *testing.T) {
 
 	cases := []struct {
 		name string
+		// by is how much wider the window gets.
+		by float64
 		// during has the resize land while the layout runs.
 		during bool
 		// settle is how long the resize event comes after the resize.
 		settle time.Duration
 	}{
-		{name: "after the pass"},
-		{name: "during the pass", during: true},
-		{name: "before the engine reads its frames back", settle: 400 * time.Millisecond},
+		{name: "after the pass", by: -300},
+		{name: "during the pass", by: -300, during: true},
+		{
+			name:   "before the engine reads its frames back",
+			by:     -300,
+			settle: 400 * time.Millisecond,
+		},
+		{
+			// A window larger than asked is written once more when it
+			// still is after confirmRefusal.
+			name:   "before the engine writes a refused frame again",
+			by:     300,
+			settle: 2 * confirmRefusal,
+		},
 	}
 
 	for _, testCase := range cases {
@@ -56,7 +69,7 @@ func TestEngine_Run_LaysOutAnActionResizeInsideTheGrace(t *testing.T) {
 				waitForCount(t, desktop.snappingDesktop, 1)
 			}
 
-			desktop.narrow()
+			desktop.widen(testCase.by)
 
 			err := os.WriteFile(resized, nil, 0o600)
 			if err != nil {
