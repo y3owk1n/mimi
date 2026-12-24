@@ -64,6 +64,39 @@ func TestExecuteCommand_MoveWindowToSpace_MovesTheWindowNumbered(t *testing.T) {
 			desktop.windowSpace,
 		)
 	}
+
+	wantRefreshCalls(t, desktop, 1)
+}
+
+func TestExecuteCommand_MoveWindowToSpace_WholeAppWithoutFollowStaysPut(t *testing.T) {
+	t.Parallel()
+
+	desktop := desktopWithListedWindows()
+	desktop.spaceCount = spaceCount
+	desktop.activeSpace = 1
+
+	cmd, err := action.NewMoveWindowToSpaceCommand([]string{"3"}, false)
+	if err != nil {
+		t.Fatalf("NewMoveWindowToSpaceCommand(3) error = %v, want nil", err)
+	}
+
+	cmd.Window = numbered
+	cmd.MoveWindowToSpace.WholeApp = true
+
+	err = action.NewExecutor(desktop).ExecuteCommand(cmd)
+	if err != nil {
+		t.Fatalf("move_window_to_space 3 --whole-app error = %v, want nil", err)
+	}
+
+	if len(desktop.movedApps) != 1 || desktop.movedApps[0] != 100 || desktop.activeSpace != 1 {
+		t.Fatalf(
+			"moved apps %v, active space = %d, want application 100 moved and space 1 in front",
+			desktop.movedApps,
+			desktop.activeSpace,
+		)
+	}
+
+	wantRefreshCalls(t, desktop, 1)
 }
 
 func TestExecuteCommand_MoveWindowToSpace_WholeAppMovesTheApplicationAndFollows(t *testing.T) {
