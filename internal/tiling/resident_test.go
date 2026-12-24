@@ -121,3 +121,64 @@ func TestResident_FailuresAreReportedAndBackedOff(t *testing.T) {
 		})
 	}
 }
+
+// chatty logs 600 bytes to stderr on every line it answers, so a few passes
+// go past the 4096 bytes mimi keeps.
+const chatty = `n=0; while IFS= read -r line; do n=$((n+1)); ` +
+	`printf '%600s\n' x >&2; echo "{\"frames\":[],\"state\":$n}"; done`
+
+func TestResident_KeepsRunningPastTheStderrCap(t *testing.T) {
+	t.Parallel()
+
+	layout := tiling.NewResident(shell, chatty, time.Second, nil)
+	defer layout.Stop()
+
+	for want := 1; want <= 20; want++ {
+		out, err := layout.Reduce(context.Background(), tiling.Input{})
+		if err != nil {
+			t.Fatalf("Reduce() #%d error = %v, want nil", want, err)
+		}
+
+		if got := stateOf(t, out); got != want {
+			t.Fatalf("Reduce() #%d state = %d, want %d (the layout was restarted)", want, got, want)
+		}
+	}
+}
+
+func TestProgram_AnswersPastTheStderrCap(t *testing.T) {
+	t.Parallel()
+
+	layout := tiling.Program{
+		Shell:   shell,
+		Command: `printf '%5000s\n' x >&2; echo '{"frames":[],"state":1}'`,
+		Timeout: time.Second,
+	}
+
+	out, err := layout.Reduce(context.Background(), tiling.Input{})
+	if err != nil {
+		t.Fatalf("Reduce() error = %v, want nil", err)
+	}
+
+	if got := stateOf(t, out); got != 1 {
+		t.Fatalf("Reduce() state = %d, want 1", got)
+	}
+}
+
+// TestResident_ReportsWhatItSaidLast pins that a layout that logged past the
+// cap and then crashed is reported with its last lines, not its first.
+func TestResident_ReportsWhatItSaidLast(t *testing.T) {
+	t.Parallel()
+
+	layout := tiling.NewResident(
+		shell,
+		`IFS= read -r line; printf '%9000s\n' x >&2; echo why it died >&2; exit 1`,
+		time.Second,
+		nil,
+	)
+	defer layout.Stop()
+
+	_, err := layout.Reduce(context.Background(), tiling.Input{})
+	if err == nil || !strings.Contains(err.Error(), "why it died") {
+		t.Fatalf("Reduce() error = %v, want it to end with the last line", err)
+	}
+}

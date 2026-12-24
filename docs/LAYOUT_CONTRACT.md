@@ -24,7 +24,7 @@ Rules that hold in both modes:
   output. It changes nothing and keeps the previous state.
 - mimi ignores unknown fields in the output. A field of the wrong type is a
   decoding failure.
-- mimi keeps up to 4096 bytes of stderr and quotes it in the error when the
+- mimi keeps the last 4096 bytes of stderr and quotes it in the error when the
   program fails.
 - `tiling.timeout_secs`, default 5, bounds one pass. In resident mode it
   bounds one exchange, not the process.
