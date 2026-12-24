@@ -3,6 +3,7 @@ package tiling
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -212,4 +213,70 @@ func splitStateKey(key string) (uint32, uint64, string, bool) {
 	}
 
 	return uint32(display), sid, parts[2], true
+}
+
+// stateKey names the state for one display, the space in front on it and
+// the program that runs there, and reports whether that space could be
+// named at all. Keying by program means a space switched to another layout
+// starts that layout from null, and finds the old one's state again when
+// switched back.
+//
+// The key names the space by the window server's identifier rather than by
+// its place in Mission Control. Adding or removing a space changes the place
+// of every space after it, so a key built on the place would hand a layout
+// the state it built for another space. A space the window server will not
+// identify is named by nothing, and its state is neither kept nor read, so
+// two such spaces on one display cannot be given each other's state.
+func (e *Engine) stateKey(input Input) (string, bool) {
+	if input.spaceID == 0 {
+		return "", false
+	}
+
+	return stateKeyOf(
+		input.Display.ID,
+		input.spaceID,
+		e.layouts.LayoutFor(input.Display.Index, input.Space),
+	), true
+}
+
+// stateKeyOf is the key naming one display, one space and one program,
+// which is the one place the shape of a state key is decided. splitStateKey
+// reads it back, and spaceKeyPrefix is the part naming the space alone.
+func stateKeyOf(display uint32, spaceID uint64, command string) string {
+	return spaceKeyPrefix(display, spaceID) + command
+}
+
+// spaceKeyPrefix is the start every state key for one display and space
+// shares, whatever program the state belongs to.
+func spaceKeyPrefix(display uint32, spaceID uint64) string {
+	return fmt.Sprintf("%d/%d/", display, spaceID)
+}
+
+// maxKeptStates is how many display-and-space states the engine remembers at
+// once. A desktop has a handful of spaces and a few displays at most, so
+// ordinary use never reaches the bound. It is here because a user creates and
+// destroys spaces over a daemon's lifetime, and nothing else drops the state
+// of a space that is gone.
+const maxKeptStates = 64
+
+// keepState files what the layout returned for one display and space, making
+// room by dropping the state written longest ago when the map is full. The
+// caller holds the lock.
+func (e *Engine) keepState(key string, state json.RawMessage) {
+	e.writes++
+	e.states[key] = state
+	e.writtenAt[key] = e.writes
+
+	for len(e.states) > maxKeptStates {
+		oldest, oldestAt := "", uint64(0)
+
+		for candidate, at := range e.writtenAt {
+			if oldest == "" || at < oldestAt {
+				oldest, oldestAt = candidate, at
+			}
+		}
+
+		delete(e.states, oldest)
+		delete(e.writtenAt, oldest)
+	}
 }
