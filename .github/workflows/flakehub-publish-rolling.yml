@@ -1,10 +1,17 @@
-name: "Publish every Git push to main to FlakeHub"
+name: "Publish main to FlakeHub once CI passes"
+# Publishes a commit only after CI passed on it, as nightly does.
 on:
-    push:
-        branches:
-            - "main"
+    workflow_run:
+        workflows: [CI]
+        types: [completed]
+        branches: [main]
+# Only a run that publishes joins the group, as in nightly.
+concurrency:
+    group: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && 'flakehub-publish' || format('flakehub-skip-{0}', github.run_id) }}
+    cancel-in-progress: true
 jobs:
     flakehub-publish:
+        if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
         runs-on: "ubuntu-latest"
         permissions:
             id-token: "write"
@@ -12,6 +19,7 @@ jobs:
         steps:
             - uses: "actions/checkout@v7"
               with:
+                  ref: ${{ github.event.workflow_run.head_sha }}
                   persist-credentials: false
             - uses: "DeterminateSystems/determinate-nix-action@v3"
             - uses: "DeterminateSystems/flakehub-push@main"
