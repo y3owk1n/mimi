@@ -2,6 +2,7 @@ package action
 
 import (
 	"slices"
+	"time"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/geometry"
@@ -137,6 +138,8 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to move window")
 	}
 
+	e.noteDisplayMove(win.Number)
+
 	// A frame written across displays can land short. The application
 	// applies the new size while it still counts the window as being on the
 	// display it just left, and clamps the size to that display's edge, so a
@@ -157,6 +160,41 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 	e.desktop.RefreshWorkspaceTitle()
 
 	return nil
+}
+
+// noteDisplayMove records that an action moved a window to another display.
+func (e *Executor) noteDisplayMove(number uint32) {
+	e.displayMovesMu.Lock()
+	defer e.displayMovesMu.Unlock()
+
+	e.displayMoves[number] = time.Now()
+}
+
+// TakeDisplayMoves returns the windows actions moved to another display after
+// since, by number, and forgets every move recorded so far. The tiling engine
+// asks, because it cannot tell such a move from its own write by the frame.
+func (e *Executor) TakeDisplayMoves(since time.Time) []uint32 {
+	e.displayMovesMu.Lock()
+	defer e.displayMovesMu.Unlock()
+
+	var numbers []uint32
+
+	for number, movedAt := range e.displayMoves {
+		if movedAt.After(since) {
+			numbers = append(numbers, number)
+		}
+	}
+
+	clear(e.displayMoves)
+	slices.Sort(numbers)
+
+	return numbers
+}
+
+// TakeDisplayMoves is Executor.TakeDisplayMoves on the desktop mimi is
+// running on.
+func TakeDisplayMoves(since time.Time) []uint32 {
+	return defaultExecutor.TakeDisplayMoves(since)
 }
 
 // orderDisplays sorts displays the way the display argument counts them: left

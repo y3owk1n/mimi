@@ -42,6 +42,12 @@ type lander interface {
 	WaitLanded(timeout time.Duration) (time.Time, bool)
 }
 
+// displayMover is a Desktop that can tell which windows an action moved to
+// another display after since. It reports each move once.
+type displayMover interface {
+	TakeDisplayMoves(since time.Time) []uint32
+}
+
 // Serializer runs fn where the desktop is safe to drive. The daemon hands in
 // the IPC server's action worker, so a pass never interleaves with an action
 // arriving over the socket; nil runs fn where it stands.
@@ -152,6 +158,9 @@ type Engine struct {
 	// the user's.
 	applied   map[uint32]action.Frame
 	appliedAt time.Time
+	// readAt is when the pass behind the last apply began to read the
+	// windows. A move after that may be missing from what it read.
+	readAt time.Time
 	// requested is the frame every window in applied was last asked to
 	// take, and minSizes what each window kept instead of a smaller size
 	// it was asked for, on either axis. A layout that reads minSizes can
@@ -796,6 +805,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	}
 
 	e.appliedAt = time.Now()
+	e.readAt = passStart
 	e.rememberLater(e.appliedAt)
 
 	if err != nil {

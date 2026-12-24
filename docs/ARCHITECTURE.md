@@ -89,10 +89,12 @@ The engine owns the timing, the state, and the desktop.
 Two rules stop the engine from reacting to its own writes. Resize and move
 events do not wake it, because every frame it writes produces one. The
 exception is `relayout_on_drag`, and even then a resize within a grace period
-after an apply counts as the engine's own. Its desktop work also runs on the
-IPC server's action worker (`ipc.Server.Serialize`). A pass therefore never
-interleaves with an action arriving over the socket and never releases window
-references that action holds.
+after an apply counts as the engine's own. A window that
+`move_window_to_display` moved is laid out even then, because the action
+records the move and the engine asks for it. The engine's desktop work also
+runs on the IPC server's action worker (`ipc.Server.Serialize`). A pass
+therefore never interleaves with an action arriving over the socket and never
+releases window references that action holds.
 
 `mimi tiling relayout`, `mimi tiling cmd <name>`, `mimi tiling state` and
 `mimi tiling reset` reach the engine over the same socket as the actions, as
