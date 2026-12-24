@@ -119,6 +119,7 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 	// The pass replaces the titles map rather than writing to it, so the map
 	// taken here does not change while the reads below use it.
 	titles := e.titles
+	readAt := e.readAt
 
 	e.background.Go(func() {
 		// An animated apply returns as the windows set off, so the read
@@ -178,7 +179,14 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 		}
 
 		if animated && len(suspect) > 0 {
-			err := e.run(func() error { return e.desktop.Apply(suspect, nil) })
+			err := e.run(func() error {
+				suspect = e.withoutChanged(suspect, readAt)
+				if len(suspect) == 0 {
+					return nil
+				}
+
+				return e.desktop.Apply(suspect, nil)
+			})
 			if err != nil {
 				e.logger.Debugw(
 					"rewriting suspect frames failed",
@@ -259,12 +267,21 @@ func (e *Engine) shrunkLocked(windows action.WindowsInfo) bool {
 //
 // Only a read taken once the frames have landed may learn: one taken while
 // an animation is still stepping them sees a size on the way, and would
-// learn it, then forget it a moment later. The caller holds the lock.
+// learn it, then forget it a moment later.
+//
+// A window an action changed since the pass is skipped. Its frame is the
+// user's, and the next pass compares it with where the engine placed the
+// window. The caller holds the lock.
 func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 	learned := false
+	changes := e.actionChangesLocked()
 
 	for _, win := range windows.Windows {
 		if _, ok := e.applied[win.Number]; !ok && !e.unmanaged[win.Number] {
+			continue
+		}
+
+		if changed(changes, win.Number) {
 			continue
 		}
 

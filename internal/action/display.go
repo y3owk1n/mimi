@@ -1,9 +1,7 @@
 package action
 
 import (
-	"maps"
 	"slices"
-	"time"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/geometry"
@@ -139,7 +137,7 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to move window")
 	}
 
-	e.noteDisplayMove(win.Number)
+	e.noteWindowChange(win.Number, true)
 
 	// A frame written across displays can land short. The application
 	// applies the new size while it still counts the window as being on the
@@ -161,51 +159,6 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 	e.desktop.RefreshWorkspaceTitle()
 
 	return nil
-}
-
-// displayMoveKept is how long a display move is remembered. A tiling pass
-// asks about moves made since the pass before it read the windows, and a move
-// raises an event that runs a pass well within this.
-const displayMoveKept = time.Minute
-
-// noteDisplayMove records that an action moved a window to another display,
-// and forgets the moves too old to matter.
-func (e *Executor) noteDisplayMove(number uint32) {
-	e.displayMovesMu.Lock()
-	defer e.displayMovesMu.Unlock()
-
-	now := time.Now()
-
-	maps.DeleteFunc(e.displayMoves, func(_ uint32, movedAt time.Time) bool {
-		return now.Sub(movedAt) > displayMoveKept
-	})
-
-	e.displayMoves[number] = now
-}
-
-// DisplayMoves returns the windows actions moved to another display after
-// since, by number. The tiling engine asks, because it cannot tell such a move
-// from its own write by the frame.
-func (e *Executor) DisplayMoves(since time.Time) []uint32 {
-	e.displayMovesMu.Lock()
-	defer e.displayMovesMu.Unlock()
-
-	var numbers []uint32
-
-	for number, movedAt := range e.displayMoves {
-		if movedAt.After(since) {
-			numbers = append(numbers, number)
-		}
-	}
-
-	slices.Sort(numbers)
-
-	return numbers
-}
-
-// DisplayMoves is Executor.DisplayMoves on the desktop mimi is running on.
-func DisplayMoves(since time.Time) []uint32 {
-	return defaultExecutor.DisplayMoves(since)
 }
 
 // orderDisplays sorts displays the way the display argument counts them: left

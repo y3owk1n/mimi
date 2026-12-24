@@ -1,6 +1,7 @@
 package tiling
 
 import (
+	"context"
 	"math"
 	"slices"
 	"time"
@@ -76,14 +77,8 @@ func (e *Engine) userDragged() (string, []uint32) {
 		return "", nil
 	}
 
-	windows, displays, fullScreen, err := e.readDesktop()
-	if err != nil {
-		e.logger.Debugw("drag not classified, desktop unreadable", "err", err)
-
-		return "", nil
-	}
-
-	if inFullScreenTransition(windows.Windows, displays, fullScreen) {
+	windows, displays, ok := e.readForDragLocked()
+	if !ok {
 		return "", nil
 	}
 
@@ -95,8 +90,9 @@ func (e *Engine) userDragged() (string, []uint32) {
 		return EventRelayout, nil
 	}
 
-	if moved := e.displayMovesLocked(); len(moved) > 0 {
-		return string(events.WindowMove), moved
+	kind, dragged := e.actionDraggedLocked(windows)
+	if kind != "" {
+		return kind, dragged
 	}
 
 	if e.ownWriteLocked() {
@@ -105,7 +101,7 @@ func (e *Engine) userDragged() (string, []uint32) {
 		return "", nil
 	}
 
-	kind, dragged := e.draggedLocked(windows)
+	kind, dragged = e.draggedLocked(windows)
 	if kind == "" {
 		// No managed window moved, so what moved was a plain drag of a
 		// window the layout has given up. Where that landed is where the
@@ -114,6 +110,41 @@ func (e *Engine) userDragged() (string, []uint32) {
 	}
 
 	return kind, dragged
+}
+
+// readForDragLocked reads the windows and displays a drag is told from, and
+// reports false when nothing can be told from them. The caller holds the lock.
+func (e *Engine) readForDragLocked() (action.WindowsInfo, []action.DisplayEntry, bool) {
+	windows, displays, fullScreen, err := e.readDesktop()
+	if err != nil {
+		e.logger.Debugw("drag not classified, desktop unreadable", "err", err)
+
+		return windows, displays, false
+	}
+
+	return windows, displays, !inFullScreenTransition(windows.Windows, displays, fullScreen)
+}
+
+// passActionsLocked runs a pass for the changes actions made since the last
+// one, if there are any. A pass for another event reads the changed frames but
+// does not tell the layout of the change, so the layout would undo it. The
+// caller holds the lock.
+func (e *Engine) passActionsLocked(ctx context.Context) error {
+	if !e.onDrag.Load() || len(e.actionChangesLocked()) == 0 {
+		return nil
+	}
+
+	windows, displays, ok := e.readForDragLocked()
+	if !ok || (e.displays != "" && displaySignature(displays) != e.displays) {
+		return nil
+	}
+
+	kind, dragged := e.actionDraggedLocked(windows)
+	if kind == "" {
+		return nil
+	}
+
+	return e.passLocked(ctx, Event{Kind: kind, Windows: dragged})
 }
 
 // draggedLocked is the windows in windows that are no longer where the
@@ -161,19 +192,78 @@ func (e *Engine) draggedLocked(windows action.WindowsInfo) (string, []uint32) {
 	return string(events.WindowMove), dragged
 }
 
-// displayMovesLocked is the managed windows an action moved to another display
-// since the last pass read the desktop. The user asked for those moves, so
-// they count inside the grace too. The caller holds the lock.
-func (e *Engine) displayMovesLocked() []uint32 {
-	mover, ok := e.desktop.(displayMover)
+// actionChangesLocked is the managed windows an action resized or moved to
+// another display since the last pass read the desktop. The user asked for
+// those changes, so they count inside the grace too. The caller holds the
+// lock.
+func (e *Engine) actionChangesLocked() []action.WindowChange {
+	changer, ok := e.desktop.(windowChanger)
 	if !ok {
 		return nil
 	}
 
-	return slices.DeleteFunc(mover.DisplayMoves(e.readAt), func(number uint32) bool {
-		_, placed := e.applied[number]
+	return slices.DeleteFunc(
+		changer.WindowChanges(e.readAt),
+		func(change action.WindowChange) bool {
+			_, placed := e.applied[change.Number]
 
-		return !placed || e.unmanaged[number]
+			return !placed || e.unmanaged[change.Number]
+		},
+	)
+}
+
+// actionDraggedLocked is draggedLocked for only the windows an action changed.
+// A move to another display is a move whatever it did to the size. The caller
+// holds the lock.
+func (e *Engine) actionDraggedLocked(windows action.WindowsInfo) (string, []uint32) {
+	changes := e.actionChangesLocked()
+
+	var moved []uint32
+
+	for _, change := range changes {
+		if change.ToDisplay {
+			moved = append(moved, change.Number)
+		}
+	}
+
+	if len(moved) > 0 {
+		return string(events.WindowMove), moved
+	}
+
+	windows.Windows = slices.DeleteFunc(
+		slices.Clone(windows.Windows),
+		func(win action.WindowEntry) bool {
+			return !changed(changes, win.Number)
+		},
+	)
+
+	return e.draggedLocked(windows)
+}
+
+// withoutChanged is frames without those of the windows an action changed
+// after since, when the pass behind frames read the desktop. Such a frame does
+// not count the change, so the window stays where the action put it until the
+// next pass.
+func (e *Engine) withoutChanged(
+	frames []action.WindowFrame,
+	since time.Time,
+) []action.WindowFrame {
+	changer, ok := e.desktop.(windowChanger)
+	if !ok {
+		return frames
+	}
+
+	changes := changer.WindowChanges(since)
+
+	return slices.DeleteFunc(slices.Clone(frames), func(frame action.WindowFrame) bool {
+		return changed(changes, frame.Number)
+	})
+}
+
+// changed reports whether changes has window number.
+func changed(changes []action.WindowChange, number uint32) bool {
+	return slices.ContainsFunc(changes, func(change action.WindowChange) bool {
+		return change.Number == number
 	})
 }
 

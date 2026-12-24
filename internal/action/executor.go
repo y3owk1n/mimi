@@ -2,7 +2,6 @@ package action
 
 import (
 	"sync"
-	"time"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/geometry"
@@ -26,17 +25,17 @@ type Executor struct {
 	animationMu sync.Mutex
 	animation   *animator
 
-	// displayMoves is when each window was last moved to another display,
-	// by number.
-	displayMovesMu sync.Mutex
-	displayMoves   map[uint32]time.Time
+	// changes is the last change resize_window or move_window_to_display
+	// made to each window, by number.
+	changesMu sync.Mutex
+	changes   map[uint32]WindowChange
 
 	parked parkedSpace
 }
 
 // NewExecutor returns an Executor that drives the given desktop.
 func NewExecutor(desktop Desktop) *Executor {
-	return &Executor{desktop: desktop, displayMoves: map[uint32]time.Time{}}
+	return &Executor{desktop: desktop, changes: map[uint32]WindowChange{}}
 }
 
 // FocusWindow cycles keyboard focus through focusable windows on the active
@@ -162,7 +161,14 @@ func (e *Executor) ResizeWindow(req geometry.Request, args WindowArgs) error {
 	defer e.animator().hold(win.PID, win.ID)()
 	defer enhancedUIOff(e.desktop, win.PID)()
 
-	return e.desktop.SetWindowFrame(win.ID, geometry.Resize(current, screen, req))
+	err = e.desktop.SetWindowFrame(win.ID, geometry.Resize(current, screen, req))
+	if err != nil {
+		return err
+	}
+
+	e.noteWindowChange(win.Number, false)
+
+	return nil
 }
 
 // MoveWindowNumberToSpace moves one window, by number, to the space at the
