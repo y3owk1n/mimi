@@ -88,10 +88,11 @@ func (d *steppingDesktop) SetEnhancedUI(pid int, enabled bool) (bool, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	was := !d.off[pid]
 	d.enhanced = append(d.enhanced, enabled)
 	d.off[pid] = !enabled
 
-	return true, true
+	return was, true
 }
 
 // enhancedSwitches waits until the interface has been switched count times
@@ -129,6 +130,21 @@ func (d *steppingDesktop) waitLanded(t *testing.T, count int) {
 		case <-deadline:
 			t.Fatal("the animation never landed")
 		}
+	}
+}
+
+// waitUnderway waits for the window's first step, failing the test past the
+// deadline.
+func (d *steppingDesktop) waitUnderway(t *testing.T, id action.WindowID) {
+	t.Helper()
+
+	deadline := time.Now().Add(time.Second)
+	for len(d.stepsOf(id)) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("the window never set off")
+		}
+
+		time.Sleep(time.Millisecond)
 	}
 }
 
@@ -467,14 +483,7 @@ func TestExecutor_ApplyFrames_KeepsAWindowPlacedAtOnceWhileOnItsWay(t *testing.T
 				t.Fatalf("first apply_frames error = %v", err)
 			}
 
-			deadline := time.Now().Add(time.Second)
-			for len(desktop.stepsOf(1)) == 0 {
-				if time.Now().After(deadline) {
-					t.Fatal("the window never set off towards the first frame")
-				}
-
-				time.Sleep(time.Millisecond)
-			}
+			desktop.waitUnderway(t, 1)
 
 			err = executor.ExecuteCommand(
 				animatedApplyFramesCommand(testCase.animation, testCase.frame),
@@ -547,14 +556,16 @@ func TestExecutor_ApplyFrames_WritesWithTheEnhancedInterfaceOffWithoutAnAnimatio
 	}
 }
 
-func TestExecutor_WindowActions_WriteWithTheEnhancedInterfaceOff(t *testing.T) {
-	t.Parallel()
+// windowActionCase is an action that writes the frontmost window's frame, and
+// a desktop to run it on.
+type windowActionCase struct {
+	name    string
+	desktop func() *fakeDesktop
+	command func(t *testing.T) action.Command
+}
 
-	cases := []struct {
-		name    string
-		desktop func() *fakeDesktop
-		command func(t *testing.T) action.Command
-	}{
+func windowActionCases() []windowActionCase {
+	return []windowActionCase{
 		{
 			name:    "resize_window",
 			desktop: desktopWithOneWindow,
@@ -580,8 +591,71 @@ func TestExecutor_WindowActions_WriteWithTheEnhancedInterfaceOff(t *testing.T) {
 			},
 		},
 	}
+}
 
-	for _, testCase := range cases {
+// A window action ends the animation its window was on, which would otherwise
+// carry the window back to the animation's frame. Another window of the same
+// application still reaches its own frame.
+func TestExecutor_WindowActions_KeepAWindowPlacedWhileOnItsWay(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range windowActionCases() {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			fake := testCase.desktop()
+			fake.windows[0].number = 4242
+			other := fake.windows[0]
+			other.id = 2
+			other.number = 4243
+			fake.windows = append(fake.windows, other)
+			desktop := steppingOver(fake)
+			desktop.writing = 5 * time.Millisecond
+			executor := action.NewExecutor(desktop)
+			finish := action.Frame{X: 500, Y: 100, Width: 700, Height: 600}
+
+			err := executor.ExecuteCommand(animatedApplyFramesCommand(
+				&action.Animation{DurationMS: 300, Easing: linearEasing},
+				action.WindowFrame{Number: 4242, Frame: finish},
+				action.WindowFrame{Number: 4243, Frame: finish},
+			))
+			if err != nil {
+				t.Fatalf("ExecuteCommand(apply_frames) error = %v", err)
+			}
+
+			desktop.waitUnderway(t, fake.windows[0].id)
+
+			err = executor.ExecuteCommand(testCase.command(t))
+			if err != nil {
+				t.Fatalf("ExecuteCommand(%s) error = %v", testCase.name, err)
+			}
+
+			placed := desktop.frameOf(0)
+
+			desktop.waitLanded(t, 1)
+
+			if got := desktop.frameOf(0); got != placed {
+				t.Errorf("window ended at %+v, want it left at %+v", got, placed)
+			}
+
+			if got := desktop.frameOf(1); got != rectOf(finish) {
+				t.Errorf("the other window ended at %+v, want %+v", got, rectOf(finish))
+			}
+
+			desktop.mu.Lock()
+			defer desktop.mu.Unlock()
+
+			if desktop.writtenOn != 0 {
+				t.Errorf("%d frames were written with the enhanced interface on", desktop.writtenOn)
+			}
+		})
+	}
+}
+
+func TestExecutor_WindowActions_WriteWithTheEnhancedInterfaceOff(t *testing.T) {
+	t.Parallel()
+
+	for _, testCase := range windowActionCases() {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 

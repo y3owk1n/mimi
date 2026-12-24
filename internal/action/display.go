@@ -129,6 +129,7 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 		displays[toIndex].Visible,
 	)
 
+	defer e.animator().hold(win.PID, win.ID)()
 	defer enhancedUIOff(e.desktop, win.PID)()
 
 	err = e.desktop.SetWindowFrame(win.ID, frame)
