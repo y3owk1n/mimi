@@ -308,6 +308,13 @@ func (s *Service) Uninstall(ctx context.Context) error {
 		return derrors.Wrapf(err, derrors.CodeServiceFailed, "unloading service")
 	}
 
+	if state == LoadStateLoaded {
+		err = s.waitForUnload(ctx)
+		if err != nil {
+			return err
+		}
+	}
+
 	err = os.Remove(plistPath())
 	if err != nil && !os.IsNotExist(err) {
 		return derrors.Wrapf(err, derrors.CodeServiceFailed, "removing plist")
@@ -395,7 +402,7 @@ func (s *Service) Stop(ctx context.Context) error {
 		return derrors.Wrapf(err, derrors.CodeServiceFailed, "unloading service")
 	}
 
-	return nil
+	return s.waitForUnload(ctx)
 }
 
 // Restart restarts the loaded service in a single launchd call.
@@ -633,9 +640,13 @@ func (s *Service) apply(
 // only spend the timeout to reach the same place with a vaguer reason: the
 // answer failed to arrive, and it is not the daemon that is slow.
 //
+// Stop and Uninstall wait here too. A start or an install run right after one
+// of them would otherwise see the job still loaded, and act on a job that
+// launchd is about to drop.
+//
 // A canceled ctx ends it too, at the next pause rather than at the bound: this
-// is the one place an install blocks, so a caller who has given up is a caller
-// waiting on this and nothing else.
+// is the one place these commands block, so a caller who has given up is a
+// caller waiting on this and nothing else.
 func (s *Service) waitForUnload(ctx context.Context) error {
 	for attempt := range unloadPollAttempts {
 		if attempt > 0 {
@@ -644,8 +655,7 @@ func (s *Service) waitForUnload(ctx context.Context) error {
 				return derrors.Wrapf(
 					err,
 					derrors.CodeServiceFailed,
-					"canceled while waiting for the previous service to unload; "+
-						"the previous plist is untouched",
+					"canceled while waiting for the service to unload; its plist is untouched",
 				)
 			}
 		}
@@ -655,7 +665,7 @@ func (s *Service) waitForUnload(ctx context.Context) error {
 			return derrors.Wrapf(
 				err,
 				derrors.CodeServiceFailed,
-				"waiting for the previous service to unload",
+				"waiting for the service to unload",
 			)
 		}
 
@@ -666,8 +676,8 @@ func (s *Service) waitForUnload(ctx context.Context) error {
 
 	return derrors.Newf(
 		derrors.CodeServiceFailed,
-		"the previous service was still loaded %s after it was unloaded; "+
-			"stop whatever is holding it and run install again",
+		"the service was still loaded %s after it was unloaded; "+
+			"stop whatever is holding it and try again",
 		unloadTimeout,
 	)
 }
