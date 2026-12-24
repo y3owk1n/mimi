@@ -63,11 +63,6 @@ func Check() CheckResult {
 	return res
 }
 
-// RequestAccessibility asks macOS to start the accessibility permission flow.
-func RequestAccessibility() bool {
-	return C.MimiRequestAccessibilityPermissions() != 0
-}
-
 // ShowConfigOnboardingAlert displays startup guidance for creating the first config file.
 func ShowConfigOnboardingAlert(configPath string) ConfigOnboardingChoice {
 	cPath := C.CString(configPath)

@@ -361,10 +361,6 @@ static CFArrayRef mimiCollectFocusableWindowsOnActiveSpace(int *outCount, int *o
 	}
 }
 
-void **MimiGetAllFocusableWindowsOnActiveSpace(int *count) {
-	return MimiGetAllFocusableWindowsOnActiveSpaceWithFocused(count, NULL);
-}
-
 void **MimiGetAllFocusableWindowsOnActiveSpaceWithFocused(int *count, int *focusedIndex) {
 	if (!count)
 		return NULL;

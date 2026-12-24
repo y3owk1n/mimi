@@ -102,7 +102,7 @@ static void MimiOpenAccessibilitySettings(void) {
 	}
 }
 
-int MimiRequestAccessibilityPermissions(void) {
+static int MimiRequestAccessibilityPermissions(void) {
 	@autoreleasepool {
 		MimiResetPermissionDecision(@"Accessibility");
 

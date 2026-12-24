@@ -256,28 +256,6 @@ void MimiQuit(void) {
 
 #pragma mark - Status Item Functions
 
-void MimiSetIcon(const char *iconBytes, int length, bool isTemplate) {
-	// Copy the icon bytes before dispatching so the caller can free
-	// the original buffer immediately after this function returns.
-	NSData *data = [NSData dataWithBytes:iconBytes length:length];
-
-	dispatch_async(dispatch_get_main_queue(), ^{
-		NSImage *image = [[NSImage alloc] initWithData:data];
-
-		// Menu bar icons are 22×22 points (44×44 @2x retina). Setting the size
-		// explicitly ensures macOS renders the icon at the correct dimensions
-		// regardless of the source PNG pixel size.
-		[image setSize:NSMakeSize(22, 22)];
-		[image setTemplate:isTemplate];
-
-		if (appDelegate && appDelegate.statusItem) {
-			appDelegate.statusItem.button.title = @"";
-			[appDelegate.statusItem.button setImagePosition:NSImageOnly];
-			appDelegate.statusItem.button.image = image;
-		}
-	});
-}
-
 void MimiSetTitle(const char *title) {
 	NSString *str = [NSString stringWithUTF8String:title];
 
@@ -570,30 +548,6 @@ void MimiAddSeparator(int parentId) {
 		}
 
 		[[parent submenu] addItem:[NSMenuItem separatorItem]];
-	});
-}
-
-void MimiHideMenuItem(int menuId) {
-	runOnMainThread(^{
-		NSMenuItem *item = findItemByTag(menuId);
-		if (item)
-			[item setHidden:YES];
-	});
-}
-
-void MimiShowMenuItem(int menuId) {
-	runOnMainThread(^{
-		NSMenuItem *item = findItemByTag(menuId);
-		if (item)
-			[item setHidden:NO];
-	});
-}
-
-void MimiSetItemChecked(int menuId, short checked) {
-	runOnMainThread(^{
-		NSMenuItem *item = findItemByTag(menuId);
-		if (item)
-			[item setState:checked ? NSControlStateValueOn : NSControlStateValueOff];
 	});
 }
 

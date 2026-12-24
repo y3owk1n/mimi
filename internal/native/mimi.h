@@ -8,13 +8,11 @@
 
 void *MimiGetFocusedApplication(void);
 void MimiReleaseElement(void *element);
-void MimiRetainElement(void *element);
 int MimiAreElementsEqual(void *element1, void *element2);
 bool MimiAXIsRealWindow(AXUIElementRef element, AXUIElementRef appElement);
 
 #pragma mark - Window Functions
 
-void **MimiGetAllFocusableWindowsOnActiveSpace(int *count);
 void **MimiGetAllFocusableWindowsOnActiveSpaceWithFocused(int *count, int *focusedIndex);
 void *MimiGetFrontmostWindow(void);
 /// The pid of the application the user is typing into, or 0 when there is

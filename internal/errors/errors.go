@@ -214,24 +214,3 @@ func Message(err error) string {
 
 	return strings.TrimPrefix(err.Error(), "["+string(GetCode(err))+"] ")
 }
-
-// Is is a helper function that checks if an error is of a specific type.
-func Is(err error, target error) bool {
-	return errors.Is(err, target)
-}
-
-// IsAccessibilityError checks if an error is accessibility-related.
-func IsAccessibilityError(err error) bool {
-	return IsCode(err, CodeAccessibilityDenied) || IsCode(err, CodeAccessibilityFailed)
-}
-
-// IsUserError checks if an error is due to user input/configuration.
-func IsUserError(err error) bool {
-	return IsCode(err, CodeInvalidConfig) || IsCode(err, CodeInvalidInput)
-}
-
-// IsNotSupported checks if an error indicates an unimplemented platform feature.
-// Use this in callers that should degrade gracefully when a feature is unavailable.
-func IsNotSupported(err error) bool {
-	return IsCode(err, CodeNotSupported)
-}
