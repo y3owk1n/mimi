@@ -1,6 +1,11 @@
 on:
     workflow_call:
         inputs:
+            # The commit to build. Empty builds the commit that started the caller.
+            ref:
+                required: false
+                type: string
+                default: ""
             release_tag:
                 required: true
                 type: string
@@ -57,6 +62,8 @@ jobs:
             attestations: write # attest-build-provenance: store it on the repo
         steps:
             - uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.ref }}
 
             # Install the toolchain CI builds and tests with, at the versions
             # oku.lock pins, so a release builds with the same go CI ran.
@@ -146,6 +153,8 @@ jobs:
             attestations: write # attest-build-provenance: store it on the repo
         steps:
             - uses: actions/checkout@v7
+              with:
+                  ref: ${{ inputs.ref }}
 
             # Install the toolchain CI builds and tests with, at the versions
             # oku.lock pins, so a release builds with the same go CI ran.

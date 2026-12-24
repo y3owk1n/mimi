@@ -36,7 +36,7 @@ brew tap y3owk1n/tap
 brew install --cask y3owk1n/tap/mimi
 ```
 
-The `mimi-nightly` cask installs the [nightly build](https://github.com/y3owk1n/mimi/releases/tag/nightly). Every push to `main` replaces it. Homebrew refuses to install stable and nightly together, so uninstall one first.
+The `mimi-nightly` cask installs the [nightly build](https://github.com/y3owk1n/mimi/releases/tag/nightly). A push to `main` replaces it once CI passes on that commit. Homebrew refuses to install stable and nightly together, so uninstall one first.
 
 ```bash
 brew install --cask y3owk1n/tap/mimi-nightly
