@@ -151,15 +151,14 @@ func ReopenApplication(pid int) error {
 	return nil
 }
 
-// SpaceIndexes maps every Mission Control space id to its 1-based index, in
-// one pass over the enumeration.
+// SpaceIndexes maps every Mission Control space id to its 1-based index.
 func SpaceIndexes() map[uint64]int {
-	count := SpaceCount()
-	indexes := make(map[uint64]int, count)
+	spaces := Spaces()
+	indexes := make(map[uint64]int, len(spaces))
 
-	for index := 1; index <= count; index++ {
-		if sid := uint64(C.MimiMissionControlSpaceID(C.int(index))); sid != 0 {
-			indexes[sid] = index
+	for index, space := range spaces {
+		if space.ID != 0 {
+			indexes[space.ID] = index + 1
 		}
 	}
 

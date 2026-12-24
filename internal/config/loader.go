@@ -50,9 +50,8 @@ func ResolvePath(cliPath string) string {
 		}
 	}
 
-	p2 := "~/.config/mimi/config.toml"
-	if Exists(p2) {
-		return paths.ExpandHome(p2)
+	if Exists(DefaultConfigPath) {
+		return paths.ExpandHome(DefaultConfigPath)
 	}
 
 	altPath := "mimi.toml"
@@ -69,7 +68,7 @@ func ResolvePath(cliPath string) string {
 		return paths.ExpandHome(filepath.Join(xdg, "mimi/config.toml"))
 	}
 
-	return paths.ExpandHome("~/.config/mimi/config.toml")
+	return paths.ExpandHome(DefaultConfigPath)
 }
 
 // WriteDefault writes the default config to the given path.
@@ -298,7 +297,7 @@ func applyDefaults(cfg *Config, defined func(key ...string) bool) {
 	}
 
 	if settings.PIDFile == "" {
-		settings.PIDFile = "~/.local/share/mimi/mimi.pid"
+		settings.PIDFile = DefaultPIDPath
 	}
 
 	if settings.SocketFile == "" {
@@ -431,6 +430,17 @@ func validate(cfg *Config) error {
 	return nil
 }
 
+// appendColorProblem adds a problem to errs when value, set at key, is not a
+// color.
+func appendColorProblem(errs []string, key, value string) []string {
+	_, err := ParseColor(value)
+	if err != nil {
+		return append(errs, key+" must be #rrggbb or #aarrggbb")
+	}
+
+	return errs
+}
+
 // validateDropzone holds the [tiling.dropzone] section to its rules: it
 // needs relayout_on_drag, its colors parse, and its sizes are sane.
 func validateDropzone(tiling TilingConfig) []string {
@@ -442,25 +452,10 @@ func validateDropzone(tiling TilingConfig) []string {
 		errs = append(errs, "tiling.dropzone.enabled needs tiling.relayout_on_drag")
 	}
 
-	_, err := ParseColor(zone.Color)
-	if err != nil {
-		errs = append(errs, "tiling.dropzone.color must be #rrggbb or #aarrggbb")
-	}
-
-	_, err = ParseColor(zone.OutlineColor)
-	if err != nil {
-		errs = append(errs, "tiling.dropzone.outline_color must be #rrggbb or #aarrggbb")
-	}
-
-	_, err = ParseColor(zone.TargetColor)
-	if err != nil {
-		errs = append(errs, "tiling.dropzone.target_color must be #rrggbb or #aarrggbb")
-	}
-
-	_, err = ParseColor(zone.TargetOutlineColor)
-	if err != nil {
-		errs = append(errs, "tiling.dropzone.target_outline_color must be #rrggbb or #aarrggbb")
-	}
+	errs = appendColorProblem(errs, "tiling.dropzone.color", zone.Color)
+	errs = appendColorProblem(errs, "tiling.dropzone.outline_color", zone.OutlineColor)
+	errs = appendColorProblem(errs, "tiling.dropzone.target_color", zone.TargetColor)
+	errs = appendColorProblem(errs, "tiling.dropzone.target_outline_color", zone.TargetOutlineColor)
 
 	if zone.OutlineWidth < 0 || zone.OutlineWidth > maxBorderWidth {
 		errs = append(
@@ -487,15 +482,8 @@ func validateStackbar(tiling TilingConfig) []string {
 
 	bar := tiling.Stackbar
 
-	_, err := ParseColor(bar.Color)
-	if err != nil {
-		errs = append(errs, "tiling.stackbar.color must be #rrggbb or #aarrggbb")
-	}
-
-	_, err = ParseColor(bar.FarColor)
-	if err != nil {
-		errs = append(errs, "tiling.stackbar.far_color must be #rrggbb or #aarrggbb")
-	}
+	errs = appendColorProblem(errs, "tiling.stackbar.color", bar.Color)
+	errs = appendColorProblem(errs, "tiling.stackbar.far_color", bar.FarColor)
 
 	if bar.Step <= 0 || bar.Step > maxStackbarStep {
 		errs = append(
@@ -537,15 +525,8 @@ func validateBorder(border BorderConfig) []string {
 		errs = append(errs, "border.radius must be >= 0")
 	}
 
-	_, err := ParseColor(border.ActiveColor)
-	if err != nil {
-		errs = append(errs, "border.active_color must be #rrggbb or #aarrggbb")
-	}
-
-	_, err = ParseColor(border.InactiveColor)
-	if err != nil {
-		errs = append(errs, "border.inactive_color must be #rrggbb or #aarrggbb")
-	}
+	errs = appendColorProblem(errs, "border.active_color", border.ActiveColor)
+	errs = appendColorProblem(errs, "border.inactive_color", border.InactiveColor)
 
 	return errs
 }
