@@ -50,10 +50,14 @@ func handedBackAfterSwap(t *testing.T, front action.WindowEntry, space int) hand
 		t.Fatalf("first Pass() error = %v", err)
 	}
 
+	desktop.mu.Lock()
+
 	desktop.windows.Windows[0] = front
 	if space != 0 {
 		desktop.space = space
 	}
+
+	desktop.mu.Unlock()
 
 	err = engine.Pass(ctx, tiling.Event{Kind: string(events.WindowFocus)})
 	if err != nil {
@@ -187,9 +191,11 @@ func TestEngine_Pass_KeepsAReplacedWindowInItsStack(t *testing.T) {
 		t.Fatalf("first Pass() error = %v", err)
 	}
 
+	desktop.mu.Lock()
 	desktop.windows.Windows[1] = action.WindowEntry{
 		Number: 3, PID: 11, App: "B", Frame: action.Frame{Width: 500, Height: 500},
 	}
+	desktop.mu.Unlock()
 
 	err = engine.Pass(ctx, tiling.Event{Kind: string(events.WindowFocus)})
 	if err != nil {

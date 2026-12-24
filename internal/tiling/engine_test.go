@@ -75,16 +75,19 @@ func (d *fakeDesktop) Windows() (action.WindowsInfo, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	// A read is a copy, as the live one is. The engine still holds it when a
+	// later Apply or test moves the windows.
+	windows := d.windows
+	windows.Windows = slices.Clone(windows.Windows)
+
 	d.windowReads++
 	if d.late.Number != 0 && d.windowReads > d.lateAfter {
-		windows := d.windows
-		windows.Windows = append(slices.Clone(windows.Windows), d.late)
-
-		return windows, nil
+		windows.Windows = append(windows.Windows, d.late)
 	}
 
-	return d.windows, nil
+	return windows, nil
 }
+
 func (d *fakeDesktop) Displays() ([]action.DisplayEntry, error) { return d.displays, nil }
 func (d *fakeDesktop) ActiveSpaces() (map[uint32]int, error) {
 	if d.spaces != nil {
