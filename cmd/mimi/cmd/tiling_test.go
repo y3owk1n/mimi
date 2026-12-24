@@ -126,6 +126,30 @@ func TestTilingCommands_RunALocalEngineWithoutADaemon(t *testing.T) {
 	}
 }
 
+// TestTilingCommands_RunALayoutNamedOnlyForADisplay: tiling.layout may be left
+// out when [[tiling.layouts]] covers the display, and the local engine runs
+// that one.
+func TestTilingCommands_RunALayoutNamedOnlyForADisplay(t *testing.T) {
+	t.Parallel()
+
+	socketPath := filepath.Join(shortSocketDir(t), "none.sock")
+	configPath := filepath.Join(t.TempDir(), "config.toml")
+	body := "[settings]\nsocket_file = \"" + socketPath + "\"\n" +
+		"[[tiling.layouts]]\ndisplay = 1\nlayout = 'echo ran-for-display >&2; exit 3'\n"
+
+	err := os.WriteFile(configPath, []byte(body), 0o600)
+	if err != nil {
+		t.Fatalf("writing config: %v", err)
+	}
+
+	state := &cliState{tilingDesktop: oneWindowDesktop{}}
+
+	_, err = runCommandWith(t, state, "--config", configPath, "tiling", "relayout")
+	if err == nil || !strings.Contains(err.Error(), "ran-for-display") {
+		t.Fatalf("tiling relayout = %v, want the display's layout to run", err)
+	}
+}
+
 // TestTilingCmd_PassesADashArgumentToTheLayout pins that "ratio -0.05"
 // reaches the layout as written: after the name, nothing is a flag.
 func TestTilingCmd_PassesADashArgumentToTheLayout(t *testing.T) {
@@ -210,13 +234,14 @@ func TestInputOnlyLayout_RunsOnceWhateverTheConfigSays(t *testing.T) {
 				Enabled:    true,
 				Layout:     "my-layout",
 				LayoutMode: mode,
+				Layouts:    []config.LayoutTarget{{Display: 1, Layout: "my-display-layout"}},
 			})
 
 			if got.LayoutMode != config.LayoutModeOneshot {
 				t.Fatalf("layout_mode = %q, want %q", got.LayoutMode, config.LayoutModeOneshot)
 			}
 
-			if got.Layout == "my-layout" {
+			if got.Layout == "my-layout" || len(got.Layouts) != 0 {
 				t.Fatal("the user's layout would be run, and --input runs none")
 			}
 		})
