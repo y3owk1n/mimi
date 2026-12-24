@@ -679,6 +679,13 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		return nil
 	}
 
+	if !isDrag(event.Kind) {
+		err := e.passActionsLocked(ctx)
+		if err != nil {
+			return err
+		}
+	}
+
 	passStart := time.Now()
 
 	inputs, err := e.settledInputsLocked(ctx, event)

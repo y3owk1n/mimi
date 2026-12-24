@@ -1,6 +1,7 @@
 package tiling
 
 import (
+	"context"
 	"math"
 	"slices"
 	"time"
@@ -76,14 +77,8 @@ func (e *Engine) userDragged() (string, []uint32) {
 		return "", nil
 	}
 
-	windows, displays, fullScreen, err := e.readDesktop()
-	if err != nil {
-		e.logger.Debugw("drag not classified, desktop unreadable", "err", err)
-
-		return "", nil
-	}
-
-	if inFullScreenTransition(windows.Windows, displays, fullScreen) {
+	windows, displays, ok := e.readForDragLocked()
+	if !ok {
 		return "", nil
 	}
 
@@ -115,6 +110,41 @@ func (e *Engine) userDragged() (string, []uint32) {
 	}
 
 	return kind, dragged
+}
+
+// readForDragLocked reads the windows and displays a drag is told from, and
+// reports false when nothing can be told from them. The caller holds the lock.
+func (e *Engine) readForDragLocked() (action.WindowsInfo, []action.DisplayEntry, bool) {
+	windows, displays, fullScreen, err := e.readDesktop()
+	if err != nil {
+		e.logger.Debugw("drag not classified, desktop unreadable", "err", err)
+
+		return windows, displays, false
+	}
+
+	return windows, displays, !inFullScreenTransition(windows.Windows, displays, fullScreen)
+}
+
+// passActionsLocked runs a pass for the changes actions made since the last
+// one, if there are any. A pass for another event reads the changed frames but
+// does not tell the layout of the change, so the layout would undo it. The
+// caller holds the lock.
+func (e *Engine) passActionsLocked(ctx context.Context) error {
+	if !e.onDrag.Load() || len(e.actionChangesLocked()) == 0 {
+		return nil
+	}
+
+	windows, displays, ok := e.readForDragLocked()
+	if !ok || (e.displays != "" && displaySignature(displays) != e.displays) {
+		return nil
+	}
+
+	kind, dragged := e.actionDraggedLocked(windows)
+	if kind == "" {
+		return nil
+	}
+
+	return e.passLocked(ctx, Event{Kind: kind, Windows: dragged})
 }
 
 // draggedLocked is the windows in windows that are no longer where the

@@ -23,10 +23,13 @@ func TestEngine_Run_LaysOutAnActionResizeInsideTheGrace(t *testing.T) {
 		by float64
 		// during has the resize land while the layout runs.
 		during bool
+		// focus has a focus event come before the resize event.
+		focus bool
 		// settle is how long the resize event comes after the resize.
 		settle time.Duration
 	}{
 		{name: "after the pass", by: -300},
+		{name: "before the pass for a focus change", by: -300, focus: true},
 		{name: "during the pass", by: -300, during: true},
 		{
 			name:   "before the engine reads its frames back",
@@ -52,7 +55,7 @@ func TestEngine_Run_LaysOutAnActionResizeInsideTheGrace(t *testing.T) {
 
 			// The layout notes a resize it is told of, and in the first pass
 			// waits for the resize when the case asks for that.
-			layout := `input=$(cat); case "$input" in *'"window_resize"'*) echo x >>'` + told + `';; `
+			layout := `input=$(cat); case "$input" in *'"event":{"kind":"window_resize"'*) echo x >>'` + told + `';; `
 			if testCase.during {
 				layout += `*'"startup"'*) touch '` + started + `'; while [ ! -e '` + resized +
 					`' ]; do sleep 0.01; done;; `
@@ -77,6 +80,12 @@ func TestEngine_Run_LaysOutAnActionResizeInsideTheGrace(t *testing.T) {
 			}
 
 			time.Sleep(testCase.settle)
+
+			if testCase.focus {
+				sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+
+				waitForFile(t, told)
+			}
 
 			sub <- events.Event{Kind: events.WindowResize, PID: 10}
 
