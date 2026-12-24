@@ -276,8 +276,8 @@ func (s *cliState) runTiling(cobraCmd *cobra.Command, cmd action.Command) error 
 		return derrors.Wrapf(err, derrors.CodeInvalidConfig, "loading config")
 	}
 
-	if cfg.Tiling.Layout == "" {
-		return derrors.New(derrors.CodeInvalidConfig, "tiling.layout is not set")
+	if len(tiling.LayoutCommands(cfg.Tiling)) == 0 {
+		return derrors.New(derrors.CodeInvalidConfig, "no layout is set in [tiling]")
 	}
 
 	// Without a daemon there is no engine to be disabled: the user asked for
@@ -341,8 +341,8 @@ func previewLayout(cobraCmd *cobra.Command, cfg *config.Config, inputOnly bool) 
 	if inputOnly {
 		engine.Update(inputOnlyLayout(cfg.Tiling), cfg.Settings.HookShell)
 	} else {
-		if cfg.Tiling.Layout == "" {
-			return nil, derrors.New(derrors.CodeInvalidConfig, "tiling.layout is not set")
+		if len(tiling.LayoutCommands(cfg.Tiling)) == 0 {
+			return nil, derrors.New(derrors.CodeInvalidConfig, "no layout is set in [tiling]")
 		}
 
 		engine.Update(cfg.Tiling, cfg.Settings.HookShell)
@@ -385,6 +385,7 @@ func previewLayout(cobraCmd *cobra.Command, cfg *config.Config, inputOnly bool) 
 // inputOnlyLayout is the [tiling] section with the layout swapped for one
 // that reads its input and answers nothing, which is what --input runs: the
 // inputs are what is wanted and the layout is not to be run at all.
+// The per-display and per-space layouts are dropped, so none of them runs.
 //
 // The mode is forced to oneshot along with it. A layout that answers nothing
 // is read as an empty output when it is a process per pass and simply exits,
@@ -394,6 +395,7 @@ func previewLayout(cobraCmd *cobra.Command, cfg *config.Config, inputOnly bool) 
 // printing the inputs.
 func inputOnlyLayout(cfg config.TilingConfig) config.TilingConfig {
 	cfg.Layout = "cat >/dev/null"
+	cfg.Layouts = nil
 	cfg.LayoutMode = config.LayoutModeOneshot
 
 	return cfg
