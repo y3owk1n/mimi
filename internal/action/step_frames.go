@@ -116,10 +116,12 @@ func (a *animator) start(
 		}
 
 		if entry.Animate != nil && !*entry.Animate {
+			release := a.hold(win.PID, win.ID)
 			restore := enhancedUIOff(desktop, win.PID)
 			errs[index] = desktop.SetWindowFrame(win.ID, rectOfFrame(entry.Frame))
 
 			restore()
+			release()
 
 			continue
 		}
@@ -159,6 +161,28 @@ func (a *animator) start(
 	failures, _ := collectFailures(frames, messages, errs)
 
 	return failures
+}
+
+// hold ends the animation of the given windows and stops the application's
+// worker until the returned function is called. A frame written straight to a
+// window in between stays, and the worker cannot switch the enhanced interface
+// back on during the write.
+func (a *animator) hold(pid int, windowIDs ...WindowID) func() {
+	a.mu.Lock()
+	worker, ok := a.workers[pid]
+	a.mu.Unlock()
+
+	if !ok {
+		return func() {}
+	}
+
+	worker.mu.Lock()
+
+	for _, windowID := range windowIDs {
+		delete(worker.moving, windowID)
+	}
+
+	return worker.mu.Unlock
 }
 
 // worker is the application's worker, made on first use.
@@ -275,10 +299,11 @@ func (w *appWorker) wake() {
 // run steps the windows until every one has landed, then reports.
 func (w *appWorker) run() {
 	// Under the enhanced interface some applications animate every move
-	// they are given, which fights the steps.
-	if was, ok := w.stepper.SetEnhancedUI(w.pid, false); ok && was {
-		defer w.stepper.SetEnhancedUI(w.pid, true)
-	}
+	// they are given, which fights the steps. Both switches run under the
+	// lock, so neither lands during a direct write that holds the worker.
+	w.mu.Lock()
+	was, known := w.stepper.SetEnhancedUI(w.pid, false)
+	w.mu.Unlock()
 
 	var report StepReport
 
@@ -343,6 +368,10 @@ func (w *appWorker) run() {
 		}
 
 		if len(w.moving) == 0 {
+			if known && was {
+				w.stepper.SetEnhancedUI(w.pid, true)
+			}
+
 			w.running = false
 			w.mu.Unlock()
 

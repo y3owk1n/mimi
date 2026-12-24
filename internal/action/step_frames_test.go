@@ -30,6 +30,8 @@ type steppingDesktop struct {
 	// from 1 across every window, and its frame. nil fails none.
 	fail    func(step int, frame geometry.Rect) bool
 	stepped int
+	// writing is how long a write takes, 0 for none.
+	writing time.Duration
 }
 
 func newSteppingDesktop() *steppingDesktop {
@@ -47,6 +49,8 @@ func steppingOver(fake *fakeDesktop) *steppingDesktop {
 }
 
 func (d *steppingDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Rect) error {
+	time.Sleep(d.writing)
+
 	d.mu.Lock()
 	for index := range d.windows {
 		if d.windows[index].id == windowID && !d.off[d.windows[index].pid] {
@@ -419,6 +423,79 @@ func TestExecutor_ApplyFrames_SendsAWindowOnItsWayOnToItsNewFrame(t *testing.T) 
 	case <-desktop.landed:
 		t.Error("the later frame ran as a second animation, want it to join the first")
 	case <-time.After(150 * time.Millisecond):
+	}
+}
+
+// A frame placed at once ends the animation the window was on, which would
+// otherwise carry it back to the earlier frame. The write is slower than a
+// step, so the animation's end falls inside it, and the enhanced interface has
+// to stay off until the write is done.
+func TestExecutor_ApplyFrames_KeepsAWindowPlacedAtOnceWhileOnItsWay(t *testing.T) {
+	t.Parallel()
+
+	animation := &action.Animation{DurationMS: action.MaxAnimationMS, Easing: linearEasing}
+	first := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 500, Y: 25, Width: 960, Height: 1055},
+	}
+	second := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 100, Y: 25, Width: 960, Height: 1055},
+	}
+	excluded := second
+	excluded.Animate = new(bool)
+
+	tests := []struct {
+		name      string
+		frame     action.WindowFrame
+		animation *action.Animation
+	}{
+		{name: "left out of the animation", frame: excluded, animation: animation},
+		{name: "no animation", frame: second},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := newSteppingDesktop()
+			desktop.writing = 50 * time.Millisecond
+			executor := action.NewExecutor(desktop)
+
+			err := executor.ExecuteCommand(animatedApplyFramesCommand(animation, first))
+			if err != nil {
+				t.Fatalf("first apply_frames error = %v", err)
+			}
+
+			deadline := time.Now().Add(time.Second)
+			for len(desktop.stepsOf(1)) == 0 {
+				if time.Now().After(deadline) {
+					t.Fatal("the window never set off towards the first frame")
+				}
+
+				time.Sleep(time.Millisecond)
+			}
+
+			err = executor.ExecuteCommand(
+				animatedApplyFramesCommand(testCase.animation, testCase.frame),
+			)
+			if err != nil {
+				t.Fatalf("second apply_frames error = %v", err)
+			}
+
+			desktop.waitLanded(t, 1)
+
+			if got := desktop.frameOf(0); got != rectOf(second.Frame) {
+				t.Errorf("window ended at %+v, want %+v", got, rectOf(second.Frame))
+			}
+
+			desktop.mu.Lock()
+			defer desktop.mu.Unlock()
+
+			if desktop.writtenOn != 0 {
+				t.Errorf("%d frames were written with the enhanced interface on", desktop.writtenOn)
+			}
+		})
 	}
 }
 
