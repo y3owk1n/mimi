@@ -1,0 +1,177 @@
+package tiling
+
+import (
+	"math"
+	"time"
+
+	"github.com/y3owk1n/mimi/internal/action"
+	"github.com/y3owk1n/mimi/internal/events"
+)
+
+// dragHeld reports whether the user is still holding a drag, and while
+// they are, notes the modifier keys held with it.
+func (e *Engine) dragHeld() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	held := e.mouseDown != nil && e.mouseDown()
+	if held {
+		e.sampleModifiersLocked()
+	}
+
+	return held
+}
+
+// sampleModifiersLocked records the modifier keys held now as the drag's.
+// The caller holds the lock.
+func (e *Engine) sampleModifiersLocked() {
+	if e.modifiers == nil {
+		return
+	}
+
+	e.dragMods = e.modifiers()
+}
+
+// takeDragModifiers is the modifiers the drag in progress was last seen
+// with, and forgets them.
+func (e *Engine) takeDragModifiers() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	mods := e.dragMods
+	e.dragMods = nil
+
+	return mods
+}
+
+// isDrag reports whether kind is one a user's drag raises.
+func isDrag(kind string) bool {
+	return kind == string(events.WindowMove) || kind == string(events.WindowResize)
+}
+
+// userDragged decides what a settled drag was, reporting the windows the
+// user dragged, none when the drag was not the user's, and whether it was a
+// move or a resize. Within the grace after an apply it is the engine's own
+// write landing, possibly snapped by the application, so the frames are
+// read back again and remembered. After it, the user's windows are the
+// placed ones that are no longer where they were placed.
+//
+// The kind comes from where the windows ended up, not from which
+// notifications macOS sent: an application that snaps its size to a grid
+// resizes itself a little on every move, and raises both. A drag that
+// changed position more than it changed size is a move; anything else,
+// which includes a dragged edge, is a resize.
+//
+// A window entering or leaving full screen raises the same events, and
+// nothing is a drag then. macOS animates the space switch and reports every
+// window on the display at a frame along the way, so those frames are
+// neither compared nor remembered. The switch raises the event that lays
+// the space out.
+func (e *Engine) userDragged() (string, []uint32) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if !e.onDrag.Load() || len(e.applied) == 0 {
+		return "", nil
+	}
+
+	windows, displays, fullScreen, err := e.readDesktop()
+	if err != nil {
+		e.logger.Debugw("drag not classified, desktop unreadable", "err", err)
+
+		return "", nil
+	}
+
+	if inFullScreenTransition(windows.Windows, displays, fullScreen) {
+		return "", nil
+	}
+
+	// A display plugged in or unplugged moves every window macOS has to
+	// find a new home for, all at once and none of it the user's doing.
+	// The desktop is laid out afresh instead, which places those windows
+	// by the layout's own reckoning rather than by where they landed.
+	if e.displays != "" && displaySignature(displays) != e.displays {
+		return EventRelayout, nil
+	}
+
+	if e.ownWriteLocked() {
+		e.rememberFrames(windows, false)
+
+		return "", nil
+	}
+
+	kind, dragged := e.draggedLocked(windows)
+	if kind == "" {
+		// No managed window moved, so what moved was a plain drag of a
+		// window the layout has given up. Where that landed is where the
+		// next drag of it is measured from.
+		e.rememberFrames(windows, false)
+	}
+
+	return kind, dragged
+}
+
+// draggedLocked is the windows in windows that are no longer where the
+// engine placed them, and whether, taken together, they were moved or
+// resized.
+//
+// A window the layout has stopped managing counts only while a modifier key
+// is held. A plain drag of a floated window is the user putting it where
+// they like. A drag with a key held asks the layout to tile it again. The
+// caller holds the lock.
+func (e *Engine) draggedLocked(windows action.WindowsInfo) (string, []uint32) {
+	var (
+		dragged []uint32
+		resized bool
+	)
+
+	for _, win := range windows.Windows {
+		if e.unmanaged[win.Number] && len(e.dragMods) == 0 {
+			continue
+		}
+
+		placed, ok := e.applied[win.Number]
+		if !ok || sameFrame(placed, win.Frame) {
+			continue
+		}
+
+		dragged = append(dragged, win.Number)
+
+		moved := math.Abs(win.Frame.X-placed.X) + math.Abs(win.Frame.Y-placed.Y)
+		sized := math.Abs(win.Frame.Width-placed.Width) + math.Abs(win.Frame.Height-placed.Height)
+
+		if sized >= moved {
+			resized = true
+		}
+	}
+
+	if len(dragged) == 0 {
+		return "", nil
+	}
+
+	if resized {
+		return string(events.WindowResize), dragged
+	}
+
+	return string(events.WindowMove), dragged
+}
+
+// ownWriteLocked reports whether the windows' frames are still the
+// engine's own write landing. They are within the grace after an apply.
+// An animation outlasts that grace when an application is slow to answer
+// a step. So they also are while any window is still on its way, and
+// within the grace after the last one landed. The caller holds the lock.
+func (e *Engine) ownWriteLocked() bool {
+	if time.Since(e.appliedAt) < e.resizeGrace {
+		return true
+	}
+
+	lander, ok := e.desktop.(lander)
+	if !ok {
+		return false
+	}
+
+	landedAt, landed := lander.WaitLanded(0)
+
+	return !landed || time.Since(landedAt) < e.resizeGrace
+}
