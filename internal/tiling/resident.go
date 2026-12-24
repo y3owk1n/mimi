@@ -16,6 +16,7 @@ import (
 	"go.uber.org/zap"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
+	"github.com/y3owk1n/mimi/internal/shellexec"
 )
 
 // The backoff after a resident layout fails: doubled per failure in a row,
@@ -69,7 +70,7 @@ func NewResident(
 type residentProcess struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
-	stderr *limitedBuffer
+	stderr *shellexec.TailBuffer
 	lines  chan residentLine
 	served int
 }
@@ -199,7 +200,7 @@ func (r *Resident) ensureLocked() (*residentProcess, error) {
 	// The process outlives any one pass, so no pass's context bounds it.
 	// stopLocked ends it.
 	cmd := exec.CommandContext(context.Background(), r.Shell, "-c", r.Command)
-	stderr := &limitedBuffer{buf: &bytes.Buffer{}, limit: maxLayoutOutputBytes}
+	stderr := shellexec.NewTailBuffer(maxLayoutOutputBytes)
 	cmd.Stderr = stderr
 	// Its own process group, so that killing it takes what it started
 	// with it, which is what holds the pipes open otherwise.
@@ -366,5 +367,5 @@ func (r *Resident) stopLocked() string {
 	for range proc.lines {
 	}
 
-	return proc.stderr.buf.String()
+	return proc.stderr.String()
 }

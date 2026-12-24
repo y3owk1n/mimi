@@ -13,11 +13,11 @@ import (
 )
 
 // maxLayoutOutputBytes caps what is kept of a layout's stderr for the error
-// it is reported input.
+// it is reported in.
 const maxLayoutOutputBytes = 4096
 
 // Layout turns an Input into an Output. The engine holds one and asks it on
-// every pass; a Layout keeps no state of its own, the state travels input the
+// every pass; a Layout keeps no state of its own, the state travels in the
 // Input and Output.
 type Layout interface {
 	Reduce(ctx context.Context, input Input) (Output, error)
@@ -57,10 +57,12 @@ func (p Program) Reduce(ctx context.Context, input Input) (Output, error) {
 	cmd := shellexec.Command(ctx, p.Shell, p.Command)
 	cmd.Stdin = bytes.NewReader(payload)
 
-	var stdout, stderr bytes.Buffer
+	var stdout bytes.Buffer
+
+	stderr := shellexec.NewTailBuffer(maxLayoutOutputBytes)
 
 	cmd.Stdout = &stdout
-	cmd.Stderr = &limitedBuffer{buf: &stderr, limit: maxLayoutOutputBytes}
+	cmd.Stderr = stderr
 
 	err = shellexec.Run(cmd)
 	if err != nil {
@@ -112,24 +114,4 @@ func stderrSuffix(stderr string) string {
 	}
 
 	return ": " + strings.ReplaceAll(stderr, "\n", " | ")
-}
-
-// limitedBuffer keeps the first limit bytes written and drops the rest, so a
-// chatty program cannot grow the daemon's memory.
-type limitedBuffer struct {
-	buf   *bytes.Buffer
-	limit int
-}
-
-func (l *limitedBuffer) Write(data []byte) (int, error) {
-	room := l.limit - l.buf.Len()
-	if room > 0 {
-		if len(data) > room {
-			data = data[:room]
-		}
-
-		l.buf.Write(data)
-	}
-
-	return len(data), nil
 }
