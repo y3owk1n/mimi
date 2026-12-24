@@ -158,7 +158,7 @@ type Engine struct {
 	// the user's.
 	applied   map[uint32]action.Frame
 	appliedAt time.Time
-	// readAt is when the pass behind the last apply began to read the
+	// readAt is when the last pass whose layout ran began to read the
 	// windows. A move after that may be missing from what it read.
 	readAt time.Time
 	// requested is the frame every window in applied was last asked to
@@ -704,6 +704,8 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 
 	layoutMS := time.Since(layoutStart).Milliseconds()
 
+	e.readAt = passStart
+
 	for index, out := range outputs {
 		input := inputs[index]
 
@@ -781,22 +783,24 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 
 	applyStart := time.Now()
 
+	written := frames
+
 	err = e.run(func() error {
 		// A window an action moved to another display since this pass read
 		// the desktop has a frame here for the display it left. It stays
 		// where the action put it until the next pass.
 		if mover, ok := e.desktop.(displayMover); ok {
 			moved := mover.DisplayMoves(passStart)
-			frames = slices.DeleteFunc(frames, func(frame action.WindowFrame) bool {
+			written = slices.DeleteFunc(slices.Clone(frames), func(frame action.WindowFrame) bool {
 				return slices.Contains(moved, frame.Number)
 			})
 		}
 
-		if len(frames) == 0 {
+		if len(written) == 0 {
 			return nil
 		}
 
-		return e.desktop.Apply(frames, e.animation)
+		return e.desktop.Apply(written, e.animation)
 	})
 
 	// Whatever the apply reported, some frames may have landed: remember
@@ -807,22 +811,26 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	// layout maximizing one window over the rest returns one frame, and
 	// dragging any of the others used to raise nothing at all.
 	e.applied = e.stillPlaced(inputs)
-	e.requested = make(map[uint32]action.Frame, len(frames))
+	e.requested = make(map[uint32]action.Frame, len(written))
 
+	// A window left out above counts as placed, so its move is noticed even
+	// when this was its first pass.
 	for _, frame := range frames {
 		e.applied[frame.Number] = frame.Frame
+	}
+
+	for _, frame := range written {
 		e.requested[frame.Number] = frame.Frame
 	}
 
 	e.appliedAt = time.Now()
-	e.readAt = passStart
 	e.rememberLater(e.appliedAt)
 
 	if err != nil {
 		return err
 	}
 
-	e.runAfterLocked(after, e.animationDelay(frames))
+	e.runAfterLocked(after, e.animationDelay(written))
 
 	e.logger.Debugw(
 		"pass applied",
@@ -835,7 +843,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		"displays",
 		len(inputs),
 		"frames",
-		len(frames),
+		len(written),
 		"read_ms",
 		readMS,
 		"layout_ms",

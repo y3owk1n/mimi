@@ -107,8 +107,6 @@ func runMoving(t *testing.T, desktop *movingDesktop, layout string) chan events.
 
 	go engine.Run(t.Context(), sub)
 
-	waitForCount(t, desktop.snappingDesktop, 1)
-
 	return sub
 }
 
@@ -122,6 +120,7 @@ func TestEngine_Run_LaysOutADisplayMoveInsideTheGrace(t *testing.T) {
 	desktop := newMovingDesktop()
 	sub := runMoving(t, desktop, fillLayout)
 
+	waitForCount(t, desktop.snappingDesktop, 1)
 	desktop.moveToRight()
 
 	sub <- events.Event{Kind: events.WindowMove, PID: 10}
@@ -140,44 +139,118 @@ func TestEngine_Run_LaysOutADisplayMoveInsideTheGrace(t *testing.T) {
 
 // TestEngine_Run_KeepsADisplayMoveMadeDuringAPass pins that a pass which read
 // the window before an action moved it does not write it back to the display
-// it left.
+// it left, and that the window is laid out on the new one. That holds for the
+// first pass too, before the engine has placed the window at all.
 func TestEngine_Run_KeepsADisplayMoveMadeDuringAPass(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	started, moved := filepath.Join(dir, "started"), filepath.Join(dir, "moved")
+	cases := []struct {
+		name string
+		// during is the event whose pass the move lands in.
+		during string
+		// before is how many applies come before that pass.
+		before int
+	}{
+		{name: "a later pass", during: string(events.WindowFocus), before: 1},
+		{name: "the first pass", during: EventStartup, before: 0},
+	}
 
-	// The layout run for the focus event waits until the window has moved.
-	layout := `input=$(cat); case "$input" in *'"window_focus"'*) touch '` + started +
-		`'; while [ ! -e '` + moved + `' ]; do sleep 0.01; done;; esac; ` +
-		`printf '%s' "$input" | ` + fillLayout
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			dir := t.TempDir()
+			started, moved := filepath.Join(dir, "started"), filepath.Join(dir, "moved")
+
+			// The layout run for that event waits until the window has moved.
+			layout := `input=$(cat); case "$input" in *'"` + testCase.during + `"'*) touch '` +
+				started + `'; while [ ! -e '` + moved + `' ]; do sleep 0.01; done;; esac; ` +
+				`printf '%s' "$input" | ` + fillLayout
+
+			desktop := newMovingDesktop()
+			sub := runMoving(t, desktop, layout)
+
+			waitForCount(t, desktop.snappingDesktop, testCase.before)
+
+			if testCase.before > 0 {
+				sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+			}
+
+			waitForFile(t, started)
+			desktop.moveToRight()
+
+			err := os.WriteFile(moved, nil, 0o600)
+			if err != nil {
+				t.Fatalf("WriteFile() error = %v", err)
+			}
+
+			sub <- events.Event{Kind: events.WindowMove, PID: 10}
+
+			waitForCount(t, desktop.snappingDesktop, testCase.before+1)
+			time.Sleep(200 * time.Millisecond)
+
+			desktop.wantOnRight(t)
+		})
+	}
+}
+
+// TestEngine_Run_TellsTheLayoutOfADisplayMoveOnce pins that a layout which
+// answers a display move with no frames is not told of it again on the next
+// move event.
+func TestEngine_Run_TellsTheLayoutOfADisplayMoveOnce(t *testing.T) {
+	t.Parallel()
+
+	told := filepath.Join(t.TempDir(), "told")
+	layout := `input=$(cat); case "$input" in *'"window_move"'*) echo x >>'` + told +
+		`'; echo '{}';; *) printf '%s' "$input" | ` + fillLayout + `;; esac`
 
 	desktop := newMovingDesktop()
 	sub := runMoving(t, desktop, layout)
 
-	sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+	waitForCount(t, desktop.snappingDesktop, 1)
+	desktop.moveToRight()
+
+	sub <- events.Event{Kind: events.WindowMove, PID: 10}
+
+	waitForFile(t, told)
+	time.Sleep(200 * time.Millisecond)
+
+	first, err := os.ReadFile(told)
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+
+	sub <- events.Event{Kind: events.WindowMove, PID: 10}
+
+	time.Sleep(200 * time.Millisecond)
+
+	second, err := os.ReadFile(told)
+	if err != nil {
+		t.Fatalf("ReadFile() error = %v", err)
+	}
+
+	if len(second) != len(first) {
+		t.Errorf(
+			"layout runs for the move = %d bytes, then %d, want no more",
+			len(first),
+			len(second),
+		)
+	}
+}
+
+// waitForFile waits until path exists.
+func waitForFile(t *testing.T, path string) {
+	t.Helper()
 
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		_, err := os.Stat(started)
+		_, err := os.Stat(path)
 		if err == nil {
-			break
+			return
 		}
 
 		time.Sleep(5 * time.Millisecond)
 	}
 
-	desktop.moveToRight()
-
-	err := os.WriteFile(moved, nil, 0o600)
-	if err != nil {
-		t.Fatalf("WriteFile() error = %v", err)
-	}
-
-	sub <- events.Event{Kind: events.WindowMove, PID: 10}
-
-	waitForCount(t, desktop.snappingDesktop, 2)
-	time.Sleep(200 * time.Millisecond)
-
-	desktop.wantOnRight(t)
+	t.Fatalf("waited for %s", filepath.Base(path))
 }
