@@ -1,7 +1,9 @@
 package action_test
 
 import (
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/y3owk1n/mimi/internal/action"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -99,6 +101,44 @@ func TestExecutor_MoveWindowToDisplay_KeepsTheWindowsShareOfTheDisplay(t *testin
 
 			wantRefreshCalls(t, desktop, 1)
 		})
+	}
+}
+
+// TestExecutor_DisplayMoves_ReportsTheMovesSinceATime pins what the tiling
+// engine learns of a display move. It hears only of a window that changed
+// display, and only when that was after the time it asks about.
+func TestExecutor_DisplayMoves_ReportsTheMovesSinceATime(t *testing.T) {
+	t.Parallel()
+
+	desktop := desktopWithDisplays()
+	desktop.windows[0].number = 4242
+	executor := action.NewExecutor(desktop)
+
+	move := func(arg string) {
+		t.Helper()
+
+		err := executor.ExecuteCommand(displayCommandFor(t, arg))
+		if err != nil {
+			t.Fatalf("ExecuteCommand(move_window_to_display %s) error = %v, want nil", arg, err)
+		}
+	}
+
+	start := time.Now()
+
+	move("1")
+
+	if got := executor.DisplayMoves(start); len(got) != 0 {
+		t.Errorf("moves for a window already on the display = %v, want none", got)
+	}
+
+	move("2")
+
+	if got := executor.DisplayMoves(start); !slices.Equal(got, []uint32{4242}) {
+		t.Errorf("moves = %v, want [4242]", got)
+	}
+
+	if got := executor.DisplayMoves(time.Now()); len(got) != 0 {
+		t.Errorf("moves before the time asked about = %v, want none", got)
 	}
 }
 

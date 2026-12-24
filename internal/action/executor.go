@@ -2,6 +2,7 @@ package action
 
 import (
 	"sync"
+	"time"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/geometry"
@@ -25,12 +26,17 @@ type Executor struct {
 	animationMu sync.Mutex
 	animation   *animator
 
+	// displayMoves is when each window was last moved to another display,
+	// by number.
+	displayMovesMu sync.Mutex
+	displayMoves   map[uint32]time.Time
+
 	parked parkedSpace
 }
 
 // NewExecutor returns an Executor that drives the given desktop.
 func NewExecutor(desktop Desktop) *Executor {
-	return &Executor{desktop: desktop}
+	return &Executor{desktop: desktop, displayMoves: map[uint32]time.Time{}}
 }
 
 // FocusWindow cycles keyboard focus through focusable windows on the active

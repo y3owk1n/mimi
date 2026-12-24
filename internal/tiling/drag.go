@@ -2,6 +2,7 @@ package tiling
 
 import (
 	"math"
+	"slices"
 	"time"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -94,6 +95,10 @@ func (e *Engine) userDragged() (string, []uint32) {
 		return EventRelayout, nil
 	}
 
+	if moved := e.displayMovesLocked(); len(moved) > 0 {
+		return string(events.WindowMove), moved
+	}
+
 	if e.ownWriteLocked() {
 		e.rememberFrames(windows, false)
 
@@ -154,6 +159,22 @@ func (e *Engine) draggedLocked(windows action.WindowsInfo) (string, []uint32) {
 	}
 
 	return string(events.WindowMove), dragged
+}
+
+// displayMovesLocked is the managed windows an action moved to another display
+// since the last pass read the desktop. The user asked for those moves, so
+// they count inside the grace too. The caller holds the lock.
+func (e *Engine) displayMovesLocked() []uint32 {
+	mover, ok := e.desktop.(displayMover)
+	if !ok {
+		return nil
+	}
+
+	return slices.DeleteFunc(mover.DisplayMoves(e.readAt), func(number uint32) bool {
+		_, placed := e.applied[number]
+
+		return !placed || e.unmanaged[number]
+	})
 }
 
 // ownWriteLocked reports whether the windows' frames are still the
