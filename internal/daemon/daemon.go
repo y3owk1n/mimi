@@ -714,6 +714,7 @@ func warnAccessibilityGated(cfg *config.Config, logger *zap.SugaredLogger) {
 		{"borders", cfg.Border.Enabled},
 		{"window hooks", cfg.Hooks.HasGroup(config.GroupWindow)},
 		{"focus follows mouse", cfg.Mouse.FocusFollowsMouse},
+		{"window placement rules", config.AnyPlaces(cfg.Tiling.Rules)},
 	}
 
 	for _, each := range gated {
