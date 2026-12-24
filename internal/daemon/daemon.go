@@ -17,21 +17,16 @@ import (
 	"golang.org/x/sys/unix"
 
 	"github.com/y3owk1n/mimi/internal/action"
-	"github.com/y3owk1n/mimi/internal/border"
 	"github.com/y3owk1n/mimi/internal/config"
-	"github.com/y3owk1n/mimi/internal/dropzone"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/events"
 	"github.com/y3owk1n/mimi/internal/hooks"
 	"github.com/y3owk1n/mimi/internal/ipc"
 	"github.com/y3owk1n/mimi/internal/logging"
-	"github.com/y3owk1n/mimi/internal/mousefocus"
 	"github.com/y3owk1n/mimi/internal/native"
 	"github.com/y3owk1n/mimi/internal/observe"
 	"github.com/y3owk1n/mimi/internal/paths"
 	"github.com/y3owk1n/mimi/internal/permissions"
-	"github.com/y3owk1n/mimi/internal/place"
-	"github.com/y3owk1n/mimi/internal/stackbar"
 	"github.com/y3owk1n/mimi/internal/systray"
 	"github.com/y3owk1n/mimi/internal/tiling"
 )
@@ -176,34 +171,21 @@ func runCore(
 	ipcServer.HandleDirect(
 		action.NameTiling,
 		func(cmd action.Command) (json.RawMessage, error) {
-			return tilingAnswer(ctx, pipeline.tiler, cmd.Tiling)
+			return tilingAnswer(ctx, pipeline.engines.tiler, cmd.Tiling)
 		},
 	)
 
 	go pipeline.router.Run(ctx)
 	go pipeline.executor.Run(ctx, pipeline.hookSub)
-	go pipeline.tiler.Run(ctx, pipeline.tileSub)
-	go pipeline.borders.Run(ctx, pipeline.borderSub)
-	go pipeline.follow.Run(ctx, native.MouseMoves())
-	go pipeline.placer.Run(ctx, pipeline.placeSub)
+	go pipeline.engines.tiler.Run(ctx, pipeline.tileSub)
+	go pipeline.engines.borders.Run(ctx, pipeline.borderSub)
+	go pipeline.engines.follow.Run(ctx, native.MouseMoves())
+	go pipeline.engines.placer.Run(ctx, pipeline.placeSub)
 	go logging.WriteEventLog(ctx, pipeline.logSub, cfg.Settings.EventLogFile, logger)
 
-	defer pipeline.zone.Close()
+	defer pipeline.engines.zone.Close()
 
-	cfgReloader := newReloader(
-		cfg,
-		pipeline.reg,
-		pipeline.executor,
-		pipeline.axTracker,
-		pipeline.router,
-		pipeline.tiler,
-		pipeline.borders,
-		pipeline.zone,
-		pipeline.bars,
-		pipeline.follow,
-		pipeline.placer,
-		logger,
-	)
+	cfgReloader := newReloader(cfg, pipeline, logger)
 
 	// A client asking for events gets them as they happen, from a
 	// subscription of its own that ends when it hangs up.
@@ -278,25 +260,17 @@ func setupObservers(cfg *config.Config, logger *zap.SugaredLogger) (*native.Obse
 	return &obsCfg, perm.Accessibility
 }
 
-// eventPipeline bundles the dependencies setupEventPipeline wires together:
-// the event bus, the hook registry and its executor, the AX tracker and
-// router that react to window state, the tiling engine, the border engine,
-// and the four subscribers that drain the bus. Packaging them here means callers — runCore and, in turn, the
-// reloader — pass the bundle once instead of threading the same handful of
-// pointers by hand through every call site, which is how the fsnotify and
-// SIGHUP reload paths drifted from each other in the first place.
+// eventPipeline is what setupEventPipeline wires together: the bus, what
+// publishes to it, what runs on its events, and the subscribers between them.
+// The daemon and the reloader share the one value, so a reload updates exactly
+// what startup built.
 type eventPipeline struct {
 	bus       *events.Bus
 	axTracker *observe.AXTracker
 	router    *observe.Router
 	reg       *hooks.Registry
 	executor  *hooks.Executor
-	tiler     *tiling.Engine
-	borders   *border.Engine
-	zone      *dropzone.Tracker
-	bars      *stackbar.Tracker
-	follow    *mousefocus.Engine
-	placer    *place.Engine
+	engines   *engines
 	placeSub  events.Subscriber
 	logSub    events.Subscriber
 	hookSub   events.Subscriber
@@ -358,59 +332,21 @@ func setupEventPipeline(
 	// hot path of high-frequency events.
 	hookSub := bus.SubscribeNamed("hooks", hookSubBufSize, reg.KindFilter())
 
-	// The tiling engine is always built and subscribed, so that enabling
-	// [tiling] on a reload is enough to start it; its filter admits nothing
-	// while it is disabled. Without Accessibility it stays disabled whatever
-	// the config says: it could read no window, and would log a failure on
-	// every event.
-	tiler := tiling.New(tiling.LiveDesktop{}, serialize, logger.Named("tiling"))
-	tiler.SetStore(
-		filepath.Join(filepath.Dir(paths.ExpandHome(cfg.Settings.SocketFile)), "minsizes.json"),
-	)
-	tiler.Update(tilingConfigFor(cfg, accessibilityGranted), cfg.Settings.HookShell)
-	tileSub := bus.SubscribeNamed("tiling", tileSubBufSize, tiler.KindFilter())
+	parts := newEngines(cfg, serialize, logger)
+	parts.update(cfg, accessibilityGranted)
 
-	// The border engine is likewise always built and subscribed, and admits
-	// nothing while disabled. A drag reaches it ahead of the debounce, so
-	// a border follows the window rather than catching up when it settles.
-	borders := border.New(border.NativeDrawer())
-	borders.Update(borderConfigFor(cfg, accessibilityGranted))
-	borderSub := bus.SubscribeNamed(borderSubName, borderSubBufSize, borders.KindFilter())
+	// An engine's filter admits nothing while the engine is off, so a
+	// subscription costs the bus nothing until a reload turns it on.
+	tileSub := bus.SubscribeNamed("tiling", tileSubBufSize, parts.tiler.KindFilter())
+	borderSub := bus.SubscribeNamed(borderSubName, borderSubBufSize, parts.borders.KindFilter())
+	placeSub := bus.SubscribeNamed("placer", borderSubBufSize, parts.placer.KindFilter())
 
-	// The drop zone hears the same raw drags, and previews the drop with
-	// the tiling engine while the button is down.
-	tiler.SetMouse(native.LeftMouseButtonDown)
-	tiler.SetModifiers(native.ModifierKeys)
-	tiler.SetMissionControl(native.MissionControlActive)
-
-	zone := dropzone.New(
-		tiler,
-		dropzone.NativeDrawer(),
-		dropzone.NativeMouse(),
-		logger.Named("dropzone"),
-	)
-	zone.Update(dropzoneConfigFor(cfg, accessibilityGranted))
+	// A drag reaches the borders and the drop zone ahead of the debounce, so
+	// they follow the window rather than catch up when it settles.
 	router.SetRawListener(func(events.Event) {
-		borders.Nudge()
-		zone.Nudge()
+		parts.borders.Nudge()
+		parts.zone.Nudge()
 	})
-
-	// The stack indicator is drawn from the stacks a pass ends with, so the
-	// engine tells it rather than the bus.
-	bars := stackbar.New(stackbar.NativeDrawer(), logger.Named("stackbar"))
-	bars.Update(stackbarConfigFor(cfg, accessibilityGranted))
-	tiler.SetStacks(bars)
-
-	// Focus follows the pointer through the same action path a hotkey
-	// takes, on the same worker, so it never races an action.
-	follow := mousefocus.New(mousefocus.NativeDesktop(), serialize, logger.Named("mousefocus"))
-	follow.Update(mouseConfigFor(cfg, accessibilityGranted))
-
-	// Windows a rule sends to a space or a display go there as they are
-	// created. The moves go through the action worker like any action.
-	placer := place.New(place.NativeDesktop(serialize), logger.Named("place"))
-	placer.Update(placementRulesFor(cfg, accessibilityGranted))
-	placeSub := bus.SubscribeNamed("placer", borderSubBufSize, placer.KindFilter())
 
 	// The event log is opt-in via [settings].event_log_file. When it is set,
 	// the daemon writes every event so the user can replay what happened.
@@ -438,12 +374,7 @@ func setupEventPipeline(
 		router:    router,
 		reg:       reg,
 		executor:  executor,
-		tiler:     tiler,
-		borders:   borders,
-		zone:      zone,
-		bars:      bars,
-		follow:    follow,
-		placer:    placer,
+		engines:   parts,
 		placeSub:  placeSub,
 		logSub:    logSub,
 		hookSub:   hookSub,
@@ -659,11 +590,6 @@ func shutdown(cancel context.CancelFunc, pipeline *eventPipeline, logger *zap.Su
 	pipeline.bus.Unsubscribe(pipeline.borderSub)
 }
 
-// logEventDropCounts logs the native observer's and the event bus's drop
-// counters as distinct fields. Shutdown is the first — and, per #94, the
-// only — place either count becomes observable: the native counter lives in
-// the daemon process's own address space (mimi status runs in the CLI
-// process and can never see it), and the bus has no other reader.
 // dropLogger logs the first event each subscriber drops as a warning, since a
 // hook or an engine then missed something. It logs every later drop at debug,
 // since a subscriber that is behind drops many in a row. The borders drop by
@@ -697,6 +623,11 @@ func dropLogger(logger *zap.SugaredLogger) func(string, events.EventKind, int) {
 	}
 }
 
+// logEventDropCounts logs the native observer's and the event bus's drop
+// counters as distinct fields. Shutdown is the first — and, per #94, the
+// only — place either count becomes observable: the native counter lives in
+// the daemon process's own address space (mimi status runs in the CLI
+// process and can never see it), and the bus has no other reader.
 func logEventDropCounts(nativeDropped, busDropped int64, logger *zap.SugaredLogger) {
 	level := zapcore.InfoLevel
 	if nativeDropped > 0 || busDropped > 0 {
@@ -794,75 +725,6 @@ func warnAccessibilityGated(cfg *config.Config, logger *zap.SugaredLogger) {
 			)
 		}
 	}
-}
-
-// borderConfigFor is the [border] section as the engine gets it: as
-// written, except that without Accessibility it is disabled, since the
-// focused window and every move come from the window observers.
-func borderConfigFor(cfg *config.Config, accessibilityGranted bool) config.BorderConfig {
-	borderCfg := cfg.Border
-	if !accessibilityGranted {
-		borderCfg.Enabled = false
-	}
-
-	return borderCfg
-}
-
-// dropzoneConfigFor is the [tiling.dropzone] section as the tracker gets
-// it: as written, except that without Accessibility, or with tiling off, it
-// is disabled.
-func dropzoneConfigFor(cfg *config.Config, accessibilityGranted bool) config.DropzoneConfig {
-	zoneCfg := cfg.Tiling.Dropzone
-	if !accessibilityGranted || !cfg.Tiling.Enabled {
-		zoneCfg.Enabled = false
-	}
-
-	return zoneCfg
-}
-
-// stackbarConfigFor is the [tiling.stackbar] section as the indicator gets
-// it: as written, except that without Accessibility, or with tiling off,
-// there are no stacks to mark and it is disabled.
-func stackbarConfigFor(cfg *config.Config, accessibilityGranted bool) config.StackbarConfig {
-	barCfg := cfg.Tiling.Stackbar
-	if !accessibilityGranted || !cfg.Tiling.Enabled {
-		barCfg.Enabled = false
-	}
-
-	return barCfg
-}
-
-// placementRulesFor is the [[tiling.rules]] entries as the placer gets
-// them: as written, or none without Accessibility, since the creations it
-// acts on come through the window observers.
-func placementRulesFor(cfg *config.Config, accessibilityGranted bool) []config.TilingRule {
-	if !accessibilityGranted {
-		return nil
-	}
-
-	return cfg.Tiling.Rules
-}
-
-// mouseConfigFor is the [mouse] section as the engine gets it: as written,
-// except that without Accessibility it is off, since focusing needs it.
-func mouseConfigFor(cfg *config.Config, accessibilityGranted bool) config.MouseConfig {
-	mouseCfg := cfg.Mouse
-	if !accessibilityGranted {
-		mouseCfg.FocusFollowsMouse = false
-	}
-
-	return mouseCfg
-}
-
-// tilingConfigFor is the [tiling] section as the engine gets it: as written,
-// except that without Accessibility it is disabled.
-func tilingConfigFor(cfg *config.Config, accessibilityGranted bool) config.TilingConfig {
-	tilingCfg := cfg.Tiling
-	if !accessibilityGranted {
-		tilingCfg.Enabled = false
-	}
-
-	return tilingCfg
 }
 
 func hasAppEvents(cfg *config.Config) bool {

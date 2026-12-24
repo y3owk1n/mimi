@@ -325,8 +325,9 @@ func TestSetupEventPipeline_BuildsEveryEngineTheDaemonRuns(t *testing.T) {
 
 	defer cancel()
 
-	if pipeline.tiler == nil || pipeline.borders == nil || pipeline.zone == nil ||
-		pipeline.bars == nil || pipeline.follow == nil || pipeline.placer == nil {
-		t.Fatalf("pipeline = %+v, want every engine built", pipeline)
+	built := pipeline.engines
+	if built.tiler == nil || built.borders == nil || built.zone == nil ||
+		built.bars == nil || built.follow == nil || built.placer == nil {
+		t.Fatalf("engines = %+v, want every engine built", built)
 	}
 }
