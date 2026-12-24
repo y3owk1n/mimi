@@ -859,7 +859,8 @@ nix-darwin and home-manager modules register under their own labels. See
 Remove the launchd agent. A service that is not loaded is uninstalled without
 complaint. When a loaded service cannot be unloaded, or `launchctl` could not
 say whether it is loaded, the command keeps the plist and fails. Run it again
-once the unload works.
+once the unload works. `uninstall` waits up to five seconds for the service to
+unload.
 
 ### `mimi services start` / `stop` / `restart` / `status`
 
@@ -869,7 +870,8 @@ Control the launchd service directly.
 until `start`. A plain `mimi stop` does not last, because the service keeps
 mimi alive and launchd starts it again a moment later. `start` enables the
 service again and loads it, which starts mimi. A stopped service keeps its
-plist, so `restart` on one says to run `start`.
+plist, so `restart` on one says to run `start`. `stop` waits up to five seconds
+for the service to unload, so `start` can follow it right away.
 
 `restart` checks that a job is loaded, then restarts it with one
 `launchctl kickstart -k`:

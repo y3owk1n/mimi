@@ -457,6 +457,49 @@ func TestService_Stop_KeepsAStoppedServiceDisabled(t *testing.T) {
 	}
 }
 
+// unloaders are the commands that unload the service and load nothing after.
+var unloaders = map[string]func(*Service, context.Context) error{
+	"Stop()":      (*Service).Stop,
+	"Uninstall()": (*Service).Uninstall,
+}
+
+// TestService_StopAndUninstall_WaitForTheServiceToUnload pins that neither
+// returns while launchd still lists the job. A start or an install right after
+// would otherwise find the old job and act on it as it goes away.
+func TestService_StopAndUninstall_WaitForTheServiceToUnload(t *testing.T) {
+	installPlistIn(t)
+
+	for name, run := range unloaders {
+		fake := &fakeLauncher{loaded: true, unloadLag: 3}
+
+		err := run(newTestService(fake), t.Context())
+		if err != nil {
+			t.Errorf("%s = %v, want nil", name, err)
+		}
+
+		if fake.loaded {
+			t.Errorf("%s returned while the service was still loaded", name)
+		}
+	}
+}
+
+// TestService_StopAndUninstall_FailWhenTheServiceNeverUnloads pins that both
+// report a service that outlasts the wait, and that uninstall keeps its plist.
+func TestService_StopAndUninstall_FailWhenTheServiceNeverUnloads(t *testing.T) {
+	installPlistIn(t)
+
+	for name, run := range unloaders {
+		err := run(newTestService(&fakeLauncher{loaded: true, neverUnloads: true}), t.Context())
+		if derrors.GetCode(err) != derrors.CodeServiceFailed {
+			t.Errorf("%s = %v, want code %v", name, err, derrors.CodeServiceFailed)
+		}
+
+		if !plistInstalled() {
+			t.Errorf("%s removed the plist of a service still loaded", name)
+		}
+	}
+}
+
 // TestService_StartAndStop_RefuseWithNothingInstalled pins that neither
 // command touches launchd on a machine with no service of mimi's.
 func TestService_StartAndStop_RefuseWithNothingInstalled(t *testing.T) {
