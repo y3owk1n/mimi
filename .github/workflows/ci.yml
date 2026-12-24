@@ -20,6 +20,11 @@ name: CI
 permissions:
     contents: read
     pull-requests: read
+# A newer push cancels the older run, on a PR and on main. The run on main's
+# newest commit checks everything merged before it.
+concurrency:
+    group: ci-${{ github.event.pull_request.number || github.ref }}
+    cancel-in-progress: true
 jobs:
     checks:
         name: ${{ matrix.check }} (${{ matrix.os }})
