@@ -30,6 +30,8 @@ type steppingDesktop struct {
 	// from 1 across every window, and its frame. nil fails none.
 	fail    func(step int, frame geometry.Rect) bool
 	stepped int
+	// writing is how long a write takes, 0 for none.
+	writing time.Duration
 }
 
 func newSteppingDesktop() *steppingDesktop {
@@ -47,6 +49,8 @@ func steppingOver(fake *fakeDesktop) *steppingDesktop {
 }
 
 func (d *steppingDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Rect) error {
+	time.Sleep(d.writing)
+
 	d.mu.Lock()
 	for index := range d.windows {
 		if d.windows[index].id == windowID && !d.off[d.windows[index].pid] {
@@ -423,11 +427,13 @@ func TestExecutor_ApplyFrames_SendsAWindowOnItsWayOnToItsNewFrame(t *testing.T) 
 }
 
 // A frame placed at once ends the animation the window was on, which would
-// otherwise carry it back to the earlier frame.
+// otherwise carry it back to the earlier frame. The write is slower than a
+// step, so the animation's end falls inside it, and the enhanced interface has
+// to stay off until the write is done.
 func TestExecutor_ApplyFrames_KeepsAWindowPlacedAtOnceWhileOnItsWay(t *testing.T) {
 	t.Parallel()
 
-	animation := &action.Animation{DurationMS: 300, Easing: linearEasing}
+	animation := &action.Animation{DurationMS: action.MaxAnimationMS, Easing: linearEasing}
 	first := action.WindowFrame{
 		Number: 4242,
 		Frame:  action.Frame{X: 500, Y: 25, Width: 960, Height: 1055},
@@ -453,6 +459,7 @@ func TestExecutor_ApplyFrames_KeepsAWindowPlacedAtOnceWhileOnItsWay(t *testing.T
 			t.Parallel()
 
 			desktop := newSteppingDesktop()
+			desktop.writing = 50 * time.Millisecond
 			executor := action.NewExecutor(desktop)
 
 			err := executor.ExecuteCommand(animatedApplyFramesCommand(animation, first))
@@ -480,6 +487,13 @@ func TestExecutor_ApplyFrames_KeepsAWindowPlacedAtOnceWhileOnItsWay(t *testing.T
 
 			if got := desktop.frameOf(0); got != rectOf(second.Frame) {
 				t.Errorf("window ended at %+v, want %+v", got, rectOf(second.Frame))
+			}
+
+			desktop.mu.Lock()
+			defer desktop.mu.Unlock()
+
+			if desktop.writtenOn != 0 {
+				t.Errorf("%d frames were written with the enhanced interface on", desktop.writtenOn)
 			}
 		})
 	}

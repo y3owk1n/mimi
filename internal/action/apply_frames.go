@@ -407,7 +407,7 @@ func (e *Executor) writeFrames(frames []WindowFrame, windows []Window) ([]string
 			continue
 		}
 
-		e.animator().halt(win.PID, win.ID)
+		e.animator().hold(win.PID, win.ID)()
 
 		if e.inPlace(win.ID, entry.Frame) {
 			continue
@@ -423,6 +423,7 @@ func (e *Executor) writeFrames(frames []WindowFrame, windows []Window) ([]string
 
 		go func(pid int, indexes []int) {
 			defer writers.Done()
+			defer e.animator().hold(pid)()
 			defer enhancedUIOff(e.desktop, pid)()
 
 			for _, index := range indexes {
