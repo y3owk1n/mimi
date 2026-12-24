@@ -38,6 +38,15 @@ func MoveToScreen(cur Rect, primaryHeight float64, from, to Rect) Rect {
 	}
 }
 
+// Within returns frame moved the least it takes to lie inside bounds. One
+// larger than bounds starts at their top-left corner.
+func Within(frame, bounds Rect) Rect {
+	frame.X = math.Max(bounds.X, math.Min(frame.X, bounds.Right()-frame.W))
+	frame.Y = math.Max(bounds.Y, math.Min(frame.Y, bounds.Bottom()-frame.H))
+
+	return frame
+}
+
 // ScreenContaining reports which of the given full frames holds the center of
 // cur, and false when none does. Frames are in screen coordinates and cur in
 // window coordinates; the center is what decides, so a window straddling two

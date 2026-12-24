@@ -102,6 +102,55 @@ func TestExecutor_MoveWindowToDisplay_KeepsTheWindowsShareOfTheDisplay(t *testin
 	}
 }
 
+// TestExecutor_MoveWindowToDisplay_BringsAParkedWindowOntoTheDisplay pins that
+// a window a layout parked past the edge of the outermost display moves from
+// that display, and lands whole on the other one.
+func TestExecutor_MoveWindowToDisplay_BringsAParkedWindowOntoTheDisplay(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		parked geometry.Rect
+		arg    string
+		want   geometry.Rect
+	}{
+		{
+			name:   "past the left edge",
+			parked: geometry.Rect{X: -955, Y: 25, W: 960, H: 1055},
+			arg:    "2",
+			want:   leftHalfOfRight,
+		},
+		{
+			name:   "past the right edge",
+			parked: geometry.Rect{X: 4475, Y: -335, W: 1280, H: 1415},
+			arg:    prevKeyword,
+			want:   geometry.Rect{X: 960, Y: 25, W: 960, H: 1055},
+		},
+	}
+
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := desktopWithDisplays()
+			desktop.windows[0].frame = testCase.parked
+
+			err := action.NewExecutor(desktop).ExecuteCommand(displayCommandFor(t, testCase.arg))
+			if err != nil {
+				t.Fatalf(
+					"ExecuteCommand(move_window_to_display %s) error = %v, want nil",
+					testCase.arg,
+					err,
+				)
+			}
+
+			if got := desktop.windows[0].frame; got != testCase.want {
+				t.Fatalf("window frame = %+v, want %+v", got, testCase.want)
+			}
+		})
+	}
+}
+
 // TestExecutor_MoveWindowToDisplay_WritesAgainWhenTheFrameLandsShort pins the
 // correction for a frame written across displays: the application clamps the
 // first size to the display the window is leaving, so the frame is read back
@@ -235,16 +284,6 @@ func TestExecutor_MoveWindowToDisplay_ErrorPaths(t *testing.T) {
 			desktop: func() *fakeDesktop {
 				desktop := desktopWithDisplays()
 				desktop.displays = nil
-
-				return desktop
-			},
-			wantCode: derrors.CodeActionFailed,
-		},
-		{
-			name: "window on no display",
-			desktop: func() *fakeDesktop {
-				desktop := desktopWithDisplays()
-				desktop.windows[0].frame = geometry.Rect{X: -5000, Y: -5000, W: 100, H: 100}
 
 				return desktop
 			},

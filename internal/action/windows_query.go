@@ -556,17 +556,22 @@ func (e *Executor) QueryDisplays() ([]DisplayEntry, error) {
 
 	orderDisplays(displays)
 
+	return displayEntries(displays, screen.PrimaryHeight), nil
+}
+
+// displayEntries is displays, already in order, as a query prints them.
+func displayEntries(displays []Display, primaryHeight float64) []DisplayEntry {
 	entries := make([]DisplayEntry, len(displays))
 	for index, display := range displays {
 		entries[index] = DisplayEntry{
 			Index:   index + 1,
 			ID:      display.ID,
-			Frame:   frameOf(geometry.WindowBounds(display.Frame, screen.PrimaryHeight)),
-			Visible: frameOf(geometry.WindowBounds(display.Visible, screen.PrimaryHeight)),
+			Frame:   frameOf(geometry.WindowBounds(display.Frame, primaryHeight)),
+			Visible: frameOf(geometry.WindowBounds(display.Visible, primaryHeight)),
 		}
 	}
 
-	return entries, nil
+	return entries
 }
 
 // frameOf is a rect as a query prints it.

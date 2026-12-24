@@ -238,9 +238,11 @@ exception. It switches to the window's space first.
 Move the frontmost window to another display by 1-based index, or cycle with
 wrapping. Displays are counted left to right, then top to bottom. The window
 lands on the destination's active space and keeps the share of the display it
-had. A window already on the destination does not move. `--number <n>` moves
-the window with that window-server number instead of the frontmost, and focus
-stays where it was. Accessibility permission is required.
+had. A window parked past the edge of a display counts as on the nearest one,
+and lands whole on the destination. A window already on the destination does not
+move. `--number <n>` moves the window with that window-server number instead of
+the frontmost, and focus stays where it was. Accessibility permission is
+required.
 
 ### `mimi action focus_display <number|next|prev>`
 

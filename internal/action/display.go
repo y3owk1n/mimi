@@ -105,12 +105,12 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 		frames[index] = display.Frame
 	}
 
-	fromIndex, found := geometry.ScreenContaining(current, screen.PrimaryHeight, frames)
-	if !found {
-		return derrors.New(
-			derrors.CodeActionFailed,
-			"could not tell which display the frontmost window is on",
-		)
+	// A layout can park a window past the edge of a display. It stays that
+	// display's, as DisplayOf has it.
+	fromIndex, onScreen := geometry.ScreenContaining(current, screen.PrimaryHeight, frames)
+	if !onScreen {
+		nearest, _ := DisplayOf(frameOf(current), displayEntries(displays, screen.PrimaryHeight))
+		fromIndex = nearest.Index - 1
 	}
 
 	toIndex, err := resolveDisplayArg(target, fromIndex, len(displays))
@@ -128,6 +128,14 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 		displays[fromIndex].Visible,
 		displays[toIndex].Visible,
 	)
+
+	// The same share would leave a parked window past the edge again.
+	if !onScreen {
+		frame = geometry.Within(
+			frame,
+			geometry.WindowBounds(displays[toIndex].Visible, screen.PrimaryHeight),
+		)
+	}
 
 	defer e.animator().hold(win.PID, win.ID)()
 	defer enhancedUIOff(e.desktop, win.PID)()
