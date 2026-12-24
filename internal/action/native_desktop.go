@@ -368,9 +368,7 @@ func (d *nativeDesktop) ActivateWindow(id WindowID) error {
 
 // ScreenAt describes the screen the given window sits on.
 func (d *nativeDesktop) ScreenAt(window geometry.Rect) (geometry.Screen, error) {
-	// The visible frame of the screen containing the window, in NSScreen y-up
-	// coordinates.
-	visX, visY, visW, visH, err := native.ScreenVisibleFrame(window.X, window.Y)
+	displays, err := native.Displays()
 	if err != nil {
 		return geometry.Screen{}, derrors.Wrapf(
 			err,
@@ -379,21 +377,16 @@ func (d *nativeDesktop) ScreenAt(window geometry.Rect) (geometry.Screen, error) 
 		)
 	}
 
-	// The primary screen's height, which is the constant relating the y-up
-	// screen coordinates to the y-down window ones. Resize applies the
-	// conversion itself.
-	primaryH, err := native.PrimaryScreenHeight()
-	if err != nil {
-		return geometry.Screen{}, derrors.Wrapf(
-			err,
-			derrors.CodeActionFailed,
-			"failed to get primary screen height",
-		)
+	frames := make([]geometry.Rect, len(displays))
+	for index, display := range displays {
+		frames[index] = rectOf(display.Frame)
 	}
 
+	index, primaryHeight := geometry.ScreenAt(window, frames)
+
 	return geometry.Screen{
-		Visible:        geometry.Rect{X: visX, Y: visY, W: visW, H: visH},
-		PrimaryHeight:  primaryH,
+		Visible:        rectOf(displays[index].Visible),
+		PrimaryHeight:  primaryHeight,
 		MarginsEnabled: native.TiledWindowMarginsEnabled(),
 		MarginSize:     native.TiledWindowMarginSize(),
 	}, nil

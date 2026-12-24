@@ -91,8 +91,6 @@ int MimiReopenApplication(int pid);
 
 /// Whether Mission Control or App Expose is up on any display.
 bool MimiIsMissionControlActive(void);
-double *MimiGetScreenFrameForPoint(double x, double y);
-double *MimiGetScreenVisibleFrameForPoint(double x, double y);
 /// Copy every connected display as nine doubles each: the CGDirectDisplayID,
 /// then the frame and the visible frame as x, y, w, h in NSScreen coordinates.
 /// Sets *count; the caller frees the result. NULL when there are none.
