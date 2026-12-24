@@ -35,6 +35,10 @@ func newEngines(
 	serialize tiling.Serializer,
 	logger *zap.SugaredLogger,
 ) *engines {
+	if logger == nil {
+		logger = zap.NewNop().Sugar()
+	}
+
 	tiler := tiling.New(tiling.LiveDesktop{}, serialize, logger.Named("tiling"))
 	tiler.SetStore(
 		filepath.Join(filepath.Dir(paths.ExpandHome(cfg.Settings.SocketFile)), "minsizes.json"),
