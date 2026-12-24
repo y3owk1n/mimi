@@ -60,8 +60,8 @@ func (LiveDesktop) WaitLanded(timeout time.Duration) (time.Time, bool) {
 	return action.WaitForFrames(timeout)
 }
 
-// DisplayMoves returns the windows actions moved to another display, as
-// action.DisplayMoves does.
-func (LiveDesktop) DisplayMoves(since time.Time) []uint32 {
-	return action.DisplayMoves(since)
+// WindowChanges returns the windows actions resized or moved to another
+// display, as action.WindowChanges does.
+func (LiveDesktop) WindowChanges(since time.Time) []action.WindowChange {
+	return action.WindowChanges(since)
 }

@@ -19,12 +19,13 @@ const fillLayout = `jq -c '.display.visible as $box | ` +
 	`{frames: [.windows[] | {number, frame: $box}], state: .event}'`
 
 // movingDesktop is a snappingDesktop with two displays side by side, which
-// reports the display moves an action made.
+// reports the change an action made.
 type movingDesktop struct {
 	*snappingDesktop
 
-	movedMu sync.Mutex
-	movedAt time.Time
+	changeMu  sync.Mutex
+	changedAt time.Time
+	toDisplay bool
 }
 
 func newMovingDesktop() *movingDesktop {
@@ -55,26 +56,38 @@ func (d *movingDesktop) ActiveSpaceIDs() (map[uint32]uint64, error) {
 	return map[uint32]uint64{1: 1001, 2: 1002}, nil
 }
 
-func (d *movingDesktop) DisplayMoves(since time.Time) []uint32 {
-	d.movedMu.Lock()
-	defer d.movedMu.Unlock()
+func (d *movingDesktop) WindowChanges(since time.Time) []action.WindowChange {
+	d.changeMu.Lock()
+	defer d.changeMu.Unlock()
 
-	if !d.movedAt.After(since) {
+	if !d.changedAt.After(since) {
 		return nil
 	}
 
-	return []uint32{1}
+	return []action.WindowChange{{Number: 1, ToDisplay: d.toDisplay}}
+}
+
+func (d *movingDesktop) noteChange(toDisplay bool) {
+	d.changeMu.Lock()
+	defer d.changeMu.Unlock()
+
+	d.changedAt, d.toDisplay = time.Now(), toDisplay
 }
 
 // moveToRight moves the window to the right display, as
 // move_window_to_display does.
 func (d *movingDesktop) moveToRight() {
 	d.move(1000)
+	d.noteChange(true)
+}
 
-	d.movedMu.Lock()
-	defer d.movedMu.Unlock()
+// narrow makes the window 300 points narrower, as resize_window does.
+func (d *movingDesktop) narrow() {
+	d.mu.Lock()
+	d.frame.Width -= 300
+	d.mu.Unlock()
 
-	d.movedAt = time.Now()
+	d.noteChange(false)
 }
 
 // wantOnRight fails the test unless the window fills the right display.
@@ -101,6 +114,8 @@ func runMoving(t *testing.T, desktop *movingDesktop, layout string) chan events.
 		DebounceMS:     10,
 		TimeoutSecs:    5,
 		Layout:         layout,
+		// The engine reads its frames back after twice this.
+		Animation: config.AnimationConfig{Enabled: true, DurationMS: 100, Easing: "ease-out"},
 	}, "/bin/sh")
 
 	sub := make(chan events.Event, 4)

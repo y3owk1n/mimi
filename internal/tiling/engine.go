@@ -42,10 +42,10 @@ type lander interface {
 	WaitLanded(timeout time.Duration) (time.Time, bool)
 }
 
-// displayMover is a Desktop that can tell which windows an action moved to
-// another display after since.
-type displayMover interface {
-	DisplayMoves(since time.Time) []uint32
+// windowChanger is a Desktop that can tell which windows an action resized or
+// moved to another display after since.
+type windowChanger interface {
+	WindowChanges(since time.Time) []action.WindowChange
 }
 
 // Serializer runs fn where the desktop is safe to drive. The daemon hands in
@@ -159,7 +159,7 @@ type Engine struct {
 	applied   map[uint32]action.Frame
 	appliedAt time.Time
 	// readAt is when the last pass whose layout ran began to read the
-	// windows. A move after that may be missing from what it read.
+	// windows. A change after that may be missing from what it read.
 	readAt time.Time
 	// requested is the frame every window in applied was last asked to
 	// take, and minSizes what each window kept instead of a smaller size
@@ -786,13 +786,13 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	written := frames
 
 	err = e.run(func() error {
-		// A window an action moved to another display since this pass read
-		// the desktop has a frame here for the display it left. It stays
+		// The frame here for a window an action changed since this pass
+		// read the desktop does not count that change. The window stays
 		// where the action put it until the next pass.
-		if mover, ok := e.desktop.(displayMover); ok {
-			moved := mover.DisplayMoves(passStart)
+		if changer, ok := e.desktop.(windowChanger); ok {
+			changes := changer.WindowChanges(passStart)
 			written = slices.DeleteFunc(slices.Clone(frames), func(frame action.WindowFrame) bool {
-				return slices.Contains(moved, frame.Number)
+				return changed(changes, frame.Number)
 			})
 		}
 
@@ -813,7 +813,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	e.applied = e.stillPlaced(inputs)
 	e.requested = make(map[uint32]action.Frame, len(written))
 
-	// A window left out above counts as placed, so its move is noticed even
+	// A window left out above counts as placed, so its change is noticed even
 	// when this was its first pass.
 	for _, frame := range frames {
 		e.applied[frame.Number] = frame.Frame
