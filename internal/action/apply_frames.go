@@ -407,6 +407,8 @@ func (e *Executor) writeFrames(frames []WindowFrame, windows []Window) ([]string
 			continue
 		}
 
+		e.animator().halt(win.PID, win.ID)
+
 		if e.inPlace(win.ID, entry.Frame) {
 			continue
 		}

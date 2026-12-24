@@ -422,6 +422,69 @@ func TestExecutor_ApplyFrames_SendsAWindowOnItsWayOnToItsNewFrame(t *testing.T) 
 	}
 }
 
+// A frame placed at once ends the animation the window was on, which would
+// otherwise carry it back to the earlier frame.
+func TestExecutor_ApplyFrames_KeepsAWindowPlacedAtOnceWhileOnItsWay(t *testing.T) {
+	t.Parallel()
+
+	animation := &action.Animation{DurationMS: 300, Easing: linearEasing}
+	first := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 500, Y: 25, Width: 960, Height: 1055},
+	}
+	second := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 100, Y: 25, Width: 960, Height: 1055},
+	}
+	excluded := second
+	excluded.Animate = new(bool)
+
+	tests := []struct {
+		name      string
+		frame     action.WindowFrame
+		animation *action.Animation
+	}{
+		{name: "left out of the animation", frame: excluded, animation: animation},
+		{name: "no animation", frame: second},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := newSteppingDesktop()
+			executor := action.NewExecutor(desktop)
+
+			err := executor.ExecuteCommand(animatedApplyFramesCommand(animation, first))
+			if err != nil {
+				t.Fatalf("first apply_frames error = %v", err)
+			}
+
+			deadline := time.Now().Add(time.Second)
+			for len(desktop.stepsOf(1)) == 0 {
+				if time.Now().After(deadline) {
+					t.Fatal("the window never set off towards the first frame")
+				}
+
+				time.Sleep(time.Millisecond)
+			}
+
+			err = executor.ExecuteCommand(
+				animatedApplyFramesCommand(testCase.animation, testCase.frame),
+			)
+			if err != nil {
+				t.Fatalf("second apply_frames error = %v", err)
+			}
+
+			desktop.waitLanded(t, 1)
+
+			if got := desktop.frameOf(0); got != rectOf(second.Frame) {
+				t.Errorf("window ended at %+v, want %+v", got, rectOf(second.Frame))
+			}
+		})
+	}
+}
+
 func TestExecutor_ApplyFrames_WritesWithTheEnhancedInterfaceOffWithoutAnAnimation(t *testing.T) {
 	t.Parallel()
 

@@ -116,6 +116,8 @@ func (a *animator) start(
 		}
 
 		if entry.Animate != nil && !*entry.Animate {
+			a.halt(win.PID, win.ID)
+
 			restore := enhancedUIOff(desktop, win.PID)
 			errs[index] = desktop.SetWindowFrame(win.ID, rectOfFrame(entry.Frame))
 
@@ -159,6 +161,22 @@ func (a *animator) start(
 	failures, _ := collectFailures(frames, messages, errs)
 
 	return failures
+}
+
+// halt ends a window's animation, so a frame written straight to it stays.
+func (a *animator) halt(pid int, windowID WindowID) {
+	a.mu.Lock()
+	worker, ok := a.workers[pid]
+	a.mu.Unlock()
+
+	if !ok {
+		return
+	}
+
+	worker.mu.Lock()
+	defer worker.mu.Unlock()
+
+	delete(worker.moving, windowID)
 }
 
 // worker is the application's worker, made on first use.
