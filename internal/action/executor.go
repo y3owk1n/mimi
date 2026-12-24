@@ -125,57 +125,9 @@ func (e *Executor) FocusSpace(index int) error {
 // front on the destination space forward when the switch lands. Without it
 // the user follows the window and ends up in another application.
 func (e *Executor) MoveWindowToSpace(index int, follow bool) error {
-	err := e.desktop.EnsureAccessible()
-	if err != nil {
-		return err
-	}
-
-	if e.desktop.MissionControlActive() {
-		return derrors.New(
-			derrors.CodeActionFailed,
-			"cannot move window while Mission Control is active",
-		)
-	}
-
-	err = e.ensureSpaceExists(index)
-	if err != nil {
-		return err
-	}
-
-	moved, err := e.desktop.MoveWindowToSpace(index, follow)
-	if err != nil {
-		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to move window")
-	}
-
-	if follow {
-		err = e.desktop.FocusSpace(index)
-		if err != nil {
-			e.desktop.RefreshWorkspaceTitle()
-
-			return derrors.Wrapf(
-				err,
-				derrors.CodeActionFailed,
-				"window moved, but failed to follow it to space %d",
-				index,
-			)
-		}
-
-		err = e.desktop.RaiseWindow(moved.PID, moved.Number)
-		if err != nil {
-			e.desktop.RefreshWorkspaceTitle()
-
-			return derrors.Wrapf(
-				err,
-				derrors.CodeActionFailed,
-				"window moved to space %d, but failed to focus it there",
-				index,
-			)
-		}
-	}
-
-	e.desktop.RefreshWorkspaceTitle()
-
-	return nil
+	return e.moveToSpace(index, follow, func() (Window, error) {
+		return e.desktop.MoveWindowToSpace(index, follow)
+	})
 }
 
 // ResizeWindow resizes and repositions the window args names, the frontmost
@@ -210,28 +162,23 @@ func (e *Executor) ResizeWindow(req geometry.Request, args WindowArgs) error {
 // given 1-based index, on whatever space the window is now. With follow set
 // the destination space comes to the front and the window is focused there.
 func (e *Executor) MoveWindowNumberToSpace(pid int, number uint32, index int, follow bool) error {
-	return e.moveToSpace(pid, number, index, follow, func() error {
-		return e.desktop.MoveWindowNumberToSpace(number, index, follow)
+	return e.moveToSpace(index, follow, func() (Window, error) {
+		return Window{PID: pid, Number: number},
+			e.desktop.MoveWindowNumberToSpace(number, index, follow)
 	})
 }
 
 // MoveApplicationToSpace moves every window of application pid to the space
 // at index. With follow it switches there and raises window number.
 func (e *Executor) MoveApplicationToSpace(pid int, number uint32, index int, follow bool) error {
-	return e.moveToSpace(pid, number, index, follow, func() error {
-		return e.desktop.MoveApplicationToSpace(pid, index)
+	return e.moveToSpace(index, follow, func() (Window, error) {
+		return Window{PID: pid, Number: number}, e.desktop.MoveApplicationToSpace(pid, index)
 	})
 }
 
-// moveToSpace runs move once the space exists, then follows window number
-// there when asked.
-func (e *Executor) moveToSpace(
-	pid int,
-	number uint32,
-	index int,
-	follow bool,
-	move func() error,
-) error {
+// moveToSpace runs move once the space exists, then follows the window it
+// names there when asked.
+func (e *Executor) moveToSpace(index int, follow bool, move func() (Window, error)) error {
 	err := e.desktop.EnsureAccessible()
 	if err != nil {
 		return err
@@ -249,10 +196,12 @@ func (e *Executor) moveToSpace(
 		return err
 	}
 
-	err = move()
+	moved, err := move()
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to move window")
 	}
+
+	defer e.desktop.RefreshWorkspaceTitle()
 
 	if !follow {
 		return nil
@@ -260,8 +209,6 @@ func (e *Executor) moveToSpace(
 
 	err = e.desktop.FocusSpace(index)
 	if err != nil {
-		e.desktop.RefreshWorkspaceTitle()
-
 		return derrors.Wrapf(
 			err,
 			derrors.CodeActionFailed,
@@ -270,10 +217,8 @@ func (e *Executor) moveToSpace(
 		)
 	}
 
-	err = e.desktop.RaiseWindow(pid, number)
+	err = e.desktop.RaiseWindow(moved.PID, moved.Number)
 	if err != nil {
-		e.desktop.RefreshWorkspaceTitle()
-
 		return derrors.Wrapf(
 			err,
 			derrors.CodeActionFailed,
@@ -281,8 +226,6 @@ func (e *Executor) moveToSpace(
 			index,
 		)
 	}
-
-	e.desktop.RefreshWorkspaceTitle()
 
 	return nil
 }

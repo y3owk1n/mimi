@@ -481,8 +481,8 @@ func (d *nativeDesktop) ActiveSpaceIndex() (int, error) {
 	return native.ActiveSpaceIndex()
 }
 
-// ActiveSpaces is the space in front on every display.
-func (d *nativeDesktop) ActiveSpaces() (map[uint32]int, error) {
+// displayIDs is the id of every connected display.
+func displayIDs() ([]uint32, error) {
 	displays, err := native.Displays()
 	if err != nil {
 		return nil, err
@@ -491,6 +491,16 @@ func (d *nativeDesktop) ActiveSpaces() (map[uint32]int, error) {
 	ids := make([]uint32, len(displays))
 	for index, display := range displays {
 		ids[index] = display.ID
+	}
+
+	return ids, nil
+}
+
+// ActiveSpaces is the space in front on every display.
+func (d *nativeDesktop) ActiveSpaces() (map[uint32]int, error) {
+	ids, err := displayIDs()
+	if err != nil {
+		return nil, err
 	}
 
 	return native.ActiveSpaceIndexes(ids), nil
@@ -499,14 +509,9 @@ func (d *nativeDesktop) ActiveSpaces() (map[uint32]int, error) {
 // ActiveSpaceIDs is the window server's identifier for the space in front on
 // every display.
 func (d *nativeDesktop) ActiveSpaceIDs() (map[uint32]uint64, error) {
-	displays, err := native.Displays()
+	ids, err := displayIDs()
 	if err != nil {
 		return nil, err
-	}
-
-	ids := make([]uint32, len(displays))
-	for index, display := range displays {
-		ids[index] = display.ID
 	}
 
 	return native.ActiveSpaceIDs(ids), nil
@@ -521,14 +526,9 @@ func (d *nativeDesktop) SpaceSwitchCount() uint64 {
 }
 
 func (d *nativeDesktop) FullScreenDisplays() (map[uint32]bool, error) {
-	displays, err := native.Displays()
+	ids, err := displayIDs()
 	if err != nil {
 		return nil, err
-	}
-
-	ids := make([]uint32, len(displays))
-	for index, display := range displays {
-		ids[index] = display.ID
 	}
 
 	return native.FullScreenDisplays(ids), nil

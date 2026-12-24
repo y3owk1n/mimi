@@ -37,6 +37,24 @@ func TryExecute(socketPath string, cmd action.Command) error {
 // use this answer with state the daemon holds, so a CLI with no daemon to ask
 // has nothing to report.
 func TryExecuteData(socketPath string, cmd action.Command) (json.RawMessage, error) {
+	conn, err := dial(context.Background(), socketPath)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = conn.Close() }()
+
+	resp, err := roundTrip(conn, bufio.NewReader(conn), cmd)
+	if err != nil {
+		return nil, err
+	}
+
+	return resp.Data, nil
+}
+
+// dial connects to the daemon's socket. It returns CodeDaemonUnavailable
+// when nothing is listening there.
+func dial(ctx context.Context, socketPath string) (net.Conn, error) {
 	socketPath = paths.ExpandHome(socketPath)
 
 	_, err := os.Stat(socketPath)
@@ -50,7 +68,7 @@ func TryExecuteData(socketPath string, cmd action.Command) (json.RawMessage, err
 
 	dialer := net.Dialer{Timeout: dialTimeout}
 
-	conn, err := dialer.DialContext(context.Background(), "unix", socketPath)
+	conn, err := dialer.DialContext(ctx, "unix", socketPath)
 	if err != nil {
 		var netErr net.Error
 		if errors.As(err, &netErr) && netErr.Timeout() {
@@ -60,26 +78,23 @@ func TryExecuteData(socketPath string, cmd action.Command) (json.RawMessage, err
 		return nil, derrors.New(derrors.CodeDaemonUnavailable, "daemon not reachable")
 	}
 
-	defer func() { _ = conn.Close() }()
+	return conn, nil
+}
 
-	reader := bufio.NewReader(conn)
-
-	err = writeRequest(conn, Request{Version: ProtocolVersion, Command: cmd})
+// roundTrip sends cmd and reads the daemon's answer to it, turning a refusal
+// into the error it carries.
+func roundTrip(conn net.Conn, reader *bufio.Reader, cmd action.Command) (Response, error) {
+	err := writeRequest(conn, Request{Version: ProtocolVersion, Command: cmd})
 	if err != nil {
-		return nil, err
+		return Response{}, err
 	}
 
 	resp, err := readResponse(reader)
 	if err != nil {
-		return nil, err
+		return Response{}, err
 	}
 
-	err = errorFromResponse(resp)
-	if err != nil {
-		return nil, err
-	}
-
-	return resp.Data, nil
+	return resp, errorFromResponse(resp)
 }
 
 // Stream sends a command the daemon answers with a stream and hands every
@@ -92,22 +107,9 @@ func Stream(
 	cmd action.Command,
 	each func(line []byte) error,
 ) error {
-	socketPath = paths.ExpandHome(socketPath)
-
-	_, err := os.Stat(socketPath)
+	conn, err := dial(ctx, socketPath)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return derrors.New(derrors.CodeDaemonUnavailable, "daemon socket not found")
-		}
-
-		return derrors.Wrapf(err, derrors.CodeIPCFailed, "checking daemon socket")
-	}
-
-	dialer := net.Dialer{Timeout: dialTimeout}
-
-	conn, err := dialer.DialContext(ctx, "unix", socketPath)
-	if err != nil {
-		return derrors.New(derrors.CodeDaemonUnavailable, "daemon not reachable")
+		return err
 	}
 
 	defer func() { _ = conn.Close() }()
@@ -118,17 +120,7 @@ func Stream(
 
 	reader := bufio.NewReader(conn)
 
-	err = writeRequest(conn, Request{Version: ProtocolVersion, Command: cmd})
-	if err != nil {
-		return err
-	}
-
-	resp, err := readResponse(reader)
-	if err != nil {
-		return err
-	}
-
-	err = errorFromResponse(resp)
+	_, err = roundTrip(conn, reader, cmd)
 	if err != nil {
 		return err
 	}

@@ -18,13 +18,9 @@ import (
 // The index is expected to name a space that exists — the range check is the
 // caller's, made once above this package rather than once per entry point.
 func FocusSpace(index int) error {
-	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
-	if sid == 0 {
-		return derrors.Newf(
-			derrors.CodeActionFailed,
-			"failed to resolve Mission Control space at index %d",
-			index,
-		)
+	sid, err := spaceID(index)
+	if err != nil {
+		return err
 	}
 
 	did := uint32(C.MimiSpaceDisplayID(C.uint64_t(sid)))
@@ -90,6 +86,21 @@ func CursorDisplayID() uint32 {
 	return uint32(C.MimiCursorDisplayID())
 }
 
+// spaceID is the window server's identifier for the space at the given
+// 1-based index.
+func spaceID(index int) (uint64, error) {
+	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
+	if sid == 0 {
+		return 0, derrors.Newf(
+			derrors.CodeActionFailed,
+			"failed to resolve Mission Control space at index %d",
+			index,
+		)
+	}
+
+	return sid, nil
+}
+
 // SpaceCount returns the total number of Mission Control spaces.
 func SpaceCount() int {
 	return int(C.MimiCountMissionControlSpaces())
@@ -99,8 +110,8 @@ func SpaceCount() int {
 // in front on the display with keyboard focus. The cursor may be on another
 // display.
 func ActiveSpaceIndex() (int, error) {
-	count := SpaceCount()
-	if count == 0 {
+	indexes := SpaceIndexes()
+	if len(indexes) == 0 {
 		return 0, derrors.New(
 			derrors.CodeActionFailed,
 			"failed to enumerate Mission Control spaces",
@@ -112,14 +123,15 @@ func ActiveSpaceIndex() (int, error) {
 		return 0, derrors.New(derrors.CodeActionFailed, "failed to resolve active space ID")
 	}
 
-	for i := 1; i <= count; i++ {
-		sid := uint64(C.MimiMissionControlSpaceID(C.int(i)))
-		if sid == activeID {
-			return i, nil
-		}
+	index, found := indexes[activeID]
+	if !found {
+		return 0, derrors.New(
+			derrors.CodeActionFailed,
+			"active space not found in space enumeration",
+		)
 	}
 
-	return 0, derrors.New(derrors.CodeActionFailed, "active space not found in space enumeration")
+	return index, nil
 }
 
 // ActiveSpaceIndexes reports the 1-based Mission Control index of the space
@@ -188,13 +200,9 @@ func FullScreenDisplays(displayIDs []uint32) map[uint32]bool {
 //
 // As with FocusSpace, the index is expected to name a space that exists.
 func MoveWindowToSpace(index int, follow bool) (int, uint32, error) {
-	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
-	if sid == 0 {
-		return 0, 0, derrors.Newf(
-			derrors.CodeActionFailed,
-			"failed to resolve Mission Control space at index %d",
-			index,
-		)
+	sid, err := spaceID(index)
+	if err != nil {
+		return 0, 0, err
 	}
 
 	frontmost := FrontmostWindow()
@@ -242,13 +250,9 @@ func MoveWindowToSpace(index int, follow bool) (int, uint32, error) {
 // where MoveWindowToSpace reaches the frontmost through Accessibility. Follow
 // works as it does there.
 func MoveWindowNumberToSpace(number uint32, index int, follow bool) error {
-	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
-	if sid == 0 {
-		return derrors.Newf(
-			derrors.CodeActionFailed,
-			"failed to resolve Mission Control space at index %d",
-			index,
-		)
+	sid, err := spaceID(index)
+	if err != nil {
+		return err
 	}
 
 	history.hold()
@@ -285,13 +289,9 @@ func displayNotBackError(index int) error {
 // at index, minimized ones and ones on other spaces included. macOS moves
 // them at once and the display stays where it is.
 func MoveApplicationToSpace(pid int, index int) error {
-	sid := uint64(C.MimiMissionControlSpaceID(C.int(index)))
-	if sid == 0 {
-		return derrors.Newf(
-			derrors.CodeActionFailed,
-			"failed to resolve Mission Control space at index %d",
-			index,
-		)
+	sid, err := spaceID(index)
+	if err != nil {
+		return err
 	}
 
 	if C.MimiMoveApplicationToSpace(C.int(pid), C.uint64_t(sid)) == 0 {
