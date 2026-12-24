@@ -55,20 +55,12 @@ func newTestReloader(
 	)
 	executor := hooks.NewExecutor(reg, &initialCfg.Settings, logger)
 
-	cfgReloader := newReloader(
-		initialCfg,
-		reg,
-		executor,
-		axTracker,
-		router,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-		nil,
-	)
+	cfgReloader := newReloader(initialCfg, &eventPipeline{
+		reg:       reg,
+		executor:  executor,
+		axTracker: axTracker,
+		router:    router,
+	}, nil)
 
 	return cfgReloader, reg
 }
@@ -271,7 +263,7 @@ func TestReloader_Apply_WaitsForAReloadAlreadyInProgress(t *testing.T) {
 		t.Errorf("expected the registry to hold the second reload's hook, got %+v", got)
 	}
 
-	if cfgReloader.router.DebounceWindow() != debounceNew*time.Millisecond {
+	if cfgReloader.pipeline.router.DebounceWindow() != debounceNew*time.Millisecond {
 		t.Error(
 			"the second reload applied its hooks but not its debounce window; the reload tore",
 		)
@@ -298,7 +290,7 @@ func TestReloader_Apply_ValidConfigReloadsHooksAndDependencies(t *testing.T) {
 		t.Errorf("expected registry to hold the new hook, got %+v", got)
 	}
 
-	if cfgReloader.router.DebounceWindow() != 750*time.Millisecond {
+	if cfgReloader.pipeline.router.DebounceWindow() != 750*time.Millisecond {
 		t.Errorf("expected router debounce window to be updated to 750ms")
 	}
 
@@ -310,7 +302,7 @@ func TestReloader_Apply_ValidConfigReloadsHooksAndDependencies(t *testing.T) {
 	// state. axTrackerEnabled (setup_event_pipeline_test.go) reads the
 	// unexported field directly instead.
 	const wantEnabled = true
-	if got := axTrackerEnabled(cfgReloader.axTracker); got != wantEnabled {
+	if got := axTrackerEnabled(cfgReloader.pipeline.axTracker); got != wantEnabled {
 		t.Errorf(
 			"expected AX tracker enabled state to follow the new config's window hooks, got enabled=%v want %v",
 			got,
@@ -327,7 +319,7 @@ func TestReloader_Apply_InvalidHookRegexLeavesPreviousStateUntouched(t *testing.
 	cfgReloader, reg := newTestReloader(t, oldCfg)
 
 	wantDebounceBefore := 250 * time.Millisecond
-	wantEnabledBefore := axTrackerEnabled(cfgReloader.axTracker)
+	wantEnabledBefore := axTrackerEnabled(cfgReloader.pipeline.axTracker)
 
 	newCfg := &config.Config{Settings: baseSettings()}
 	newCfg.Settings.ResizeDebounceMS = 999
@@ -356,7 +348,7 @@ func TestReloader_Apply_InvalidHookRegexLeavesPreviousStateUntouched(t *testing.
 		t.Errorf("expected registry to still hold the old hook after a failed reload, got %+v", got)
 	}
 
-	if cfgReloader.router.DebounceWindow() != wantDebounceBefore {
+	if cfgReloader.pipeline.router.DebounceWindow() != wantDebounceBefore {
 		t.Error("expected router debounce window to be left untouched by a failed reload")
 	}
 
@@ -365,7 +357,7 @@ func TestReloader_Apply_InvalidHookRegexLeavesPreviousStateUntouched(t *testing.
 	// freshly built tracker always false, so compare the enabled flag
 	// directly instead — captured before Apply so this asserts "unchanged",
 	// not a hardcoded value.
-	if got := axTrackerEnabled(cfgReloader.axTracker); got != wantEnabledBefore {
+	if got := axTrackerEnabled(cfgReloader.pipeline.axTracker); got != wantEnabledBefore {
 		t.Errorf(
 			"expected AX tracker state to be left untouched by a failed reload, got enabled=%v want %v",
 			got,

@@ -6,18 +6,10 @@ import (
 
 	"go.uber.org/zap"
 
-	"github.com/y3owk1n/mimi/internal/border"
 	"github.com/y3owk1n/mimi/internal/config"
-	"github.com/y3owk1n/mimi/internal/dropzone"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
-	"github.com/y3owk1n/mimi/internal/hooks"
-	"github.com/y3owk1n/mimi/internal/mousefocus"
 	"github.com/y3owk1n/mimi/internal/native"
-	"github.com/y3owk1n/mimi/internal/observe"
 	"github.com/y3owk1n/mimi/internal/permissions"
-	"github.com/y3owk1n/mimi/internal/place"
-	"github.com/y3owk1n/mimi/internal/stackbar"
-	"github.com/y3owk1n/mimi/internal/tiling"
 )
 
 // reloader is the single path by which a new config is applied to a running
@@ -47,17 +39,8 @@ type reloader struct {
 	// until one has. It is what the daemon reports itself to be running.
 	current *config.Config
 
-	reg       *hooks.Registry
-	executor  *hooks.Executor
-	axTracker *observe.AXTracker
-	router    *observe.Router
-	tiler     *tiling.Engine
-	borders   *border.Engine
-	zone      *dropzone.Tracker
-	bars      *stackbar.Tracker
-	follow    *mousefocus.Engine
-	placer    *place.Engine
-	logger    *zap.SugaredLogger
+	pipeline *eventPipeline
+	logger   *zap.SugaredLogger
 
 	// listeners is how many event streams are connected. While any is,
 	// every observer runs, so a stream sees events no config feature asks
@@ -71,27 +54,14 @@ type reloader struct {
 	last *Reload
 }
 
-// newReloader bundles the dependencies a reload touches — the config the
-// daemon started with, the hook registry, its executor, the AX tracker, and
-// the router's debounce window — so callers pass them once at construction
-// instead of threading the same pointers by hand through every reload call
-// site.
+// newReloader returns the reloader for what the daemon built at startup.
 //
 // running is the config the daemon is about to run and must not be nil; with
 // no config to compare against, Apply has nothing to say about restart-only
 // settings and reports none.
 func newReloader(
 	running *config.Config,
-	reg *hooks.Registry,
-	executor *hooks.Executor,
-	axTracker *observe.AXTracker,
-	router *observe.Router,
-	tiler *tiling.Engine,
-	borders *border.Engine,
-	zone *dropzone.Tracker,
-	bars *stackbar.Tracker,
-	follow *mousefocus.Engine,
-	placer *place.Engine,
+	pipeline *eventPipeline,
 	logger *zap.SugaredLogger,
 ) *reloader {
 	if logger == nil {
@@ -99,20 +69,10 @@ func newReloader(
 	}
 
 	return &reloader{
-		running:   running,
-		current:   running,
-		reg:       reg,
-		executor:  executor,
-		axTracker: axTracker,
-		router:    router,
-		tiler:     tiler,
-		borders:   borders,
-		zone:      zone,
-		bars:      bars,
-		follow:    follow,
-		placer:    placer,
-		logger:    logger,
-
+		running:         running,
+		current:         running,
+		pipeline:        pipeline,
+		logger:          logger,
 		updateObservers: native.UpdateObservers,
 	}
 }
@@ -144,13 +104,15 @@ func (rl *reloader) Apply(cfg *config.Config) (reloadChanges, error) {
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
-	err := rl.reg.Reload(cfg)
+	err := rl.pipeline.reg.Reload(cfg)
 	if err != nil {
 		return reloadChanges{}, derrors.Wrapf(err, derrors.CodeInvalidConfig, "reloading hooks")
 	}
 
-	rl.executor.UpdateSettings(&cfg.Settings)
-	rl.router.SetDebounceWindow(time.Duration(cfg.Settings.ResizeDebounceMS) * time.Millisecond)
+	rl.pipeline.executor.UpdateSettings(&cfg.Settings)
+	rl.pipeline.router.SetDebounceWindow(
+		time.Duration(cfg.Settings.ResizeDebounceMS) * time.Millisecond,
+	)
 
 	perm := permissions.Check()
 	if !perm.Accessibility {
@@ -159,28 +121,8 @@ func (rl *reloader) Apply(cfg *config.Config) (reloadChanges, error) {
 
 	rl.observeLocked(cfg, perm.Accessibility)
 
-	if rl.tiler != nil {
-		rl.tiler.Update(tilingConfigFor(cfg, perm.Accessibility), cfg.Settings.HookShell)
-	}
-
-	if rl.borders != nil {
-		rl.borders.Update(borderConfigFor(cfg, perm.Accessibility))
-	}
-
-	if rl.zone != nil {
-		rl.zone.Update(dropzoneConfigFor(cfg, perm.Accessibility))
-	}
-
-	if rl.bars != nil {
-		rl.bars.Update(stackbarConfigFor(cfg, perm.Accessibility))
-	}
-
-	if rl.follow != nil {
-		rl.follow.Update(mouseConfigFor(cfg, perm.Accessibility))
-	}
-
-	if rl.placer != nil {
-		rl.placer.Update(placementRulesFor(cfg, perm.Accessibility))
+	if rl.pipeline.engines != nil {
+		rl.pipeline.engines.update(cfg, perm.Accessibility)
 	}
 
 	rl.current = cfg
@@ -252,10 +194,10 @@ func (rl *reloader) observeLocked(cfg *config.Config, accessibility bool) {
 
 	observeWindows := accessibility && (hasWindowEvents(cfg) || rl.listeners > 0)
 
-	rl.axTracker.Update(observeWindows)
+	rl.pipeline.axTracker.Update(observeWindows)
 
 	if observeWindows {
-		rl.router.AttachRunning()
+		rl.pipeline.router.AttachRunning()
 	}
 }
 
