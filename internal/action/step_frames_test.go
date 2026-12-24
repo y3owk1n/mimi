@@ -88,10 +88,11 @@ func (d *steppingDesktop) SetEnhancedUI(pid int, enabled bool) (bool, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
+	was := !d.off[pid]
 	d.enhanced = append(d.enhanced, enabled)
 	d.off[pid] = !enabled
 
-	return true, true
+	return was, true
 }
 
 // enhancedSwitches waits until the interface has been switched count times
@@ -593,7 +594,8 @@ func windowActionCases() []windowActionCase {
 }
 
 // A window action ends the animation its window was on, which would otherwise
-// carry the window back to the animation's frame.
+// carry the window back to the animation's frame. Another window of the same
+// application still reaches its own frame.
 func TestExecutor_WindowActions_KeepAWindowPlacedWhileOnItsWay(t *testing.T) {
 	t.Parallel()
 
@@ -603,16 +605,20 @@ func TestExecutor_WindowActions_KeepAWindowPlacedWhileOnItsWay(t *testing.T) {
 
 			fake := testCase.desktop()
 			fake.windows[0].number = 4242
+			other := fake.windows[0]
+			other.id = 2
+			other.number = 4243
+			fake.windows = append(fake.windows, other)
 			desktop := steppingOver(fake)
 			desktop.writing = 5 * time.Millisecond
 			executor := action.NewExecutor(desktop)
-			finish := action.WindowFrame{
-				Number: 4242,
-				Frame:  action.Frame{X: 500, Y: 100, Width: 700, Height: 600},
-			}
+			finish := action.Frame{X: 500, Y: 100, Width: 700, Height: 600}
 
 			err := executor.ExecuteCommand(animatedApplyFramesCommand(
-				&action.Animation{DurationMS: 300, Easing: linearEasing}, finish))
+				&action.Animation{DurationMS: 300, Easing: linearEasing},
+				action.WindowFrame{Number: 4242, Frame: finish},
+				action.WindowFrame{Number: 4243, Frame: finish},
+			))
 			if err != nil {
 				t.Fatalf("ExecuteCommand(apply_frames) error = %v", err)
 			}
@@ -630,6 +636,10 @@ func TestExecutor_WindowActions_KeepAWindowPlacedWhileOnItsWay(t *testing.T) {
 
 			if got := desktop.frameOf(0); got != placed {
 				t.Errorf("window ended at %+v, want it left at %+v", got, placed)
+			}
+
+			if got := desktop.frameOf(1); got != rectOf(finish) {
+				t.Errorf("the other window ended at %+v, want %+v", got, rectOf(finish))
 			}
 
 			desktop.mu.Lock()
