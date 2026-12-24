@@ -53,10 +53,8 @@ static NSWindow *mimiDropzoneWindow(void) {
 // mimiDropzoneStyleLayer gives a layer the frame and look of one mark, in
 // the zone window's own coordinates, sliding it there when it is up.
 static void mimiDropzoneStyleLayer(CALayer *layer, const MimiDropzoneStyle *style, CGRect frame, BOOL slide) {
-	NSRect bounds = gZone.frame;
-	CGRect local = CGRectMake(
-	    frame.origin.x - bounds.origin.x, bounds.size.height - (frame.origin.y - bounds.origin.y) - frame.size.height,
-	    frame.size.width, frame.size.height);
+	NSPoint origin = gZone.frame.origin;
+	CGRect local = CGRectOffset(mimiDropzoneCocoaRect(frame), -origin.x, -origin.y);
 	[CATransaction begin];
 	[CATransaction setDisableActions:!slide];
 	layer.frame = local;
