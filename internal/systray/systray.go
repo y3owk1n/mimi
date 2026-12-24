@@ -101,24 +101,6 @@ func RefreshWorkspaceTitle() {
 	C.MimiRefreshWorkspaceTitle()
 }
 
-// SetIcon sets the icon of the system tray item.
-func SetIcon(icon []byte) {
-	if len(icon) == 0 {
-		return
-	}
-	cIcon := (*C.char)(unsafe.Pointer(&icon[0]))
-	C.MimiSetIcon(cIcon, C.int(len(icon)), C.bool(false))
-}
-
-// SetTemplateIcon sets the icon of the system tray item as a template icon (monochrome).
-func SetTemplateIcon(icon []byte, template bool) {
-	if len(icon) == 0 {
-		return
-	}
-	cIcon := (*C.char)(unsafe.Pointer(&icon[0]))
-	C.MimiSetIcon(cIcon, C.int(len(icon)), C.bool(template))
-}
-
 // AddSeparator adds a separator to the main menu.
 func AddSeparator() {
 	C.MimiAddSeparator(C.int(0))
@@ -171,40 +153,12 @@ func (m *MenuItem) SetTitle(title string) {
 	C.MimiSetItemTitle(C.int(m.id), cTitle)
 }
 
-// Enable enables the menu item.
-func (m *MenuItem) Enable() {
-	m.mu.Lock()
-	m.disabled = false
-	m.mu.Unlock()
-	C.MimiSetItemDisabled(C.int(m.id), C.short(0))
-}
-
 // Disable disables the menu item.
 func (m *MenuItem) Disable() {
 	m.mu.Lock()
 	m.disabled = true
 	m.mu.Unlock()
 	C.MimiSetItemDisabled(C.int(m.id), C.short(1))
-}
-
-// Check checks the menu item.
-func (m *MenuItem) Check() {
-	C.MimiSetItemChecked(C.int(m.id), C.short(1))
-}
-
-// Uncheck unchecks the menu item.
-func (m *MenuItem) Uncheck() {
-	C.MimiSetItemChecked(C.int(m.id), C.short(0))
-}
-
-// Hide hides the menu item.
-func (m *MenuItem) Hide() {
-	C.MimiHideMenuItem(C.int(m.id))
-}
-
-// Show shows the menu item.
-func (m *MenuItem) Show() {
-	C.MimiShowMenuItem(C.int(m.id))
 }
 
 //export systray_on_ready

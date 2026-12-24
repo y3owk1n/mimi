@@ -58,12 +58,6 @@ void MimiReleaseElement(void *element) {
 	}
 }
 
-void MimiRetainElement(void *element) {
-	if (element) {
-		CFRetain((AXUIElementRef)element);
-	}
-}
-
 int MimiAreElementsEqual(void *element1, void *element2) {
 	if (!element1 || !element2)
 		return element1 == element2;
