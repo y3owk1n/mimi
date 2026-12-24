@@ -508,7 +508,9 @@ void MimiStopWorkspaceTitleObserver(void) {
 
 void MimiRefreshWorkspaceTitle(void) {
 	runOnMainThread(^{
-		scheduleWorkspaceTitleRefresh();
+		// Without the observer the title is a fixed one, not the number.
+		if (gWorkspaceObserver)
+			scheduleWorkspaceTitleRefresh();
 	});
 }
 
