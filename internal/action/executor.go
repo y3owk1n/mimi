@@ -27,7 +27,7 @@ type Executor struct {
 	animation   *animator
 
 	// displayMoves is when each window was last moved to another display,
-	// by number, until TakeDisplayMoves takes it.
+	// by number.
 	displayMovesMu sync.Mutex
 	displayMoves   map[uint32]time.Time
 

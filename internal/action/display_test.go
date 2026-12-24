@@ -104,10 +104,10 @@ func TestExecutor_MoveWindowToDisplay_KeepsTheWindowsShareOfTheDisplay(t *testin
 	}
 }
 
-// TestExecutor_TakeDisplayMoves_ReportsEachMoveOnce pins what the tiling
-// engine learns of a display move. It hears of each move once, and only of one
-// made after the time it asks about.
-func TestExecutor_TakeDisplayMoves_ReportsEachMoveOnce(t *testing.T) {
+// TestExecutor_DisplayMoves_ReportsTheMovesSinceATime pins what the tiling
+// engine learns of a display move. It hears only of a window that changed
+// display, and only when that was after the time it asks about.
+func TestExecutor_DisplayMoves_ReportsTheMovesSinceATime(t *testing.T) {
 	t.Parallel()
 
 	desktop := desktopWithDisplays()
@@ -127,23 +127,17 @@ func TestExecutor_TakeDisplayMoves_ReportsEachMoveOnce(t *testing.T) {
 
 	move("1")
 
-	if got := executor.TakeDisplayMoves(start); len(got) != 0 {
+	if got := executor.DisplayMoves(start); len(got) != 0 {
 		t.Errorf("moves for a window already on the display = %v, want none", got)
 	}
 
 	move("2")
 
-	if got := executor.TakeDisplayMoves(start); !slices.Equal(got, []uint32{4242}) {
+	if got := executor.DisplayMoves(start); !slices.Equal(got, []uint32{4242}) {
 		t.Errorf("moves = %v, want [4242]", got)
 	}
 
-	if got := executor.TakeDisplayMoves(start); len(got) != 0 {
-		t.Errorf("moves asked for again = %v, want none", got)
-	}
-
-	move("1")
-
-	if got := executor.TakeDisplayMoves(time.Now()); len(got) != 0 {
+	if got := executor.DisplayMoves(time.Now()); len(got) != 0 {
 		t.Errorf("moves before the time asked about = %v, want none", got)
 	}
 }

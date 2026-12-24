@@ -170,7 +170,7 @@ func (e *Engine) displayMovesLocked() []uint32 {
 		return nil
 	}
 
-	return slices.DeleteFunc(mover.TakeDisplayMoves(e.readAt), func(number uint32) bool {
+	return slices.DeleteFunc(mover.DisplayMoves(e.readAt), func(number uint32) bool {
 		_, placed := e.applied[number]
 
 		return !placed || e.unmanaged[number]

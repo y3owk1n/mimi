@@ -1,6 +1,7 @@
 package action
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -162,18 +163,30 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 	return nil
 }
 
-// noteDisplayMove records that an action moved a window to another display.
+// displayMoveKept is how long a display move is remembered. A tiling pass
+// asks about moves made since the pass before it read the windows, and a move
+// raises an event that runs a pass well within this.
+const displayMoveKept = time.Minute
+
+// noteDisplayMove records that an action moved a window to another display,
+// and forgets the moves too old to matter.
 func (e *Executor) noteDisplayMove(number uint32) {
 	e.displayMovesMu.Lock()
 	defer e.displayMovesMu.Unlock()
 
-	e.displayMoves[number] = time.Now()
+	now := time.Now()
+
+	maps.DeleteFunc(e.displayMoves, func(_ uint32, movedAt time.Time) bool {
+		return now.Sub(movedAt) > displayMoveKept
+	})
+
+	e.displayMoves[number] = now
 }
 
-// TakeDisplayMoves returns the windows actions moved to another display after
-// since, by number, and forgets every move recorded so far. The tiling engine
-// asks, because it cannot tell such a move from its own write by the frame.
-func (e *Executor) TakeDisplayMoves(since time.Time) []uint32 {
+// DisplayMoves returns the windows actions moved to another display after
+// since, by number. The tiling engine asks, because it cannot tell such a move
+// from its own write by the frame.
+func (e *Executor) DisplayMoves(since time.Time) []uint32 {
 	e.displayMovesMu.Lock()
 	defer e.displayMovesMu.Unlock()
 
@@ -185,16 +198,14 @@ func (e *Executor) TakeDisplayMoves(since time.Time) []uint32 {
 		}
 	}
 
-	clear(e.displayMoves)
 	slices.Sort(numbers)
 
 	return numbers
 }
 
-// TakeDisplayMoves is Executor.TakeDisplayMoves on the desktop mimi is
-// running on.
-func TakeDisplayMoves(since time.Time) []uint32 {
-	return defaultExecutor.TakeDisplayMoves(since)
+// DisplayMoves is Executor.DisplayMoves on the desktop mimi is running on.
+func DisplayMoves(since time.Time) []uint32 {
+	return defaultExecutor.DisplayMoves(since)
 }
 
 // orderDisplays sorts displays the way the display argument counts them: left

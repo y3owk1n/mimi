@@ -43,9 +43,9 @@ type lander interface {
 }
 
 // displayMover is a Desktop that can tell which windows an action moved to
-// another display after since. It reports each move once.
+// another display after since.
 type displayMover interface {
-	TakeDisplayMoves(since time.Time) []uint32
+	DisplayMoves(since time.Time) []uint32
 }
 
 // Serializer runs fn where the desktop is safe to drive. The daemon hands in
@@ -782,6 +782,16 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	applyStart := time.Now()
 
 	err = e.run(func() error {
+		// A window an action moved to another display since this pass read
+		// the desktop has a frame here for the display it left. It stays
+		// where the action put it until the next pass.
+		if mover, ok := e.desktop.(displayMover); ok {
+			moved := mover.DisplayMoves(passStart)
+			frames = slices.DeleteFunc(frames, func(frame action.WindowFrame) bool {
+				return slices.Contains(moved, frame.Number)
+			})
+		}
+
 		if len(frames) == 0 {
 			return nil
 		}
