@@ -914,14 +914,6 @@ static int mimiDesktopShortcutNumber(uint64_t sid) {
 	return 0;
 }
 
-/// The shortcut number the Dock carry uses for space sid. It is 0 with
-/// several displays, where the carry uses the arrows.
-static int mimiDesktopNumber(uint64_t sid) {
-	NSArray *displaySpaces = CFBridgingRelease(SLSCopyManagedDisplaySpaces(SLSMainConnectionID()));
-
-	return displaySpaces.count == 1 ? mimiDesktopShortcutNumber(sid) : 0;
-}
-
 /// Press a symbolic hotkey's key with its modifiers, as the keyboard would.
 static bool mimiPostSymbolicHotKey(int hotKey) {
 	unichar character = 0;
@@ -1007,7 +999,7 @@ static MimiMoveResult mimiCarryWindowWithDock(uint32_t number, uint64_t sid, boo
 		return MimiMoveFailed;
 	}
 
-	int desktop = mimiDesktopNumber(sid);
+	int desktop = mimiDesktopShortcutNumber(sid);
 	int hotKey =
 	    desktop ? kMimiHotKeyDesktop1 + desktop - 1 : (toIdx > fromIdx ? kMimiHotKeySpaceRight : kMimiHotKeySpaceLeft);
 	int presses = desktop ? 1 : abs(toIdx - fromIdx);
