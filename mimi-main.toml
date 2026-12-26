@@ -51,7 +51,7 @@ v={{version}}
 app=Mimi.app
 mkdir -p $app/Contents/MacOS $app/Contents/Resources
 cp mimi $app/Contents/MacOS/mimi
-cp resources/Mimi.entitlements $app/Contents/Resources/
+cp resources/icon.icns resources/Mimi.entitlements $app/Contents/Resources/
 sed -e "s/BUNDLE_VERSION/${v%%-*}/g" -e "s/SHORT_VERSION/${v%%-*}/g" -e "s/BUILD_ID/$v/g" resources/Info.plist.template > $app/Contents/Info.plist
 codesign --force --deep --sign - --entitlements resources/Mimi.entitlements --options runtime $app
 """
