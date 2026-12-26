@@ -189,7 +189,10 @@ type DropzoneConfig struct {
 	Color        string  `json:"color"        toml:"color"`
 	OutlineColor string  `json:"outlineColor" toml:"outline_color"`
 	OutlineWidth float64 `json:"outlineWidth" toml:"outline_width"`
-	Radius       float64 `json:"radius"       toml:"radius"`
+	// Radius is the corner radius of the zone and the mark. With
+	// FollowWindowRadius the zone follows the window dragged and the mark
+	// follows the window it is over.
+	Radius float64 `json:"radius" toml:"radius"`
 	// TargetColor and TargetOutlineColor draw the mark over the window a
 	// drop would act on, when the layout names one.
 	TargetColor        string `json:"targetColor"        toml:"target_color"`
@@ -249,8 +252,8 @@ func (b BorderConfig) CornerRadius() float64 {
 	return FollowWindowRadius
 }
 
-// FollowWindowRadius is the CornerRadius of a [border] section with no
-// radius set: every border follows its own window's corner.
+// FollowWindowRadius is the radius that follows each window's own corner. It
+// is the CornerRadius of a [border] section with no radius set.
 const FollowWindowRadius = -1
 
 // The border.placement values.

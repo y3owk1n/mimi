@@ -21,11 +21,12 @@ type Previewer interface {
 // Drawer puts the zone on screen and takes it off, and marks the window a
 // drop would act on inside it.
 type Drawer interface {
-	Show(frame geometry.Rect, style Style)
+	// Show draws the zone for a dragged window.
+	Show(window uint32, frame geometry.Rect, style Style)
 	Hide()
-	// ShowTarget marks a frame in the shown zone. Hide takes it down with
-	// the zone. HideTarget takes it down alone.
-	ShowTarget(frame geometry.Rect, style Style)
+	// ShowTarget marks a window's frame in the shown zone. Hide takes it
+	// down with the zone. HideTarget takes it down alone.
+	ShowTarget(window uint32, frame geometry.Rect, style Style)
 	HideTarget()
 }
 
@@ -154,11 +155,16 @@ func (t *Tracker) preview() {
 	t.logLanding(target)
 
 	frame := target.Frame
-	t.draw.Show(geometry.Rect{X: frame.X, Y: frame.Y, W: frame.Width, H: frame.Height}, t.style)
+	t.draw.Show(
+		target.Number,
+		geometry.Rect{X: frame.X, Y: frame.Y, W: frame.Width, H: frame.Height},
+		t.style,
+	)
 
 	if target.Target != nil {
 		frame := target.Target.Frame
 		t.draw.ShowTarget(
+			target.Target.Number,
 			geometry.Rect{X: frame.X, Y: frame.Y, W: frame.Width, H: frame.Height},
 			t.mark,
 		)

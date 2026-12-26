@@ -22,12 +22,13 @@ func NativeMouse() Mouse {
 	return nativeMouse{}
 }
 
-func (nativeDrawer) Show(frame geometry.Rect, style Style) {
+func (nativeDrawer) Show(window uint32, frame geometry.Rect, style Style) {
 	native.ShowDropzone(native.DropzoneStyle{
 		Fill:    native.Color(style.Fill),
 		Outline: native.Color(style.Outline),
 		Width:   style.Width,
 		Radius:  style.Radius,
+		Window:  window,
 	}, frame.X, frame.Y, frame.W, frame.H)
 }
 
@@ -35,12 +36,13 @@ func (nativeDrawer) Hide() {
 	native.HideDropzone()
 }
 
-func (nativeDrawer) ShowTarget(frame geometry.Rect, style Style) {
+func (nativeDrawer) ShowTarget(window uint32, frame geometry.Rect, style Style) {
 	native.ShowDropzoneTarget(native.DropzoneStyle{
 		Fill:    native.Color(style.Fill),
 		Outline: native.Color(style.Outline),
 		Width:   style.Width,
 		Radius:  style.Radius,
+		Window:  window,
 	}, frame.X, frame.Y, frame.W, frame.H)
 }
 
