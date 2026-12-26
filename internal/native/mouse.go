@@ -99,16 +99,24 @@ func WindowAmong(windows []ListedWindow, point Point, self int) (int, uint32, bo
 // asked. Safari keeps reporting the window that was focused before when
 // the focus moved without a click.
 func FrontWindowNumber() uint32 {
+	front, _ := FrontWindow()
+
+	return front.Number
+}
+
+// FrontWindow is the window FrontWindowNumber names, as the window server
+// lists it. It reports false when there is none.
+func FrontWindow() (ListedWindow, bool) {
 	pid := int(C.MimiFrontmostPid())
 	if pid == 0 {
-		return 0
+		return ListedWindow{}, false
 	}
 
 	for _, win := range WindowList(true) {
 		if win.PID == pid && win.Layer == 0 && win.Regular && win.Alpha > 0 {
-			return win.Number
+			return win, true
 		}
 	}
 
-	return 0
+	return ListedWindow{}, false
 }

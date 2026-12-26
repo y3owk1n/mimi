@@ -229,6 +229,19 @@ func (d *nativeDesktop) ReopenApplication(pid int) error {
 	return native.ReopenApplication(pid)
 }
 
+// FrontWindow returns the window in front as the window server lists it.
+func (d *nativeDesktop) FrontWindow() (Window, geometry.Rect, error) {
+	front, found := native.FrontWindow()
+	if !found {
+		return Window{}, geometry.Rect{}, derrors.New(
+			derrors.CodeActionFailed,
+			"no active window found",
+		)
+	}
+
+	return Window{PID: front.PID, Number: front.Number}, rectOf(front.Frame), nil
+}
+
 // FrontmostWindow returns the window currently in front.
 func (d *nativeDesktop) FrontmostWindow() (Window, error) {
 	element := native.FrontmostWindow()

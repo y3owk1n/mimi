@@ -34,6 +34,8 @@ type Executor struct {
 	changes   map[uint32]WindowChange
 
 	parked parkedSpace
+
+	activations activations
 }
 
 // NewExecutor returns an Executor that drives the given desktop.
@@ -83,7 +85,7 @@ func (e *Executor) FocusWindow(args FocusWindowArgs) error {
 
 	targetIndex := cycleTarget(focusedIndex, len(windows), args.Backward)
 
-	err = e.desktop.ActivateWindow(windows[targetIndex].ID)
+	err = e.activateWindow(windows[targetIndex])
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to activate window")
 	}
@@ -233,7 +235,7 @@ func (e *Executor) moveToSpace(index int, follow bool, move func() (Window, erro
 		)
 	}
 
-	err = e.desktop.RaiseWindow(moved.PID, moved.Number)
+	err = e.raiseWindow(moved.PID, moved.Number)
 	if err != nil {
 		return derrors.Wrapf(
 			err,
@@ -301,7 +303,7 @@ func (e *Executor) focusFrontWindowOn(index int) error {
 	target := spaces[index-1].ID
 	e.parked.leaveFor(target)
 
-	front, err := e.desktop.FrontmostWindow()
+	front, _, err := e.desktop.FrontWindow()
 	if err == nil && e.desktop.WindowSpaceID(front.Number) == target {
 		return nil
 	}
@@ -382,7 +384,7 @@ func (e *Executor) focusDirectional(
 		)
 	}
 
-	return e.desktop.ActivateWindow(windows[target].ID)
+	return e.activateWindow(windows[target])
 }
 
 // cycleTarget is the index focus moves to when cycling through count windows

@@ -6,6 +6,11 @@
 #import "mimi.h"
 #import "mimi_log.h"
 
+extern int SLSMainConnectionID(void);
+extern CGError _SLPSGetFrontProcess(ProcessSerialNumber *psn);
+extern CGError SLSGetConnectionIDForPSN(int cid, ProcessSerialNumber *psn, int *connection);
+extern CGError SLSConnectionGetPID(int connection, pid_t *pid);
+
 #import <Cocoa/Cocoa.h>
 
 void *MimiGetFocusedApplication(void) {
@@ -43,6 +48,14 @@ void *MimiGetFocusedApplication(void) {
 }
 
 int MimiFrontmostPid(void) {
+	ProcessSerialNumber psn = {0, 0};
+	int connection = 0;
+	pid_t front = 0;
+	if (_SLPSGetFrontProcess(&psn) == kCGErrorSuccess &&
+	    SLSGetConnectionIDForPSN(SLSMainConnectionID(), &psn, &connection) == kCGErrorSuccess &&
+	    SLSConnectionGetPID(connection, &front) == kCGErrorSuccess && front > 0)
+		return front;
+
 	void *app = MimiGetFocusedApplication();
 	if (!app)
 		return 0;

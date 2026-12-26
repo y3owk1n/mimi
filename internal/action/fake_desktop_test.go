@@ -322,6 +322,23 @@ func (d *fakeDesktop) FrontmostWindow() (action.Window, error) {
 	}, nil
 }
 
+func (d *fakeDesktop) FrontWindow() (action.Window, geometry.Rect, error) {
+	window, err := d.FrontmostWindow()
+	if err != nil {
+		return action.Window{}, geometry.Rect{}, err
+	}
+
+	index, err := d.indexOf(window.ID)
+	if err != nil {
+		return action.Window{}, geometry.Rect{}, err
+	}
+
+	return action.Window{
+		PID:    window.PID,
+		Number: window.Number,
+	}, d.windows[index].frame, nil
+}
+
 func (d *fakeDesktop) FindApplication(query string) (int, error) {
 	pid, ok := d.apps[query]
 	if !ok {

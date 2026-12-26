@@ -145,6 +145,12 @@ switches to that space first, with the same gesture `mimi action space` uses,
 then focuses the window there. A layout's own focus and focus follows mouse
 never switch spaces.
 
+When the application is not responding, the daemon stops waiting after 250 ms
+and the command succeeds. The window takes focus when the application responds
+again, unless you focus another window first. The daemon logs a warning when
+the application does not respond in time. Without the daemon, the command waits
+and fails instead. `focus_app` does the same.
+
 ### `mimi action focus_app <name|bundle-id>`
 
 Bring a running application's window to the front. When the window is on

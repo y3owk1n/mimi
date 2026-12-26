@@ -126,6 +126,12 @@ type Desktop interface {
 	// none.
 	FrontmostWindow() (Window, error)
 
+	// FrontWindow is the window in front in the window server's order, by pid
+	// and number, with its frame. It asks no application, so one that is not
+	// responding does not delay it. The Window has no ID. FrontWindow reports
+	// an error when no window is in front.
+	FrontWindow() (Window, geometry.Rect, error)
+
 	// SetWindowFrame moves and resizes one window.
 	SetWindowFrame(id WindowID, frame geometry.Rect) error
 

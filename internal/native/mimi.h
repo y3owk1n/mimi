@@ -16,10 +16,19 @@ bool MimiAXIsRealWindow(AXUIElementRef element, AXUIElementRef appElement);
 
 void **MimiGetAllFocusableWindowsOnActiveSpaceWithFocused(int *count, int *focusedIndex);
 void *MimiGetFrontmostWindow(void);
-/// The pid of the application the user is typing into, or 0 when there is
-/// none: the system-wide Accessibility answer, which is always current.
+/// The pid of the application in front, or 0 when there is none. The window
+/// server answers, so an application that is not responding does not delay it.
+/// Accessibility answers when the window server does not.
 int MimiFrontmostPid(void);
+/// Activate a window's application and focus the window. A newer focus stops an
+/// older one that is still waiting for its application, which then returns 1.
 int MimiActivateWindow(void *window);
+/// Start a focus that takes several calls, and return its turn.
+uint64_t MimiBeginActivation(void);
+/// Whether a newer focus has started since the one with this turn.
+bool MimiActivationReplaced(uint64_t turn);
+/// MimiActivateWindow as part of the focus with this turn.
+int MimiActivateWindowInTurn(void *window, uint64_t turn);
 /// Return the process identifier of the application owning the window, or 0.
 int MimiGetWindowPID(void *window);
 /// Whether the window is a real top-level window, by MimiAXIsRealWindow.

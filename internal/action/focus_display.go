@@ -56,18 +56,13 @@ func (e *Executor) FocusDisplay(arg DisplayArg) error {
 // frontmostDisplayIndex is the 0-based position, among displays, of the one
 // holding the frontmost window.
 func (e *Executor) frontmostDisplayIndex(displays []DisplayEntry) (int, error) {
-	win, err := e.desktop.FrontmostWindow()
+	_, current, err := e.desktop.FrontWindow()
 	if err != nil {
 		return 0, derrors.Wrapf(
 			err,
 			derrors.CodeActionFailed,
 			"no frontmost window to tell which display is current",
 		)
-	}
-
-	current, err := e.desktop.WindowFrame(win.ID)
-	if err != nil {
-		return 0, derrors.Wrapf(err, derrors.CodeActionFailed, "failed to get window frame")
 	}
 
 	display, found := DisplayOf(frameOf(current), displays)
