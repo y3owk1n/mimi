@@ -53,7 +53,7 @@ fake assumes.
 | ------ | --- |
 | `focus_window` | Accessibility (`AXUIElement`). With `--number` for a window on another space, SkyLight to find its space and the `space` gesture first, as `focus_app` does |
 | `focus_app` | `NSRunningApplication` to find the app, private SkyLight for its real windows and their spaces (`SLSCopyWindowsWithOptionsAndTags`, `SLSCopySpacesForWindows`), the `space` gesture, then Accessibility to raise. An app with no window is reopened through `NSWorkspace` |
-| `space` | Synthetic dock-swipe gesture via `CGEvent` |
+| `space` | Synthetic dock-swipe gesture via `CGEvent`, or the Switch to Desktop N symbolic hotkey while the left mouse button is down |
 | `move_window_to_space` | Up to macOS 27.2, private SkyLight: `SLSBridgedMoveWindowsToManagedSpaceOperation` run through `SLSPerformAsynchronousBridgedWindowManagementOperation`, falling back to `SLSMoveWindowsToManagedSpace`. On 27.3 WindowManager rejects both for another app's window. There a window that is its app's only one moves with `SLSProcessAssignToSpace`, which mimi sets and then clears. The Dock carries any other window. `CoreDockSendDragWindowMessage` makes the Dock hold it while the Switch to Desktop N, Move left a space, or Move right a space symbolic hotkey switches spaces. `--whole-app` always uses `SLSProcessAssignToSpace`. With `--follow`, the `space` gesture and an Accessibility raise |
 | `move_window_to_display` | Accessibility (`AXUIElement`), `NSScreen` for the display list, `SLSSetActiveMenuBarDisplayIdentifier` to activate the target display |
 | `focus_display` | `SLSSetActiveMenuBarDisplayIdentifier` to activate the display, then Accessibility to focus the window in front on it |

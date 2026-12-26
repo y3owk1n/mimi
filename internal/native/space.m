@@ -7,6 +7,7 @@
 
 #import "constants.h"
 #import "dockswipe.h"
+#import "dropzone.h"
 #import "mimi.h"
 #import "mimi_log.h"
 
@@ -512,6 +513,8 @@ static bool mimiPostAugmentedDockSwipe(double sign) {
 
 #pragma clang diagnostic pop
 
+static bool mimiSwitchHoldingWindow(uint32_t did, uint64_t sid);
+
 /// Focus a space using a synthetic high-velocity horizontal dock swipe
 /// gesture to skip the standard Mission Control swipe animation — macOS
 /// exposes no public API to activate a space directly.
@@ -566,6 +569,10 @@ int MimiFocusSpaceUsingGesture(uint32_t new_did, uint64_t new_sid) {
 			mimiSetActiveMenuBarDisplay(new_did);
 		}
 
+		return 1;
+	}
+
+	if (!focusDisplay && MimiLeftMouseButtonDown() && mimiSwitchHoldingWindow(new_did, new_sid)) {
 		return 1;
 	}
 
@@ -886,34 +893,33 @@ static bool mimiMoveWindowByProcess(uint32_t number, uint64_t sid) {
 }
 
 /// The N of the Switch to Desktop N shortcut that shows space sid, or 0 when
-/// it has none. Full-screen spaces have no number. Numbering across several
-/// displays is untested, so it is 0 there and the carry uses the arrows.
-static int mimiDesktopNumber(uint64_t sid) {
-	CFArrayRef displaySpaces = SLSCopyManagedDisplaySpaces(SLSMainConnectionID());
-	if (!displaySpaces) {
-		return 0;
-	}
-
-	int number = 0;
-	int desktops = 0;
-	if (CFArrayGetCount(displaySpaces) == 1) {
-		NSDictionary *display = (__bridge NSDictionary *)CFArrayGetValueAtIndex(displaySpaces, 0);
+/// it has none. macOS numbers the desktops of all displays in one sequence
+/// and skips full-screen spaces.
+static int mimiDesktopShortcutNumber(uint64_t sid) {
+	NSArray *displaySpaces = CFBridgingRelease(SLSCopyManagedDisplaySpaces(SLSMainConnectionID()));
+	int desktop = 0;
+	for (NSDictionary *display in displaySpaces) {
 		for (NSDictionary *space in display[@"Spaces"]) {
 			if ([space[@"type"] intValue] == kMimiSpaceTypeFullScreen) {
 				continue;
 			}
 
-			desktops++;
+			desktop++;
 			if ([space[@"id64"] unsignedLongLongValue] == sid) {
-				number = desktops;
-				break;
+				return desktop <= kMimiHotKeyDesktopCount ? desktop : 0;
 			}
 		}
 	}
 
-	CFRelease(displaySpaces);
+	return 0;
+}
 
-	return number <= kMimiHotKeyDesktopCount ? number : 0;
+/// The shortcut number the Dock carry uses for space sid. It is 0 with
+/// several displays, where the carry uses the arrows.
+static int mimiDesktopNumber(uint64_t sid) {
+	NSArray *displaySpaces = CFBridgingRelease(SLSCopyManagedDisplaySpaces(SLSMainConnectionID()));
+
+	return displaySpaces.count == 1 ? mimiDesktopShortcutNumber(sid) : 0;
 }
 
 /// Press a symbolic hotkey's key with its modifiers, as the keyboard would.
@@ -942,6 +948,36 @@ static bool mimiPostSymbolicHotKey(int hotKey) {
 	}
 
 	return down && up;
+}
+
+/// Switch to a space with its Switch to Desktop N shortcut. macOS drops
+/// swipes while the mouse button is down. The shortcut still works then, and
+/// macOS moves a dragged window to the space too.
+/// @return false if the space has no such shortcut
+static bool mimiSwitchHoldingWindow(uint32_t did, uint64_t sid) {
+	int desktop = mimiDesktopShortcutNumber(sid);
+	if (desktop == 0) {
+		return false;
+	}
+
+	// The numbered shortcuts are off by default. Turn this one on for the
+	// press, and off again once the switch starts.
+	int hotKey = kMimiHotKeyDesktop1 + desktop - 1;
+	bool enabled = SLSIsSymbolicHotKeyEnabled(hotKey);
+	if (!enabled) {
+		SLSSetSymbolicHotKeyEnabled(hotKey, true);
+	}
+
+	uint64_t before = mimiDisplaySpaceID(did);
+	if (mimiPostSymbolicHotKey(hotKey)) {
+		mimiAwaitDisplaySpaceChange(did, before, kMimiDockCarryTimeout);
+	}
+
+	if (!enabled) {
+		SLSSetSymbolicHotKeyEnabled(hotKey, false);
+	}
+
+	return true;
 }
 
 /// Move a window by having the Dock hold it while the space shortcut
