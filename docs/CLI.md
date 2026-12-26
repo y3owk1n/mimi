@@ -35,8 +35,8 @@ if `XDG_CONFIG_HOME` is set, else `~/.config/mimi/config.toml`.
 `mimi --version` prints the version, git commit and build date.
 
 `-v` prints mimi's debug logs on stderr and leaves stdout as it was, so a
-query's JSON still pipes into `jq`. An action run with `-v` runs in the CLI
-rather than in a listening daemon, because a daemon would write the action's
+query's JSON still pipes into `jq`. An action or query run with `-v` runs in
+the CLI rather than in a listening daemon, because a daemon would write its
 logs to its own log. `mimi start -v` runs the daemon at `log_level = "debug"`
 whatever the config says.
 
@@ -425,8 +425,11 @@ my-layout | jq .frames | mimi action apply_frames
 ## Queries
 
 Queries read the desktop and print one line of JSON on stdout. They never
-move focus, a window, or a space, and always run in the CLI's own process. A
-failed query prints nothing on stdout.
+move focus, a window, or a space. A failed query prints nothing on stdout.
+
+A running daemon answers the query, which is faster because the daemon is
+already connected to the macOS window server. The CLI reads the desktop itself
+when no daemon runs, when the daemon does not answer, and with `-v`.
 
 ```bash
 mimi query space

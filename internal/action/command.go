@@ -45,6 +45,17 @@ type Command struct {
 	// Window is the payload of close_window, minimize_window and
 	// fullscreen_window: which window, when not the frontmost.
 	Window WindowArgs `json:"window,omitzero"`
+	Query  QueryArgs  `json:"query,omitzero"`
+}
+
+// QueryArgs is query's payload. Kind is the query to answer.
+type QueryArgs struct {
+	Kind QueryKind `json:"kind"`
+}
+
+// NewQueryCommand builds the request for one query's answer.
+func NewQueryCommand(kind QueryKind) Command {
+	return Command{Name: NameQuery, Query: QueryArgs{Kind: kind}}
 }
 
 // NewStatusCommand builds the status request: which build the daemon is
@@ -692,6 +703,11 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 		}
 
 		return e.ApplyFrames(cmd.ApplyFrames)
+	case NameQuery:
+		return derrors.New(
+			derrors.CodeNotSupported,
+			"a query answers with data, which an action does not return",
+		)
 	case NameStatus:
 		return derrors.New(
 			derrors.CodeNotSupported,

@@ -208,6 +208,13 @@ func runCore(
 		},
 	)
 
+	ipcServer.HandleDirect(
+		action.NameQuery,
+		func(cmd action.Command) (json.RawMessage, error) {
+			return action.AnswerQuery(cmd.Query.Kind)
+		},
+	)
+
 	onChange := func() {
 		reloadConfig(configPath, cfgReloader, reloadTriggerFsnotify, reportReload, logger)
 	}

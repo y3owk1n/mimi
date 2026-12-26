@@ -774,6 +774,19 @@ func (d *nativeDesktop) forget(windowID WindowID) {
 	d.framesMu.Unlock()
 }
 
+// releaseAll drops every window reference the desktop holds.
+func (d *nativeDesktop) releaseAll() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	for _, element := range d.windows {
+		element.Release()
+	}
+
+	clear(d.windows)
+	clear(d.entries)
+}
+
 // listOnScreen is the on-screen listing behind FocusableWindows and
 // KnownOnScreen: with learn set, applications are asked about the windows
 // the desktop has not seen; without it those windows are skipped.

@@ -38,6 +38,9 @@ const (
 	// happens, one JSON line each, until the client hangs up. It drives
 	// nothing and has no direct-path counterpart.
 	NameEvents Name = "events"
+	// NameQuery asks the daemon what a mimi query prints. It drives nothing,
+	// so it is answered on the connection's goroutine.
+	NameQuery Name = "query"
 )
 
 // Nouns the index-argument rule reports in: what a space argument and a
