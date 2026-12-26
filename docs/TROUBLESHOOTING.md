@@ -17,6 +17,7 @@ Then:
 2. Grant Accessibility to the exact binary you run (`bin/mimi` or `Mimi.app`).
 3. Check the space index. Spaces are 1-based in Mission Control order (`mimi action space 1` is the first space).
 4. Close Mission Control or App Expose. Both actions refuse to run while either is open.
+5. On macOS 27 and later, turn on Swipe between full-screen applications in System Settings > Trackpad > More Gestures. macOS drops the swipe while that setting is off. The error and `mimi doctor` both name it.
 
 ### Moving a window on macOS 27.3 and later
 

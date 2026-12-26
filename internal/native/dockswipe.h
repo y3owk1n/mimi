@@ -26,6 +26,11 @@
 /// check, which is the only way to exercise either path on a single machine.
 bool MimiDockSwipeRequiresAugmentation(void);
 
+/// Whether macOS drops synthetic dock swipes because Swipe between full-screen
+/// applications is off in Trackpad settings. Always false before macOS
+/// 27, and false when macOS has stored no setting.
+bool MimiDockSwipeGestureOff(void);
+
 /// Copy `event` with a serialized IOHID queue payload appended, built from the
 /// gesture fields already set on it.
 /// @param event Dock-control gesture event to augment

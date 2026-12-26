@@ -13,3 +13,19 @@ import "C"
 func DockSwipeAugmented() bool {
 	return bool(C.MimiDockSwipeRequiresAugmentation())
 }
+
+// DockSwipeGestureOff reports whether macOS drops every space switch because
+// Swipe between full-screen applications is off in Trackpad settings.
+func DockSwipeGestureOff() bool {
+	return bool(C.MimiDockSwipeGestureOff())
+}
+
+// swipeGestureHint is what an error about a dropped swipe adds when the
+// trackpad setting is why, and "" when it is not.
+func swipeGestureHint() string {
+	if !DockSwipeGestureOff() {
+		return ""
+	}
+
+	return ", and Swipe between full-screen applications is off in System Settings, Trackpad"
+}
