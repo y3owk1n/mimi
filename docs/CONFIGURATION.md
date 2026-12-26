@@ -496,8 +496,8 @@ alpha channel draws a translucent border.
 
 Every colour in the config can be the accent colour from System Settings.
 Write `accent` in place of `rrggbb`. `accent` is the solid colour, and
-`#30accent` has an alpha of `30`. mimi repaints the borders when you change
-the accent colour.
+`#30accent` has an alpha of `30`. mimi repaints the borders and the stack cards
+when you change the accent colour.
 
 With `hide_when_single = true`, a window that is the only one on its space
 gets no border. The border appears when a second window opens on the space
