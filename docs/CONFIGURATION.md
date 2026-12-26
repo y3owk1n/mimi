@@ -163,6 +163,10 @@ enabled = true                 # restart-only
 show_workspace_number = false  # show active space number in menu bar. restart-only
 ```
 
+**Open Config** in the menu opens the config file in the application macOS uses
+for `.toml` files, or in your default text editor when there is none. **About
+Mimi** shows the version.
+
 With `show_workspace_number` on and more than one display, the title shows
 the space in front on every display, such as `1 | 10`, ordered the way
 `move_window_to_display` counts displays. The focused display's number is

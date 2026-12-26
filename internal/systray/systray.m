@@ -570,3 +570,29 @@ void MimiSetItemTitle(int menuId, const char *title) {
 			[item setTitle:str];
 	});
 }
+
+void MimiSetItemShortcut(int menuId, const char *key) {
+	NSString *str = [NSString stringWithUTF8String:key];
+
+	runOnMainThread(^{
+		NSMenuItem *item = findItemByTag(menuId);
+		if (item)
+			[item setKeyEquivalent:str];
+	});
+}
+
+#pragma mark - About Panel
+
+void MimiShowAboutPanel(const char *version) {
+	NSString *str = [NSString stringWithFormat:@"Version %s", version];
+
+	runOnMainThread(^{
+		[NSApp activateIgnoringOtherApps:YES];
+		// macOS finds no name or version for a binary outside an app.
+		[NSApp orderFrontStandardAboutPanelWithOptions:@{
+			NSAboutPanelOptionApplicationName : @"Mimi",
+			NSAboutPanelOptionApplicationVersion : str,
+			NSAboutPanelOptionVersion : @"",
+		}];
+	});
+}
