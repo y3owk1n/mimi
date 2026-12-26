@@ -1304,6 +1304,34 @@ func TestEngine_Pass_RunsTheCommandsTheLayoutAsksForAfterApplying(t *testing.T) 
 	}
 }
 
+// TestEngine_Pass_MovesTheFramesAtOnceWithReduceMotion turns Reduce Motion on
+// and off between passes, as a user does without reloading mimi.
+func TestEngine_Pass_MovesTheFramesAtOnceWithReduceMotion(t *testing.T) {
+	t.Parallel()
+
+	desktop := newDesktop()
+	engine := tiling.New(desktop, nil, nil)
+	cfg := enabled(echoLayout)
+	cfg.Animation = config.AnimationConfig{Enabled: true, DurationMS: 120, Easing: easing}
+	engine.Update(cfg, shell)
+
+	reduced := false
+	engine.SetReduceMotion(func() bool { return reduced })
+
+	for index, setting := range []bool{true, false} {
+		reduced = setting
+
+		err := engine.Pass(context.Background(), tiling.Event{Kind: created})
+		if err != nil {
+			t.Fatalf("Pass() error = %v, want nil", err)
+		}
+
+		if animated := desktop.animations[index] != nil; animated == reduced {
+			t.Errorf("with Reduce Motion %t, animated = %t, want %t", reduced, animated, !reduced)
+		}
+	}
+}
+
 // TestEngine_Pass_RunsTheCommandsAfterTheAnimation pins that with
 // [tiling.animation] on, the after lines wait for the animation to end, so a
 // command that reads a window's frame sees where it stopped.

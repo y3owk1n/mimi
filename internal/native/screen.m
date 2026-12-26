@@ -34,6 +34,12 @@ bool MimiIsMissionControlActive(void) {
 	}
 }
 
+bool MimiReduceMotion(void) {
+	@autoreleasepool {
+		return [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceMotion;
+	}
+}
+
 double *MimiCopyScreenFrames(int *count) {
 	@autoreleasepool {
 		NSArray<NSScreen *> *screens = [NSScreen screens];

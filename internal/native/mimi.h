@@ -86,6 +86,9 @@ int MimiReopenApplication(int pid);
 
 #pragma mark - Screen Functions
 
+/// Whether Reduce Motion is on in System Settings.
+bool MimiReduceMotion(void);
+
 /// Doubles per display in MimiCopyScreenFrames' result.
 #define MIMI_SCREEN_DOUBLES 9
 

@@ -1,5 +1,7 @@
 #import "dropzone.h"
 
+#import "mimi.h"
+
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 
@@ -83,8 +85,9 @@ void MimiDropzoneShow(const MimiDropzoneStyle *style, double x, double y, double
 		if (!shown || !NSEqualRects(zone.frame, mimiDropzoneCocoaRect(bounds))) {
 			[zone setFrame:mimiDropzoneCocoaRect(bounds) display:NO];
 		}
-		// The zone jumps to the first frame and slides to the ones after.
-		mimiDropzoneStyleLayer(gShape, &copy, frame, shown);
+		// The zone jumps to the first frame and slides to the ones after,
+		// unless Reduce Motion is on.
+		mimiDropzoneStyleLayer(gShape, &copy, frame, shown && !MimiReduceMotion());
 		if (!shown) {
 			[zone orderFrontRegardless];
 		}
@@ -99,7 +102,7 @@ void MimiDropzoneShowTarget(const MimiDropzoneStyle *style, double x, double y, 
 			return;
 		}
 		BOOL shown = !gTarget.hidden;
-		mimiDropzoneStyleLayer(gTarget, &copy, frame, shown);
+		mimiDropzoneStyleLayer(gTarget, &copy, frame, shown && !MimiReduceMotion());
 		gTarget.hidden = NO;
 	});
 }

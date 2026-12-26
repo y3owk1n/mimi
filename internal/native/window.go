@@ -572,6 +572,11 @@ func TiledWindowMarginSize() float64 {
 	return float64(C.MimiTiledWindowMarginSize())
 }
 
+// ReduceMotion reports whether Reduce Motion is on in System Settings.
+func ReduceMotion() bool {
+	return bool(C.MimiReduceMotion())
+}
+
 // MissionControlActive reports whether Mission Control or App Expose is open.
 func MissionControlActive() bool {
 	return bool(C.MimiIsMissionControlActive())
