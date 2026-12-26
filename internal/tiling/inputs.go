@@ -50,12 +50,18 @@ const (
 // names, or newWindowWait is up. A new window is one the last pass did not
 // list. The caller holds the lock.
 func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input, error) {
+	created := event.Kind == string(events.WindowCreated) && event.PID != 0
+
+	if created {
+		e.expectWindow(event.PID)
+	}
+
 	read, err := e.readInputsLocked(false)
 	if err != nil {
 		return nil, err
 	}
 
-	if event.Kind == string(events.WindowCreated) && event.PID != 0 && e.listed != nil {
+	if created && e.listed != nil {
 		deadline := time.Now().Add(newWindowWait)
 
 		for !e.newWindowOf(read.listed, event.PID) && time.Now().Before(deadline) {
@@ -64,6 +70,8 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 				return nil, ctx.Err()
 			case <-time.After(newWindowPoll):
 			}
+
+			e.expectWindow(event.PID)
 
 			read, err = e.readInputsLocked(false)
 			if err != nil {
@@ -96,6 +104,14 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 	}
 
 	return inputs, nil
+}
+
+// expectWindow makes the next read ask the application with pid for its
+// windows, on a desktop that would otherwise not ask again.
+func (e *Engine) expectWindow(pid int) {
+	if expecter, ok := e.desktop.(windowExpecter); ok {
+		expecter.ExpectWindow(pid)
+	}
 }
 
 // seenWindow is a window as the last pass read it: whose it was, the display

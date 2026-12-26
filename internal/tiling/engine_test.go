@@ -827,6 +827,135 @@ func TestEngine_Pass_WaitsForACreatedWindowToBeListed(t *testing.T) {
 	}
 }
 
+// markingDesktop is a fake desktop that, like the live one, does not ask an
+// application again about a window it did not list. It lists reopened only in
+// a read that comes right after ExpectWindow has named its application, and
+// only once that has happened listsAfter times.
+type markingDesktop struct {
+	*fakeDesktop
+
+	reopened   action.WindowEntry
+	listsAfter int32
+	asked      atomic.Int32
+	expected   atomic.Bool
+}
+
+func newMarkingDesktop(listsAfter int32) *markingDesktop {
+	return &markingDesktop{
+		fakeDesktop: newDesktop(),
+		reopened: action.WindowEntry{
+			Number: 2,
+			PID:    20,
+			App:    "B",
+			Frame:  action.Frame{X: 500, Width: 400, Height: 400},
+		},
+		listsAfter: listsAfter,
+	}
+}
+
+func (d *markingDesktop) ExpectWindow(pid int) {
+	if pid == d.reopened.PID {
+		d.expected.Store(true)
+	}
+}
+
+func (d *markingDesktop) Windows() (action.WindowsInfo, error) {
+	windows, err := d.fakeDesktop.Windows()
+	if d.expected.Swap(false) && d.asked.Add(1) >= d.listsAfter {
+		windows.Windows = append(slices.Clone(windows.Windows), d.reopened)
+	}
+
+	return windows, err
+}
+
+// TestEngine_Pass_LaysOutAWindowReopenedAtOnce pins that a window_created pass
+// asks the application again on every read. An earlier pass, for the window
+// closing, found that the application did not list it.
+func TestEngine_Pass_LaysOutAWindowReopenedAtOnce(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]int32{
+		"listed on the first read": 1,
+		"listed on a later read":   3,
+	}
+
+	for name, listsAfter := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := newMarkingDesktop(listsAfter)
+			engine := tiling.New(desktop, nil, nil)
+			engine.Update(
+				enabled(`jq -c '{frames: [.windows[] | {number, frame}], state: null}'`),
+				shell,
+			)
+
+			err := engine.Pass(context.Background(), tiling.Event{Kind: tiling.EventStartup})
+			if err != nil {
+				t.Fatalf("startup Pass() error = %v", err)
+			}
+
+			err = engine.Pass(
+				context.Background(),
+				tiling.Event{Kind: string(events.WindowCreated), PID: 20},
+			)
+			if err != nil {
+				t.Fatalf("Pass() error = %v", err)
+			}
+
+			desktop.mu.Lock()
+			defer desktop.mu.Unlock()
+
+			if len(desktop.applied) != 2 || len(desktop.applied[1]) != 2 {
+				t.Fatalf(
+					"applied = %v; want the second pass to place both windows",
+					desktop.applied,
+				)
+			}
+		})
+	}
+}
+
+// TestEngine_Run_LaysOutAWindowReopenedInABurst pins that the application is
+// asked again when another event follows window_created. The burst then runs
+// one pass, which reports the later event.
+func TestEngine_Run_LaysOutAWindowReopenedInABurst(t *testing.T) {
+	t.Parallel()
+
+	desktop := newMarkingDesktop(1)
+	engine := tiling.New(desktop, nil, nil)
+	engine.Update(enabled(`jq -c '{frames: [.windows[] | {number, frame}], state: null}'`), shell)
+
+	ctx := t.Context()
+
+	sub := make(chan events.Event, 2)
+	sub <- events.Event{Kind: events.WindowCreated, PID: 20}
+
+	sub <- events.Event{Kind: events.WindowFocus, PID: 20}
+
+	go engine.Run(ctx, sub)
+
+	deadline := time.Now().Add(5 * time.Second)
+
+	for {
+		desktop.mu.Lock()
+		applied := slices.Clone(desktop.applied)
+		desktop.mu.Unlock()
+
+		if slices.ContainsFunc(applied, func(frames []action.WindowFrame) bool {
+			return len(frames) == 2
+		}) {
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("applied = %v; want a pass that places both windows", applied)
+		}
+
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // TestEngine_KindFilter_WakesOnMinimize pins that minimizing a window, and
 // restoring it, each run a pass: the window leaves or rejoins the layout.
 func TestEngine_KindFilter_WakesOnMinimize(t *testing.T) {
