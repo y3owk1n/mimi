@@ -40,9 +40,12 @@ type Style struct {
 	FarColor Color
 }
 
-// Color is one parsed color, each part from 0 to 1.
+// Color is one parsed color, each part from 0 to 1. Accent makes it the
+// accent color at Alpha.
 type Color struct {
 	Red, Green, Blue, Alpha float64
+
+	Accent bool
 }
 
 // Tracker draws the stacks the engine reports. It is safe to use from several

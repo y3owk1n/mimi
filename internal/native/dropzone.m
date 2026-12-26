@@ -72,9 +72,8 @@ static void mimiDropzoneStyleLayer(CALayer *layer, const MimiDropzoneStyle *styl
 	layer.frame = local;
 	layer.cornerRadius = mimiDropzoneRadius(style);
 	layer.borderWidth = style->width;
-	CGColorRef fill = CGColorCreateSRGB(style->fill.red, style->fill.green, style->fill.blue, style->fill.alpha);
-	CGColorRef outline =
-	    CGColorCreateSRGB(style->outline.red, style->outline.green, style->outline.blue, style->outline.alpha);
+	CGColorRef fill = MimiCreateColor(style->fill);
+	CGColorRef outline = MimiCreateColor(style->outline);
 	layer.backgroundColor = fill;
 	layer.borderColor = outline;
 	CGColorRelease(fill);

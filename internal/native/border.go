@@ -5,9 +5,12 @@ package native
 */
 import "C"
 
-// Color is a color with each channel from 0 to 1.
+// Color is a color with each channel from 0 to 1. With Accent set it is the
+// accent color at Alpha, read each time it is drawn.
 type Color struct {
 	Red, Green, Blue, Alpha float64
+
+	Accent bool
 }
 
 // BorderStyle is how window borders are drawn: how wide, whether the ring
@@ -60,9 +63,10 @@ func ClearBorders() {
 
 func cColor(color Color) C.MimiColor {
 	return C.MimiColor{
-		red:   C.double(color.Red),
-		green: C.double(color.Green),
-		blue:  C.double(color.Blue),
-		alpha: C.double(color.Alpha),
+		red:    C.double(color.Red),
+		green:  C.double(color.Green),
+		blue:   C.double(color.Blue),
+		alpha:  C.double(color.Alpha),
+		accent: boolToInt(color.Accent),
 	}
 }

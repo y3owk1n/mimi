@@ -161,23 +161,23 @@ const (
 	defaultTilingAnimationEasing = "ease-out"
 )
 
-// The [border] defaults: a ring a few points wide, light on the focused
-// window and dark on the rest.
+// The [border] defaults: a ring a few points wide, in the accent color on
+// the focused window and dark on the rest.
 const (
 	defaultBorderWidth         = 4.0
-	defaultBorderActiveColor   = "#e2e2e3"
+	defaultBorderActiveColor   = "accent"
 	defaultBorderInactiveColor = "#414141"
 	maxBorderWidth             = 32.0
 )
 
-// The [tiling.dropzone] defaults: a faint fill of the border's light color
-// with a thin outline of it, rounded like a document window.
+// The [tiling.dropzone] defaults: a faint fill of the accent color with a
+// thin outline of it, rounded like the window.
 const (
-	defaultDropzoneColor        = "#30e2e2e3"
-	defaultDropzoneOutlineColor = "#e2e2e3"
+	defaultDropzoneColor        = "#30accent"
+	defaultDropzoneOutlineColor = "accent"
 	defaultDropzoneOutlineWidth = 2.0
 	// The target mark defaults to amber, so it reads as a different thing
-	// from the grey zone on any background.
+	// from the zone.
 	defaultDropzoneTargetColor        = "#30f5a623"
 	defaultDropzoneTargetOutlineColor = "#f5a623"
 	defaultDropzoneRadius             = FollowWindowRadius
@@ -435,7 +435,7 @@ func validate(cfg *Config) error {
 func appendColorProblem(errs []string, key, value string) []string {
 	_, err := ParseColor(value)
 	if err != nil {
-		return append(errs, key+" must be #rrggbb or #aarrggbb")
+		return append(errs, key+" must be #rrggbb, #aarrggbb or accent")
 	}
 
 	return errs

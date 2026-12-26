@@ -31,6 +31,11 @@
 
 static NSMutableArray<NSWindow *> *gStacks;
 
+// The stacks last shown and their style, for drawing them again when the
+// accent colour changes.
+static NSArray<NSValue *> *gSpecs;
+static MimiStackbarStyle gCardStyle;
+
 /// The most of a frame the deck behind may take: a quarter of its height for
 /// the steps, and a quarter of its width for the taper on both sides.
 ///
@@ -129,10 +134,12 @@ static double mimiStackbarRadius(uint32_t front, MimiStackbarStyle style) {
 /// One part of the way from the nearest card to the furthest, so a deep deck
 /// fades away rather than ending on a hard edge.
 static CGColorRef mimiStackbarCardColor(MimiStackbarStyle style, double along) {
-	double red = style.color.red + (style.farColor.red - style.color.red) * along;
-	double green = style.color.green + (style.farColor.green - style.color.green) * along;
-	double blue = style.color.blue + (style.farColor.blue - style.color.blue) * along;
-	double alpha = style.color.alpha + (style.farColor.alpha - style.color.alpha) * along;
+	MimiColor near = MimiResolveColor(style.color);
+	MimiColor far = MimiResolveColor(style.farColor);
+	double red = near.red + (far.red - near.red) * along;
+	double green = near.green + (far.green - near.green) * along;
+	double blue = near.blue + (far.blue - near.blue) * along;
+	double alpha = near.alpha + (far.alpha - near.alpha) * along;
 	return CGColorCreateSRGB(red, green, blue, alpha);
 }
 
@@ -202,6 +209,31 @@ static void mimiStackbarDraw(NSWindow *stack, MimiStackbar spec, int above, int 
 	}
 }
 
+// Draw the cards again when the accent colour changes in System Settings.
+static void mimiStackbarWatchAccent(void) {
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		[[NSNotificationCenter defaultCenter]
+		    addObserverForName:NSSystemColorsDidChangeNotification
+		                object:nil
+		                 queue:[NSOperationQueue mainQueue]
+		            usingBlock:^(NSNotification *note) {
+			            if (!gCardStyle.color.accent && !gCardStyle.farColor.accent)
+				            return;
+			            for (NSUInteger index = 0; index < gSpecs.count; index++) {
+				            MimiStackbar spec;
+				            [gSpecs[index] getValue:&spec size:sizeof(spec)];
+				            int above = 0;
+				            int below = 0;
+				            MimiStackbarCards(
+				                spec.count, spec.active, spec.width, spec.height, gCardStyle.step, gCardStyle.taper,
+				                &above, &below);
+				            mimiStackbarDraw(gStacks[index], spec, above, below, gCardStyle);
+			            }
+		            }];
+	});
+}
+
 void MimiStackbarsSync(const MimiStackbar *bars, int count, const MimiStackbarStyle *style) {
 	if (count < 0) {
 		count = 0;
@@ -217,6 +249,9 @@ void MimiStackbarsSync(const MimiStackbar *bars, int count, const MimiStackbarSt
 		if (!gStacks) {
 			gStacks = [NSMutableArray array];
 		}
+		mimiStackbarWatchAccent();
+		gSpecs = specs;
+		gCardStyle = styleCopy;
 
 		while (gStacks.count < specs.count) {
 			[gStacks addObject:mimiStackbarWindow()];
@@ -264,5 +299,6 @@ void MimiStackbarsClear(void) {
 			[stack orderOut:nil];
 		}
 		[gStacks removeAllObjects];
+		gSpecs = nil;
 	});
 }
