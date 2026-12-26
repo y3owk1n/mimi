@@ -44,16 +44,7 @@ func TestQueryWindows_AnswersWhileAnApplicationIsStalled(t *testing.T) {
 		t.Skipf("the helper's window was not listed within %s", launchTimeout)
 	}
 
-	for pid := range pids {
-		err := syscall.Kill(pid, syscall.SIGSTOP)
-		if err != nil {
-			t.Fatalf("cannot stop the helper: %v", err)
-		}
-
-		// Runs before the cleanup that quits the helper, which a stopped
-		// process would not hear.
-		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGCONT) })
-	}
+	stallHelper(t, pids)
 
 	// An animation step waits on the stalled application too. The listings
 	// below go on until that step has started.
@@ -100,16 +91,168 @@ func TestQueryWindows_AnswersWhileAnApplicationIsStalled(t *testing.T) {
 	}
 }
 
+// TestQueryWindow_AnswersWhileTheFrontApplicationIsStalled stops the
+// application in front after one window query, and asks again.
+func TestQueryWindow_AnswersWhileTheFrontApplicationIsStalled(t *testing.T) {
+	if !permissions.Check().Accessibility {
+		t.Skip("Accessibility permission is not granted; windows cannot be enumerated")
+	}
+
+	pids := launchHelper(t, 1)
+
+	var before action.WindowEntry
+
+	if !waitFor(launchTimeout, func() bool {
+		entry, ok := helperEntry(t, pids, action.QueryWindows)
+		if !ok || action.FocusWindowNumber(entry.Number) != nil {
+			return false
+		}
+
+		var front action.WindowEntry
+
+		err := daemonAnswer(action.QueryKindWindow, &front)
+		settled := front == before
+		before = front
+
+		return err == nil && settled && front.Number == entry.Number && front.Title != ""
+	}) {
+		t.Skipf("the helper's window did not come to the front within %s", launchTimeout)
+	}
+
+	stallHelper(t, pids)
+
+	for range 3 {
+		var after action.WindowEntry
+
+		wantWithin(t, stalledQueryLimit, func() error {
+			return daemonAnswer(action.QueryKindWindow, &after)
+		})
+
+		if after != before {
+			t.Errorf("the window query answered %+v, want %+v", after, before)
+		}
+	}
+}
+
+// TestQueryMinimized_AnswersWhileAnApplicationIsStalled stops an application
+// that has a minimized window after one query, and asks again.
+func TestQueryMinimized_AnswersWhileAnApplicationIsStalled(t *testing.T) {
+	if !permissions.Check().Accessibility {
+		t.Skip("Accessibility permission is not granted; windows cannot be enumerated")
+	}
+
+	pids := launchHelper(t, 1)
+
+	var number uint32
+
+	if !waitFor(launchTimeout, func() bool {
+		entry, ok := helperEntry(t, pids, action.QueryWindows)
+		number = entry.Number
+
+		return ok
+	}) {
+		t.Skipf("the helper's window was not listed within %s", launchTimeout)
+	}
+
+	err := action.ExecuteCommand(action.Command{
+		Name:   action.NameMinimizeWindow,
+		Window: action.WindowArgs{Number: number},
+	})
+	if err != nil {
+		t.Fatalf("could not minimize the window: %v", err)
+	}
+
+	if !waitFor(launchTimeout, func() bool { return helperMinimized(t, pids) }) {
+		t.Fatalf("the minimized window was not listed within %s", launchTimeout)
+	}
+
+	stallHelper(t, pids)
+
+	for range 3 {
+		var listed bool
+
+		wantWithin(t, stalledQueryLimit, func() error {
+			listed = helperMinimized(t, pids)
+
+			return nil
+		})
+
+		if !listed {
+			t.Errorf("the stalled application's minimized window is missing from the listing")
+		}
+	}
+}
+
+// stallHelper stops the helper's processes until the test ends.
+func stallHelper(t *testing.T, pids map[int]bool) {
+	t.Helper()
+
+	for pid := range pids {
+		err := syscall.Kill(pid, syscall.SIGSTOP)
+		if err != nil {
+			t.Fatalf("cannot stop the helper: %v", err)
+		}
+
+		// Runs before the cleanup that quits the helper, which a stopped
+		// process would not hear.
+		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGCONT) })
+	}
+}
+
+// wantWithin fails unless query succeeds within limit.
+func wantWithin(t *testing.T, limit time.Duration, query func() error) {
+	t.Helper()
+
+	began := time.Now()
+
+	err := query()
+	if err != nil {
+		t.Fatalf("query error = %v, want nil", err)
+	}
+
+	if took := time.Since(began); took > limit {
+		t.Errorf("the query took %s, want under %s", took, limit)
+	}
+}
+
+// helperMinimized is whether the daemon's minimized query lists a window of
+// the helper.
+func helperMinimized(t *testing.T, pids map[int]bool) bool {
+	t.Helper()
+
+	var info action.MinimizedInfo
+
+	err := daemonAnswer(action.QueryKindMinimized, &info)
+	if err != nil {
+		t.Fatalf("could not list the minimized windows: %v", err)
+	}
+
+	for _, win := range info.Windows {
+		if pids[win.PID] {
+			return true
+		}
+	}
+
+	return false
+}
+
+// daemonAnswer reads one query into info as the daemon answers it.
+func daemonAnswer(kind action.QueryKind, info any) error {
+	answer, err := action.AnswerQuery(kind)
+	if err != nil {
+		return err
+	}
+
+	return json.Unmarshal(answer, info)
+}
+
 // daemonWindows is the windows query as the daemon answers it.
 func daemonWindows() (action.WindowsInfo, error) {
 	var info action.WindowsInfo
 
-	answer, err := action.AnswerQuery(action.QueryKindWindows)
-	if err != nil {
-		return info, err
-	}
+	err := daemonAnswer(action.QueryKindWindows, &info)
 
-	return info, json.Unmarshal(answer, &info)
+	return info, err
 }
 
 // helperEntry is the helper's window as list reports it.

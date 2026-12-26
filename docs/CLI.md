@@ -483,8 +483,9 @@ $ mimi query spaces
 
 The frontmost window, with the fields each window in `mimi query windows`
 has. `order` is always 0. The frame is in window coordinates. The origin is
-the top-left of the primary display, and y grows downward. Accessibility
-permission is required.
+the top-left of the primary display, and y grows downward. While the
+application in front is too busy to answer, the daemon reports its first
+window in the stacking order. Accessibility permission is required.
 
 ```
 $ mimi query window
@@ -514,7 +515,9 @@ $ mimi query windows
 
 Every minimized window of every application, from any space. These are the
 windows `mimi query windows` leaves out. `number` is what
-`unminimize_window --number` takes. Accessibility permission is required.
+`unminimize_window --number` takes. While an application is too busy to answer,
+the daemon reports the minimized windows it last listed. Accessibility
+permission is required.
 
 ```
 $ mimi query minimized

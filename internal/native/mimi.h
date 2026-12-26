@@ -11,6 +11,9 @@ void MimiRetainElement(void *element);
 void MimiReleaseElement(void *element);
 int MimiAreElementsEqual(void *element1, void *element2);
 bool MimiAXIsRealWindow(AXUIElementRef element, AXUIElementRef appElement);
+/// MimiAXIsRealWindow, which sets answered to false when the application did
+/// not answer in time.
+bool MimiAXReadRealWindow(AXUIElementRef element, AXUIElementRef appElement, bool *answered);
 
 #pragma mark - Window Functions
 
@@ -43,7 +46,8 @@ char *MimiCopyWindowTitle(void *window, bool *gone);
 int MimiCloseWindow(void *window);
 /// Minimize the window to the Dock, or restore it. Returns 1 on success.
 int MimiSetWindowMinimized(void *window, int minimized);
-/// Whether the window is minimized: 1, 0, or -1 when unreadable.
+/// Whether the window is minimized: 1, 0, -1 when unreadable, or -2 when the
+/// application did not answer in time.
 int MimiWindowIsMinimized(void *window);
 /// Whether the window is in native full screen: 1, 0, or -1 when unreadable.
 int MimiWindowIsFullScreen(void *window);
@@ -134,7 +138,7 @@ double *MimiCopyWindowList(int onScreenOnly, int *count, char ***names);
 /// window server number and whether it is a real top-level window, for the
 /// ones that have a number. The caller releases each element and frees the
 /// arrays.
-void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **numbers, int **windows);
+void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **numbers, int **windows, bool *answered);
 
 #pragma mark - Tiling Margins
 
