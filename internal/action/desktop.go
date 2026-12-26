@@ -121,10 +121,20 @@ type Desktop interface {
 	// keyboard focus.
 	ActivateWindow(id WindowID) error
 
+	// DropWaitingFocus stops an ActivateWindow or RaiseWindow that still waits
+	// for its application, before its next call into it.
+	DropWaitingFocus()
+
 	// FrontmostWindow is the window in front, which is the one the window
 	// actions that take no window act on. It reports an error when there is
 	// none.
 	FrontmostWindow() (Window, error)
+
+	// FrontWindow is the window in front in the window server's order, by pid
+	// and number, with its frame. It asks no application, so one that is not
+	// responding does not delay it. The Window has no ID. FrontWindow reports
+	// an error when no window is in front.
+	FrontWindow() (Window, geometry.Rect, error)
 
 	// SetWindowFrame moves and resizes one window.
 	SetWindowFrame(id WindowID, frame geometry.Rect) error

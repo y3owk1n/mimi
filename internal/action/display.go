@@ -66,7 +66,7 @@ func (e *Executor) MoveWindowNumberToDisplay(number uint32, target DisplayArg, f
 			return err
 		}
 
-		return e.desktop.ActivateWindow(win.ID)
+		return e.activateWindow(win)
 	}
 
 	return derrors.Newf(derrors.CodeActionFailed, "window %d is not on the active space", number)

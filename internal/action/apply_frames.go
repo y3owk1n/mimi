@@ -201,7 +201,7 @@ func (e *Executor) focusWindowNumberAnywhere(number uint32) error {
 		return err
 	}
 
-	err = e.desktop.RaiseWindow(pid, number)
+	err = e.raiseWindow(pid, number)
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to raise window")
 	}
@@ -228,7 +228,7 @@ func (e *Executor) focusOnActiveSpace(number uint32) (bool, error) {
 
 	for _, win := range windows {
 		if win.Number == number {
-			return true, e.desktop.ActivateWindow(win.ID)
+			return true, e.activateWindow(win)
 		}
 	}
 

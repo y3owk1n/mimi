@@ -503,10 +503,16 @@ static AXUIElementRef mimiCopyWindowElement(int pid, uint32_t number) {
 
 int MimiRaiseWindowNumber(int pid, uint32_t number) {
 	@autoreleasepool {
+		uint64_t turn = MimiBeginActivation();
 		for (int attempt = 0; attempt < kMimiRaiseAttempts; attempt++) {
 			AXUIElementRef window = mimiCopyWindowElement(pid, number);
+			if (MimiActivationReplaced(turn)) {
+				if (window)
+					CFRelease(window);
+				return 1;
+			}
 			if (window) {
-				int raised = MimiActivateWindow((void *)window);
+				int raised = MimiActivateWindowInTurn((void *)window, turn);
 				CFRelease(window);
 				return raised;
 			}

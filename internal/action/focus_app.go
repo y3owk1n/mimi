@@ -36,7 +36,7 @@ func (e *Executor) FocusApp(query string) error {
 	// that it is still a value of its own when the list replaces it; only its
 	// application and its number are needed. An error here means nothing is
 	// in front, which is a state, not a failure.
-	current, currentErr := e.desktop.FrontmostWindow()
+	current, _, currentErr := e.desktop.FrontWindow()
 
 	windows, err := e.desktop.ApplicationWindows(pid)
 	if err != nil {
@@ -48,6 +48,8 @@ func (e *Executor) FocusApp(query string) error {
 	}
 
 	if len(windows) == 0 {
+		e.dropWaitingFocus()
+
 		err = e.desktop.ReopenApplication(pid)
 		if err != nil {
 			return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to reopen application")
@@ -77,7 +79,7 @@ func (e *Executor) FocusApp(query string) error {
 	// The switch comes first because the window can only be raised once its
 	// space is in front: Accessibility lists an application's windows on the
 	// active space alone.
-	err = e.desktop.RaiseWindow(pid, target.Number)
+	err = e.raiseWindow(pid, target.Number)
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to raise window")
 	}
@@ -140,6 +142,8 @@ func (e *Executor) bringSpaceForward(index int) (bool, error) {
 			"cannot switch spaces while Mission Control is active",
 		)
 	}
+
+	e.dropWaitingFocus()
 
 	err = e.desktop.FocusSpace(index)
 	if err != nil {

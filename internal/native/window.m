@@ -8,6 +8,7 @@
 
 #import <Cocoa/Cocoa.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <stdatomic.h>
 
 extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *out);
 
@@ -905,7 +906,15 @@ char *MimiCopyWindowTitle(void *window, bool *gone) {
 	return title;
 }
 
-int MimiActivateWindow(void *window) {
+static _Atomic uint64_t gActivationTurn;
+
+uint64_t MimiBeginActivation(void) { return atomic_fetch_add(&gActivationTurn, 1) + 1; }
+
+bool MimiActivationReplaced(uint64_t turn) { return atomic_load(&gActivationTurn) != turn; }
+
+int MimiActivateWindow(void *window) { return MimiActivateWindowInTurn(window, MimiBeginActivation()); }
+
+int MimiActivateWindowInTurn(void *window, uint64_t turn) {
 	if (!window)
 		return 0;
 
@@ -935,6 +944,9 @@ int MimiActivateWindow(void *window) {
 				  @"pid" : @(pid),
 				  @"ax_error" : @(mainErr)});
 		}
+		if (MimiActivationReplaced(turn))
+			return 1;
+
 		AXError focusErr = AXUIElementSetAttributeValue(axWindow, kAXFocusedAttribute, kCFBooleanTrue);
 		if (focusErr != kAXErrorSuccess) {
 			MimiLog(
@@ -943,6 +955,9 @@ int MimiActivateWindow(void *window) {
 				  @"pid" : @(pid),
 				  @"ax_error" : @(focusErr)});
 		}
+
+		if (MimiActivationReplaced(turn))
+			return 1;
 
 		AXError raiseError = AXUIElementPerformAction(axWindow, kAXRaiseAction);
 		if (raiseError != kAXErrorSuccess) {
