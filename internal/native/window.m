@@ -709,7 +709,7 @@ int MimiSetWindowPosition(void *window, double x, double y) {
 		CFRelease(positionValue);
 		if (posError != kAXErrorSuccess) {
 			MimiLog(MimiLogLevelDebug, @"AX write failed", @{@"attribute" : @"AXPosition", @"ax_error" : @(posError)});
-			return 0;
+			return posError == kAXErrorCannotComplete ? -1 : 0;
 		}
 
 		return 1;
@@ -853,18 +853,29 @@ int MimiSetWindowFrame(void *window, double x, double y, double w, double h) {
 		int narrower = w < was.width;
 		int shorter = h < was.height;
 		AXError posError;
+		AXError lastError;
 
 		if (narrower || shorter) {
 			MimiWriteSize(axWindow, narrower ? w - kMimiShrinkUndershoot : w, shorter ? h - kMimiShrinkUndershoot : h);
 			posError = MimiWritePosition(axWindow, x, y);
-			MimiWriteSize(axWindow, w, h);
+			lastError = MimiWriteSize(axWindow, w, h);
 		} else {
 			// A growing window moves first, so the larger size lands
 			// where there is room for it. The second move corrects any
 			// shift the application made while applying the size.
 			posError = MimiWritePosition(axWindow, x, y);
-			MimiWriteSize(axWindow, w, h);
-			MimiWritePosition(axWindow, x, y);
+			AXError sizeError = MimiWriteSize(axWindow, w, h);
+			lastError = MimiWritePosition(axWindow, x, y);
+			if (sizeError == kAXErrorCannotComplete)
+				lastError = sizeError;
+		}
+
+		if (posError == kAXErrorCannotComplete || lastError == kAXErrorCannotComplete) {
+			MimiLog(
+			    MimiLogLevelDebug, @"AX write failed",
+			    @{@"attribute" : @"AXFrame",
+				  @"ax_error" : @(kAXErrorCannotComplete)});
+			return -1;
 		}
 
 		// A window that refuses its size still moved. A fixed-size window

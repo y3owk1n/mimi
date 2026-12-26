@@ -46,6 +46,9 @@ type nativeDesktop struct {
 	// windows at once. It covers titles and asking too.
 	framesMu sync.Mutex
 	frames   map[WindowID]geometry.Rect
+	// unanswered holds the windows whose application did not answer the last
+	// frame write in time.
+	unanswered map[WindowID]bool
 	// titles is the last title each window's application gave for it.
 	titles map[WindowID]string
 	// asking holds the pid of each application that has not answered a title
@@ -188,12 +191,13 @@ func (d queryDesktop) FrontmostWindow() (Window, error) {
 // newNativeDesktop returns the Desktop backed by macOS.
 func newNativeDesktop() *nativeDesktop {
 	return &nativeDesktop{
-		windows: map[WindowID]*native.Element{},
-		entries: map[uint32]*windowEntry{},
-		missing: map[uint32]missingMark{},
-		frames:  map[WindowID]geometry.Rect{},
-		titles:  map[WindowID]string{},
-		asking:  map[int]bool{},
+		windows:    map[WindowID]*native.Element{},
+		entries:    map[uint32]*windowEntry{},
+		missing:    map[uint32]missingMark{},
+		frames:     map[WindowID]geometry.Rect{},
+		titles:     map[WindowID]string{},
+		unanswered: map[WindowID]bool{},
+		asking:     map[int]bool{},
 	}
 }
 
@@ -431,7 +435,7 @@ func (d *nativeDesktop) ApplicationInfo(pid int) (AppInfo, error) {
 // move is the common case, as a layout that scrolls or swaps two windows
 // of a size makes.
 func (d *nativeDesktop) SetWindowFrame(windowID WindowID, frame geometry.Rect) error {
-	return d.driveWindow(windowID, func(element *native.Element) error {
+	return d.writeFrame(windowID, func(element *native.Element) error {
 		if d.atSize(element, windowID, frame) {
 			err := element.SetPosition(frame.X, frame.Y)
 			if err != nil {
@@ -454,7 +458,7 @@ func (d *nativeDesktop) SetWindowFrame(windowID WindowID, frame geometry.Rect) e
 // the window at the step's size, it only moves the window. Unlike
 // SetWindowFrame, it does not ask the window server whether that size held.
 func (d *nativeDesktop) StepWindowFrame(windowID WindowID, frame geometry.Rect) error {
-	return d.driveWindow(windowID, func(element *native.Element) error {
+	return d.writeFrame(windowID, func(element *native.Element) error {
 		last, known := d.rememberedSize(windowID)
 		if known && sameLength(last.W, frame.W) && sameLength(last.H, frame.H) {
 			err := element.SetPosition(frame.X, frame.Y)
@@ -472,6 +476,15 @@ func (d *nativeDesktop) StepWindowFrame(windowID WindowID, frame geometry.Rect) 
 
 		return nil
 	})
+}
+
+// FrameUnanswered reports whether a window's application did not answer the
+// last frame write in time.
+func (d *nativeDesktop) FrameUnanswered(windowID WindowID) bool {
+	d.framesMu.Lock()
+	defer d.framesMu.Unlock()
+
+	return d.unanswered[windowID]
 }
 
 // FinishSteps logs what an application's steps cost, after its last step.
@@ -783,6 +796,29 @@ func (d *nativeDesktop) driveWindow(
 	return err
 }
 
+// writeFrame is driveWindow for a write of the window's frame. It records
+// whether the application answered the write in time.
+func (d *nativeDesktop) writeFrame(
+	windowID WindowID,
+	write func(*native.Element) error,
+) error {
+	err := d.driveWindow(windowID, write)
+
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	d.framesMu.Lock()
+	defer d.framesMu.Unlock()
+
+	if _, held := d.windows[windowID]; held && derrors.IsCode(err, derrors.CodeTimeout) {
+		d.unanswered[windowID] = true
+	} else {
+		delete(d.unanswered, windowID)
+	}
+
+	return err
+}
+
 // titleAnswer is what a title read came back with.
 type titleAnswer struct {
 	title string
@@ -901,14 +937,14 @@ func (d *nativeDesktop) atSize(
 }
 
 // rememberedSize is the size the window was last read at or written to,
-// when it was.
-func (d *nativeDesktop) rememberedSize(id WindowID) (geometry.Rect, bool) {
+// when it was. There is none after an unanswered write, which can still land.
+func (d *nativeDesktop) rememberedSize(windowID WindowID) (geometry.Rect, bool) {
 	d.framesMu.Lock()
 	defer d.framesMu.Unlock()
 
-	frame, ok := d.frames[id]
+	frame, ok := d.frames[windowID]
 
-	return frame, ok
+	return frame, ok && !d.unanswered[windowID]
 }
 
 // listing is the window server's entry for a window, when it has one.
@@ -996,6 +1032,7 @@ func (d *nativeDesktop) evictLocked(all []native.ListedWindow) {
 
 		d.framesMu.Lock()
 		delete(d.frames, entry.id)
+		delete(d.unanswered, entry.id)
 		delete(d.titles, entry.id)
 		d.framesMu.Unlock()
 	}
@@ -1031,6 +1068,7 @@ func (d *nativeDesktop) forget(windowID WindowID) {
 
 	d.framesMu.Lock()
 	delete(d.frames, windowID)
+	delete(d.unanswered, windowID)
 	delete(d.titles, windowID)
 	d.framesMu.Unlock()
 }

@@ -139,6 +139,10 @@ type Desktop interface {
 	// SetWindowFrame moves and resizes one window.
 	SetWindowFrame(id WindowID, frame geometry.Rect) error
 
+	// FrameUnanswered reports whether a window's application did not answer
+	// the last frame write in time. It can still apply that frame.
+	FrameUnanswered(id WindowID) bool
+
 	// CloseWindow presses a window's close button. The application decides
 	// what follows. It may ask to save, or keep the window open.
 	CloseWindow(id WindowID) error

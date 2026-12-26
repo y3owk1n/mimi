@@ -12,7 +12,7 @@ import (
 	"github.com/y3owk1n/mimi/internal/action"
 )
 
-// landingLimit is how long the read-back after an animated apply waits for
+// landingLimit is how long the read-back after an apply waits for
 // the windows to land. If an application answers no step for that long,
 // the engine reads its windows where they are.
 const landingLimit = 5 * time.Second
@@ -123,14 +123,12 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 
 	e.background.Go(func() {
 		// An animated apply returns as the windows set off, so the read
-		// waits for them to land. An application slow to answer a step
-		// lands its windows late, and the read waits for that too.
-		if settle := e.animationSettle(); settle > 0 {
-			time.Sleep(settle)
+		// waits for them to land. An application slow to answer lands its
+		// windows late, animated or not, and the read waits for that too.
+		time.Sleep(e.animationSettle())
 
-			if lander, ok := e.desktop.(lander); ok {
-				lander.WaitLanded(landingLimit)
-			}
+		if lander, ok := e.desktop.(lander); ok {
+			lander.WaitLanded(landingLimit)
 		}
 
 		windows, err := e.readWindows(titles)
@@ -222,7 +220,7 @@ func (e *Engine) refusedLocked(windows action.WindowsInfo) []action.WindowFrame 
 
 	for _, win := range windows.Windows {
 		asked, ok := e.requested[win.Number]
-		if !ok {
+		if !ok || win.Unanswered {
 			continue
 		}
 
@@ -240,7 +238,7 @@ func (e *Engine) refusedLocked(windows action.WindowsInfo) []action.WindowFrame 
 func (e *Engine) shrunkLocked(windows action.WindowsInfo) bool {
 	for _, win := range windows.Windows {
 		minSize, ok := e.minSizes[win.Number]
-		if !ok {
+		if !ok || win.Unanswered {
 			continue
 		}
 
@@ -271,7 +269,9 @@ func (e *Engine) shrunkLocked(windows action.WindowsInfo) bool {
 //
 // A window an action changed since the pass is skipped. Its frame is the
 // user's, and the next pass compares it with where the engine placed the
-// window. The caller holds the lock.
+// window. A window whose application has not answered the last write is
+// skipped too, and keeps the frame it was asked to take. The caller holds the
+// lock.
 func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 	learned := false
 	changes := e.actionChangesLocked()
@@ -281,7 +281,7 @@ func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 			continue
 		}
 
-		if changed(changes, win.Number) {
+		if win.Unanswered || changed(changes, win.Number) {
 			continue
 		}
 

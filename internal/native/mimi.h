@@ -121,7 +121,10 @@ double *MimiCopyScreenFrames(int *count);
 
 double *MimiGetWindowFrame(void *window);
 bool MimiGetWindowServerFrame(uint32_t number, double *result);
+/// Move and resize the window. Returns 1 on success, 0 when the application
+/// refused, or -1 when it did not answer in time and may still apply it.
 int MimiSetWindowFrame(void *window, double x, double y, double w, double h);
+/// Move the window. Returns what MimiSetWindowFrame returns.
 int MimiSetWindowPosition(void *window, double x, double y);
 
 /// Doubles per window in MimiCopyWindowList's result: number, x, y, width,
