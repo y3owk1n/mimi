@@ -215,7 +215,7 @@ on_app_launch = [
 [border]
 enabled = true
 width = 4
-active_color = "#e2e2e3"     # #rrggbb or #aarrggbb, alpha first
+active_color = "accent"      # the system accent colour, or #rrggbb, or #aarrggbb
 inactive_color = "#414141"
 ```
 

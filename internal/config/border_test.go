@@ -8,8 +8,9 @@ import (
 )
 
 const (
-	borderedConfig = "[border]\nenabled = true\n"
-	widthMessage   = "border.width must be between 1 and 32"
+	borderedConfig     = "[border]\nenabled = true\n"
+	widthMessage       = "border.width must be between 1 and 32"
+	activeColorMessage = "border.active_color must be #rrggbb, #aarrggbb or accent"
 )
 
 func TestLoad_BorderDefaults(t *testing.T) {
@@ -30,6 +31,11 @@ func TestLoad_BorderDefaults(t *testing.T) {
 
 	if got, want := cfg.Border.CornerRadius(), float64(FollowWindowRadius); got != want {
 		t.Errorf("border.radius = %v, want %v (follow the window)", got, want)
+	}
+
+	active, err := ParseColor(cfg.Border.ActiveColor)
+	if err != nil || !active.Accent {
+		t.Errorf("border.active_color = %q, want the accent color", cfg.Border.ActiveColor)
 	}
 
 	if got, want := cfg.Border.Placement, BorderOutside; got != want {
@@ -93,9 +99,10 @@ func TestLoad_RejectsABorderItCannotDraw(t *testing.T) {
 		"wide":     {"width = 33\n", widthMessage},
 		"radius":   {"radius = -1\n", "border.radius must be >= 0"},
 		"placed":   {"placement = \"around\"\n", "border.placement must be outside or inside"},
-		"active":   {"active_color = \"red\"\n", "border.active_color must be #rrggbb or #aarrggbb"},
-		"inactive": {"inactive_color = \"#12345\"\n", "border.inactive_color must be #rrggbb or #aarrggbb"},
-		"not hex":  {"active_color = \"#gggggg\"\n", "border.active_color must be #rrggbb or #aarrggbb"},
+		"active":   {"active_color = \"red\"\n", activeColorMessage},
+		"inactive": {"inactive_color = \"#12345\"\n", "border.inactive_color must be #rrggbb, #aarrggbb or accent"},
+		"accents":  {"active_color = \"accents\"\n", activeColorMessage},
+		"not hex":  {"active_color = \"#gggggg\"\n", activeColorMessage},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -130,6 +137,8 @@ func TestParseColor(t *testing.T) {
 		"00ff00":    {Green: 1, Alpha: 1},
 		"#800000ff": {Blue: 1, Alpha: 128.0 / 255},
 		"#FFFFFF":   {Red: 1, Green: 1, Blue: 1, Alpha: 1},
+		"accent":    {Alpha: 1, Accent: true},
+		"#80accent": {Alpha: 128.0 / 255, Accent: true},
 	} {
 		got, err := ParseColor(text)
 		if err != nil {

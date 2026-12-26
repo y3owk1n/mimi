@@ -223,8 +223,8 @@ easing = "ease-out"   # linear, ease-in, ease-out or ease-in-out
 
 [tiling.dropzone]
 enabled = false            # while you drag a window, show where the layout would put it
-color = "#30e2e2e3"        # the zone's fill, #rrggbb or #aarrggbb
-outline_color = "#e2e2e3"  # its outline
+color = "#30accent"        # the zone's fill, #rrggbb, #aarrggbb or the accent colour
+outline_color = "accent"   # its outline
 outline_width = 2          # points, up to 32. 0 draws no outline
 radius = -1                # corner radius in points. -1 follows the window, 0 is square
 target_color = "#30f5a623"         # the mark over the window a drop acts on
@@ -472,7 +472,7 @@ width = 4                   # points, 1 to 32
 placement = "outside"       # around the window, or "inside" over its edge
 hide_when_single = false    # no border for a window alone on its space
 # radius = 12               # force one corner radius; unset follows each window's own, 0 is square
-active_color = "#e2e2e3"    # the focused window, #rrggbb or #aarrggbb
+active_color = "accent"     # the focused window, #rrggbb, #aarrggbb or the accent colour
 inactive_color = "#414141"  # every other window
 ```
 
@@ -493,6 +493,11 @@ It draws on nothing outside the window, so a window flush against a
 neighbour or the screen edge keeps its whole border. The ring covers that
 much of the window's own edge, and clicks pass through it. A colour with an
 alpha channel draws a translucent border.
+
+Every colour in the config can be the accent colour from System Settings.
+Write `accent` in place of `rrggbb`. `accent` is the solid colour, and
+`#30accent` has an alpha of `30`. mimi repaints the borders when you change
+the accent colour.
 
 With `hide_when_single = true`, a window that is the only one on its space
 gets no border. The border appears when a second window opens on the space

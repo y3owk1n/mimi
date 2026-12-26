@@ -4,13 +4,21 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 
-/// A colour, each channel 0 to 1.
+/// A colour, each channel 0 to 1. With accent set it is the accent colour at
+/// alpha, and MimiResolveColor fills in the other channels.
 typedef struct {
 	double red;
 	double green;
 	double blue;
 	double alpha;
+	int accent;
 } MimiColor;
+
+/// The colour to draw now: color itself, or the accent colour as System
+/// Settings has it.
+MimiColor MimiResolveColor(MimiColor color);
+/// The same as a CGColor. The caller releases it.
+CGColorRef MimiCreateColor(MimiColor color);
 
 /// How borders are drawn: how wide, whether the ring sits inside the
 /// window's edge rather than around it, whether a window alone on its space

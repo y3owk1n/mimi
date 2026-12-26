@@ -219,8 +219,22 @@ static CGRect mimiBorderFrame(CGRect bounds) {
 	return CGRectInset(bounds, -gStyle.width, -gStyle.width);
 }
 
-static CGColorRef mimiBorderColor(MimiColor color) {
-	return CGColorCreateSRGB(color.red, color.green, color.blue, color.alpha);
+MimiColor MimiResolveColor(MimiColor color) {
+	if (!color.accent)
+		return color;
+	// A system colour has no channels to read until it is converted.
+	NSColor *accent = [[NSColor controlAccentColor] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+	return (MimiColor){
+	    .red = accent.redComponent,
+	    .green = accent.greenComponent,
+	    .blue = accent.blueComponent,
+	    .alpha = color.alpha,
+	};
+}
+
+CGColorRef MimiCreateColor(MimiColor color) {
+	MimiColor now = MimiResolveColor(color);
+	return CGColorCreateSRGB(now.red, now.green, now.blue, now.alpha);
 }
 
 // The space ids in front on every display. displays and front get each
@@ -513,7 +527,7 @@ static void mimiDrawBorder(MimiBorder *border, CGRect bounds, BOOL active) {
 	mimiEdgeFrames(outer, depth, NULL, strips, strips);
 	double scale = mimiScaleUnder(outer);
 	CGPathRef ring = MimiBorderRingPath(bounds.size, gStyle.width, radius, gStyle.inside);
-	CGColorRef color = mimiBorderColor(active ? gStyle.active : gStyle.inactive);
+	CGColorRef color = MimiCreateColor(active ? gStyle.active : gStyle.inactive);
 
 	// An edge whose size changes gets a new window, drawn and put in place
 	// before the old one goes. A window reshaped in place shows its last
@@ -870,9 +884,31 @@ static void mimiSyncOnMain(BOOL refocus) {
 
 #pragma mark - C Interface
 
+static void mimiRepaintAll(void) {
+	for (MimiBorder *border in gBorders.allValues) {
+		border.painted = NO;
+		mimiDrawBorder(border, border.targetBounds, border.active);
+	}
+}
+
+// Repaint the borders when the accent colour changes in System Settings.
+static void mimiWatchAccent(void) {
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		[[NSNotificationCenter defaultCenter] addObserverForName:NSSystemColorsDidChangeNotification
+		                                                  object:nil
+		                                                   queue:[NSOperationQueue mainQueue]
+		                                              usingBlock:^(NSNotification *note) {
+			                                              if (gStyle.active.accent || gStyle.inactive.accent)
+				                                              mimiRepaintAll();
+		                                              }];
+	});
+}
+
 void MimiBordersSetStyle(const MimiBorderStyle *style) {
 	MimiBorderStyle copy = *style;
 	dispatch_async(dispatch_get_main_queue(), ^{
+		mimiWatchAccent();
 		if (!gBorders)
 			gBorders = [NSMutableDictionary new];
 		// A border drawn on the other side of its window has to change
@@ -881,10 +917,7 @@ void MimiBordersSetStyle(const MimiBorderStyle *style) {
 			mimiCloseAll();
 		gStyle = copy;
 		gEnabled = YES;
-		for (MimiBorder *border in gBorders.allValues) {
-			border.painted = NO;
-			mimiDrawBorder(border, border.targetBounds, border.active);
-		}
+		mimiRepaintAll();
 		mimiSyncOnMain(YES);
 	});
 }
@@ -907,7 +940,7 @@ int MimiBorderRing(uint32_t number, double *width, double *radius, MimiColor *co
 		return 0;
 	*width = gStyle.width;
 	*radius = mimiRadiusFor(border);
-	*color = border.active ? gStyle.active : gStyle.inactive;
+	*color = MimiResolveColor(border.active ? gStyle.active : gStyle.inactive);
 	return 1;
 }
 

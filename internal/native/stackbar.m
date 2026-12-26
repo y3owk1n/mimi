@@ -129,10 +129,12 @@ static double mimiStackbarRadius(uint32_t front, MimiStackbarStyle style) {
 /// One part of the way from the nearest card to the furthest, so a deep deck
 /// fades away rather than ending on a hard edge.
 static CGColorRef mimiStackbarCardColor(MimiStackbarStyle style, double along) {
-	double red = style.color.red + (style.farColor.red - style.color.red) * along;
-	double green = style.color.green + (style.farColor.green - style.color.green) * along;
-	double blue = style.color.blue + (style.farColor.blue - style.color.blue) * along;
-	double alpha = style.color.alpha + (style.farColor.alpha - style.color.alpha) * along;
+	MimiColor near = MimiResolveColor(style.color);
+	MimiColor far = MimiResolveColor(style.farColor);
+	double red = near.red + (far.red - near.red) * along;
+	double green = near.green + (far.green - near.green) * along;
+	double blue = near.blue + (far.blue - near.blue) * along;
+	double alpha = near.alpha + (far.alpha - near.alpha) * along;
 	return CGColorCreateSRGB(red, green, blue, alpha);
 }
 

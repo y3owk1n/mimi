@@ -7,10 +7,17 @@ import (
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 )
 
-// Color is a color as the config spells it, each channel from 0 to 1.
+// Color is a color as the config spells it, each channel from 0 to 1. With
+// Accent set it is the accent color from System Settings at Alpha, and the
+// other channels are 0.
 type Color struct {
 	Red, Green, Blue, Alpha float64
+
+	Accent bool
 }
+
+// accentWord stands for the accent color where a color has its rrggbb.
+const accentWord = "accent"
 
 // channelMax is the largest value a two-digit hex channel holds.
 const (
@@ -23,13 +30,20 @@ const (
 
 // ParseColor reads a color written as #rrggbb or #aarrggbb, the leading #
 // optional. The alpha comes first when given, as the Android and Compose
-// conventions write it, and is 1 when left out.
+// conventions write it, and is 1 when left out. The word accent in place of
+// rrggbb is the accent color.
 func ParseColor(text string) (Color, error) {
 	hex := strings.TrimPrefix(strings.TrimSpace(text), "#")
+
+	hex, accent := strings.CutSuffix(hex, accentWord)
+	if accent {
+		hex += "000000"
+	}
+
 	if len(hex) != 6 && len(hex) != 8 {
 		return Color{}, derrors.Newf(
 			derrors.CodeInvalidConfig,
-			"color %q must be #rrggbb or #aarrggbb",
+			"color %q must be #rrggbb, #aarrggbb or accent",
 			text,
 		)
 	}
@@ -42,7 +56,7 @@ func ParseColor(text string) (Color, error) {
 		if err != nil {
 			return Color{}, derrors.Newf(
 				derrors.CodeInvalidConfig,
-				"color %q must be #rrggbb or #aarrggbb",
+				"color %q must be #rrggbb, #aarrggbb or accent",
 				text,
 			)
 		}
@@ -54,5 +68,7 @@ func ParseColor(text string) (Color, error) {
 		values = append([]float64{1}, values...)
 	}
 
-	return Color{Alpha: values[0], Red: values[1], Green: values[2], Blue: values[3]}, nil
+	return Color{
+		Alpha: values[0], Red: values[1], Green: values[2], Blue: values[3], Accent: accent,
+	}, nil
 }
