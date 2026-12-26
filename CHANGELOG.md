@@ -1,5 +1,47 @@
 # Changelog
 
+## [0.24.0](https://github.com/y3owk1n/mimi/compare/v0.23.1...v0.24.0) (2026-12-26)
+
+
+### Features
+
+* **border,tiling:** use the system accent colour by default ([#512](https://github.com/y3owk1n/mimi/issues/512)) ([f67c234](https://github.com/y3owk1n/mimi/commit/f67c234afdf3d8481560c31e85216739c9bd6ca8))
+* give Mimi.app an icon ([#507](https://github.com/y3owk1n/mimi/issues/507)) ([36a8b37](https://github.com/y3owk1n/mimi/commit/36a8b3776c303805fd7bc748dbbc85d83779db85))
+* **systray:** add About, Open Config and shortcuts to the menu ([#506](https://github.com/y3owk1n/mimi/issues/506)) ([8c5b20e](https://github.com/y3owk1n/mimi/commit/8c5b20efbf9008aaa86791ca0142c103eea2eff7))
+* **tiling:** blur and fade the drop zone ([#513](https://github.com/y3owk1n/mimi/issues/513)) ([2c12ae7](https://github.com/y3owk1n/mimi/commit/2c12ae7b4aa62d9a542e21579ea0c95c8c21aee2))
+* **tiling:** follow the Reduce Motion setting ([#505](https://github.com/y3owk1n/mimi/issues/505)) ([f84d525](https://github.com/y3owk1n/mimi/commit/f84d525deac87c4be8d72d5274a38275f39d552b))
+* **tiling:** round the drop zone like the window you drag ([#511](https://github.com/y3owk1n/mimi/issues/511)) ([dfbf1ff](https://github.com/y3owk1n/mimi/commit/dfbf1ffffe753470df1e3d2f4fac44dc90c85657))
+
+
+### Bug Fixes
+
+* **action:** answer the window and minimized queries while an app is not responding ([#520](https://github.com/y3owk1n/mimi/issues/520)) ([3a87140](https://github.com/y3owk1n/mimi/commit/3a87140d03b9a7890ec87a2a29c74733c66affc9))
+* **action:** answer the windows query while an app is not responding ([#516](https://github.com/y3owk1n/mimi/issues/516)) ([90f0d35](https://github.com/y3owk1n/mimi/commit/90f0d35a8bd4505bc4451fd85e2c550e502ad956))
+* **action:** keep focus commands fast while an app is not responding ([#519](https://github.com/y3owk1n/mimi/issues/519)) ([3dc7d86](https://github.com/y3owk1n/mimi/commit/3dc7d86f7736f1619826b4748d108349d4f2bf37))
+* **action:** move windows without waiting for an app that is not responding ([#521](https://github.com/y3owk1n/mimi/issues/521)) ([8ae1f3f](https://github.com/y3owk1n/mimi/commit/8ae1f3f6e79c06a72a1778d56bb9b7e49fec2148))
+* **border:** move the border at once while another app is busy ([#518](https://github.com/y3owk1n/mimi/issues/518)) ([cf55e21](https://github.com/y3owk1n/mimi/commit/cf55e2121597d4c66990695ef47a0da38f104b13))
+* **permissions:** say why mimi needs Accessibility ([#508](https://github.com/y3owk1n/mimi/issues/508)) ([afebe72](https://github.com/y3owk1n/mimi/commit/afebe7217dcb22f2b3c009da5fbb028977998c3f))
+* **permissions:** stop a source build from removing Mimi.app's permission ([#499](https://github.com/y3owk1n/mimi/issues/499)) ([2e20649](https://github.com/y3owk1n/mimi/commit/2e20649634527820b9dfa6d1ecdf9e3d5df0788b))
+* **permissions:** stop reporting a Choose Apps grant as full access on macOS 27.3 ([#497](https://github.com/y3owk1n/mimi/issues/497)) ([0233d77](https://github.com/y3owk1n/mimi/commit/0233d77ae34ff349b352d4e9757d1d7202b3ec1b))
+* **space,cli:** name the trackpad setting that stops space switching on macOS 27 ([#500](https://github.com/y3owk1n/mimi/issues/500)) ([e4fa56c](https://github.com/y3owk1n/mimi/commit/e4fa56cb4fd3537714ebe985a54aaffb1eb24025))
+* **space:** move a window while the pointer is on another display ([#502](https://github.com/y3owk1n/mimi/issues/502)) ([884115d](https://github.com/y3owk1n/mimi/commit/884115dd08dc2de8b6dfdad92bb615622f660456))
+* **space:** stop a space switch flashing part of the old space on macOS 27 ([#503](https://github.com/y3owk1n/mimi/issues/503)) ([2b8568c](https://github.com/y3owk1n/mimi/commit/2b8568c5fb3e46da6c10c58aaf52b52426ba535a))
+* **space:** switch spaces while a window is being dragged ([#501](https://github.com/y3owk1n/mimi/issues/501)) ([fe6f03c](https://github.com/y3owk1n/mimi/commit/fe6f03c800719b8e50d0993508e3ad994982d278))
+* **tiling:** keep tiling while an app is not responding ([#515](https://github.com/y3owk1n/mimi/issues/515)) ([bd5a184](https://github.com/y3owk1n/mimi/commit/bd5a184cbab8b33ed82bd6e067042345df5b0d5d))
+* **tiling:** lay out a window that an app closes and reopens at once ([#517](https://github.com/y3owk1n/mimi/issues/517)) ([8f30dbf](https://github.com/y3owk1n/mimi/commit/8f30dbfadb002af1d101f78c04119c4d4f9b2609))
+* **tiling:** round stack cards like the window in front ([#510](https://github.com/y3owk1n/mimi/issues/510)) ([db4bc1f](https://github.com/y3owk1n/mimi/commit/db4bc1fd6bbd657ebf7c222e903eccf1f1890a16))
+* **tiling:** show the drop zone only for the window being dragged ([#514](https://github.com/y3owk1n/mimi/issues/514)) ([017a7a6](https://github.com/y3owk1n/mimi/commit/017a7a6c4bdeb6d6b5bb781a718c5f8c4fcd4aa9))
+
+
+### Performance Improvements
+
+* **cli:** answer queries through the running daemon ([#504](https://github.com/y3owk1n/mimi/issues/504)) ([96844e1](https://github.com/y3owk1n/mimi/commit/96844e1c342cc2510364bb7bdc7c89a1c2faf1be))
+
+
+### Documentation
+
+* **readme:** add the mimi icon ([#509](https://github.com/y3owk1n/mimi/issues/509)) ([b5d2602](https://github.com/y3owk1n/mimi/commit/b5d2602a94d6d15ff7b090d5e27c7b44951d5060))
+
 ## [0.23.1](https://github.com/y3owk1n/mimi/compare/v0.23.0...v0.23.1) (2026-12-24)
 
 
