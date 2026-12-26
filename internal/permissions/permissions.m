@@ -17,15 +17,29 @@ static int MimiRunOnMainThreadSync(int (^block)(void)) {
 	return result;
 }
 
+// MimiAppBundleID returns the bundle ID of the app this binary sits in, or nil
+// for a binary outside an app. The main bundle has no ID when mimi runs
+// through a symlink such as Homebrew's, so follow the link first.
+static NSString *MimiAppBundleID(void) {
+	NSString *binary = NSBundle.mainBundle.executablePath.stringByResolvingSymlinksInPath;
+	NSString *contents = binary.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+
+	return [NSBundle bundleWithPath:contents.stringByDeletingLastPathComponent].bundleIdentifier;
+}
+
 // MimiResetPermissionDecision clears the TCC decision macOS holds for mimi
 // under service, so that the next request prompts again. An unsigned build
 // is a new program to TCC on every rebuild, while System Settings keeps
 // showing the old entry as allowed. Without the reset the request never
-// prompts and mimi never gets the permission.
+// prompts and mimi never gets the permission. tccutil finds an entry only by
+// bundle ID, so mimi resets nothing for a binary outside an app. Resetting
+// Mimi.app there would take the permission away from an installed copy.
 static int MimiResetPermissionDecision(NSString *service) {
-	NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
-	if (bundleID == nil || [bundleID length] == 0) {
-		bundleID = @"com.y3owk1n.mimi";
+	NSString *bundleID = MimiAppBundleID();
+	if (bundleID == nil) {
+		MimiLog(
+		    MimiLogLevelWarn, @"permission not reset, this binary is not in an app bundle", @{@"service" : service});
+		return 0;
 	}
 
 	NSTask *task = [[NSTask alloc] init];
