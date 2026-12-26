@@ -453,6 +453,9 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 		// holding is whether the pending pass is waiting for Mission
 		// Control to close.
 		holding bool
+		// creators holds the pid of each application that created a window
+		// in this burst. The pass reports only the burst's last event.
+		creators []int
 	)
 
 	arm := func(event Event, delay time.Duration) {
@@ -491,6 +494,10 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 			}
 
 			event := eventOf(evt)
+			if evt.Kind == events.WindowCreated {
+				creators = append(creators, evt.PID)
+			}
+
 			if fire != nil && isDrag(event.Kind) && !isDrag(pending.Kind) {
 				displaced := pending
 				asked = &displaced
@@ -550,6 +557,12 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 			}
 
 			asked = nil
+
+			for _, pid := range creators {
+				e.expectWindow(pid)
+			}
+
+			creators = nil
 
 			err := e.Pass(ctx, pending)
 			if err != nil {
