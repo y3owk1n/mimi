@@ -405,6 +405,8 @@ func (d *fakeDesktop) RaiseWindow(pid int, number uint32) error {
 
 func (d *fakeDesktop) DropWaitingFocus() {}
 
+func (d *fakeDesktop) FrameUnanswered(action.WindowID) bool { return false }
+
 func (d *fakeDesktop) ReopenApplication(pid int) error {
 	d.reopenedApp = pid
 

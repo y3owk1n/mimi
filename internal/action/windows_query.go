@@ -34,6 +34,9 @@ type WindowEntry struct {
 	// the width and height it kept instead, each 0 when the window took
 	// what it was given on that axis. Absent outside a layout input.
 	MinSize *MinSize `json:"minSize,omitempty"`
+	// Unanswered is whether the application has not answered the last write of
+	// the window's frame. The window can then still move away from Frame.
+	Unanswered bool `json:"-"`
 }
 
 // MinSize is a lower bound on a window's size, learned rather than asked
@@ -478,13 +481,14 @@ func (e *Executor) listKnown(lister knownLister, known map[uint32]string) Window
 		}
 
 		info.Windows = append(info.Windows, WindowEntry{
-			Number:   win.Number,
-			PID:      win.PID,
-			App:      app.Name,
-			BundleID: app.BundleID,
-			Title:    title,
-			Frame:    frameOf(frame),
-			Order:    win.Order,
+			Number:     win.Number,
+			PID:        win.PID,
+			App:        app.Name,
+			BundleID:   app.BundleID,
+			Title:      title,
+			Frame:      frameOf(frame),
+			Order:      win.Order,
+			Unanswered: e.frameUnanswered(win),
 		})
 	}
 
@@ -533,13 +537,14 @@ func (e *Executor) listWindows(known map[uint32]string) (WindowsInfo, bool, erro
 		}
 
 		info.Windows = append(info.Windows, WindowEntry{
-			Number:   win.Number,
-			PID:      win.PID,
-			App:      app.Name,
-			BundleID: app.BundleID,
-			Title:    title,
-			Frame:    frameOf(frame),
-			Order:    win.Order,
+			Number:     win.Number,
+			PID:        win.PID,
+			App:        app.Name,
+			BundleID:   app.BundleID,
+			Title:      title,
+			Frame:      frameOf(frame),
+			Order:      win.Order,
+			Unanswered: e.frameUnanswered(win),
 		})
 	}
 

@@ -29,8 +29,7 @@ type animator struct {
 	landed   chan struct{}
 	landedAt time.Time
 	// writes is the turn of the latest direct write still to be made to each
-	// window. An animated apply removes the window's entry, so an older write
-	// does not move the window back.
+	// window. An older one does not move the window back.
 	writes    map[WindowID]uint64
 	writeTurn uint64
 }
@@ -98,16 +97,14 @@ func (a *animator) land() {
 
 // start sends the frames on their way and reports, at once, the frames
 // that cannot go: a window not on the active space, or one whose frame
-// could not be read. A frame the payload leaves out of the animation goes to
-// write at once, before the rest set off. Writes that fail on the way are
-// counted in the worker's report.
+// could not be read. Writes that fail on the way are counted in the worker's
+// report.
 func (a *animator) start(
 	stepper FrameStepper,
 	desktop Desktop,
 	frames []WindowFrame,
 	windows []Window,
 	animation Animation,
-	write func(pid int, windowIDs []WindowID, frames []geometry.Rect) []error,
 ) []string {
 	byNumber := make(map[uint32]Window, len(windows))
 	for _, win := range windows {
@@ -122,16 +119,6 @@ func (a *animator) start(
 		win, ok := byNumber[entry.Number]
 		if !ok {
 			messages[index] = fmt.Sprintf("window %d is not on the active space", entry.Number)
-
-			continue
-		}
-
-		if entry.Animate != nil && !*entry.Animate {
-			errs[index] = write(
-				win.PID,
-				[]WindowID{win.ID},
-				[]geometry.Rect{rectOfFrame(entry.Frame)},
-			)[0]
 
 			continue
 		}
@@ -234,14 +221,6 @@ func (a *animator) writeReplaced(windowID WindowID, turn uint64) bool {
 	return a.writes[windowID] != turn
 }
 
-// replaceWrite drops a direct write that has not reached the window yet.
-func (a *animator) replaceWrite(windowID WindowID) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	delete(a.writes, windowID)
-}
-
 // halt ends the animation of each window the direct write with turn still
 // goes to.
 func (a *animator) halt(pid int, windowIDs []WindowID, turn uint64) {
@@ -325,8 +304,6 @@ func (w *appWorker) send(
 	var start geometry.Rect
 
 	w.mu.Lock()
-
-	w.owner.replaceWrite(windowID)
 
 	current, inFlight := w.moving[windowID]
 	going := inFlight && current.finish == finish

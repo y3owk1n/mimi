@@ -32,6 +32,21 @@ type stalledDesktop struct {
 	activated []action.WindowID
 	// written is the x of every frame an application applied, in order.
 	written []float64
+	// unanswered is whether the stalled application did not answer the last
+	// frame write in time.
+	unanswered bool
+}
+
+func (d *stalledDesktop) FrameUnanswered(windowID action.WindowID) bool {
+	index, err := d.indexOf(windowID)
+	if err != nil || d.windows[index].pid != d.pid {
+		return false
+	}
+
+	d.callsMu.Lock()
+	defer d.callsMu.Unlock()
+
+	return d.unanswered
 }
 
 func (d *stalledDesktop) ActivateWindow(windowID action.WindowID) error {
@@ -61,12 +76,16 @@ func (d *stalledDesktop) SetWindowFrame(windowID action.WindowID, frame geometry
 		err = d.waitFor(d.pid)
 	}
 
+	d.callsMu.Lock()
+	defer d.callsMu.Unlock()
+
+	if stalled {
+		d.unanswered = derrors.IsCode(err, derrors.CodeTimeout)
+	}
+
 	if err != nil {
 		return err
 	}
-
-	d.callsMu.Lock()
-	defer d.callsMu.Unlock()
 
 	d.written = append(d.written, frame.X)
 

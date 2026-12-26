@@ -26,8 +26,22 @@ type appCalls struct {
 type appCall struct {
 	// queued is whether it waited for an earlier call that was late.
 	queued bool
-	// late is whether its action has returned without it.
-	late atomic.Bool
+	// state is one of the states below. It changes from callAwaited once.
+	state atomic.Int32
+}
+
+const (
+	// callAwaited is a call its action still waits for.
+	callAwaited int32 = iota
+	// callInTime is a call that returned while its action waited.
+	callInTime
+	// callLate is a call whose action returned first.
+	callLate
+)
+
+// late is whether the action has returned without the call.
+func (c *appCall) late() bool {
+	return c.state.Load() == callLate
 }
 
 // FinishInBackground lets an action return before an application that is not
@@ -80,6 +94,10 @@ func (c *appCalls) run(
 	started := time.Now()
 	current := &appCall{queued: queued}
 
+	if queued {
+		current.state.Store(callLate)
+	}
+
 	var err error
 
 	go func() {
@@ -90,7 +108,7 @@ func (c *appCalls) run(
 		}
 
 		err = call(current)
-		if err != nil && current.late.Load() {
+		if !current.state.CompareAndSwap(callAwaited, callInTime) && err != nil {
 			logger().Warnw(message,
 				"pid", pid, "waited_ms", time.Since(started).Milliseconds(), "err", err)
 		}
@@ -105,11 +123,25 @@ func (c *appCalls) run(
 			return nil, err
 		case <-timer.C:
 		}
+
+		if !current.state.CompareAndSwap(callAwaited, callLate) {
+			<-returned
+
+			return nil, err
+		}
 	}
 
-	current.late.Store(true)
-
 	return returned, nil
+}
+
+// busy is whether a call into the application with pid has yet to return.
+func (c *appCalls) busy(pid int) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	_, busy := c.last[pid]
+
+	return busy
 }
 
 // finish lets the next call into the application with pid start.

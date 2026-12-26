@@ -35,6 +35,9 @@ type clampingDesktop struct {
 	passingReads      int
 	passingAfterApply int
 	passing           action.Frame
+	// unanswered is whether window 2 is listed as one whose application has
+	// not answered its last write.
+	unanswered bool
 }
 
 func (d *clampingDesktop) Windows() (action.WindowsInfo, error) {
@@ -55,7 +58,7 @@ func (d *clampingDesktop) Windows() (action.WindowsInfo, error) {
 
 	return action.WindowsInfo{Focused: 0, Windows: []action.WindowEntry{
 		{Number: 1, PID: 10, App: "A", Display: 1, Frame: frames[1]},
-		{Number: 2, PID: 20, App: "B", Display: 1, Frame: frames[2]},
+		{Number: 2, PID: 20, App: "B", Display: 1, Frame: frames[2], Unanswered: d.unanswered},
 	}}, nil
 }
 
@@ -709,6 +712,48 @@ func TestEngine_Run_DoesNotLearnFromAWindowStillResizing(t *testing.T) {
 
 	if len(engine.minSizes) != 0 || len(engine.appMinSizes) != 0 {
 		t.Fatalf("learned %v / %v, want nothing", engine.minSizes, engine.appMinSizes)
+	}
+}
+
+// TestEngine_Run_DoesNotLearnFromAnUnansweredFrame pins that a window whose
+// application has not answered its last write teaches no minimum. The window
+// keeps its old size while the application is not responding.
+func TestEngine_Run_DoesNotLearnFromAnUnansweredFrame(t *testing.T) {
+	t.Parallel()
+
+	desktop := &clampingDesktop{
+		frames: map[uint32]action.Frame{
+			1: {Width: 500, Height: 1000},
+			2: {X: 400, Width: 600, Height: 1000},
+		},
+		minWidth:   600,
+		unanswered: true,
+	}
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:     true,
+		DebounceMS:  10,
+		TimeoutSecs: 5,
+		Layout: `jq -c '{frames: [` +
+			`{number: 1, frame: {x: 0, y: 0, width: 500, height: 1000}}, ` +
+			`{number: 2, frame: {x: 500, y: 0, width: 500, height: 1000}}], state: null}'`,
+	}, "/bin/sh")
+
+	go engine.Run(t.Context(), make(events.Subscriber, 8))
+
+	desktop.waitForApplies(t, 1, "startup")
+	time.Sleep(confirmRefusal + 500*time.Millisecond)
+
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+
+	if len(engine.minSizes) != 0 || len(engine.appMinSizes) != 0 {
+		t.Fatalf("learned %v / %v, want nothing", engine.minSizes, engine.appMinSizes)
+	}
+
+	if got := engine.applied[2]; got.Width != 500 {
+		t.Fatalf("window 2 is placed at %+v, want the frame it was asked to take", got)
 	}
 }
 

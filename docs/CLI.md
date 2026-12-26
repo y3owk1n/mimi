@@ -420,9 +420,10 @@ When an application is not responding, the daemon stops waiting for it after
 250 ms and the command succeeds. The window takes the latest frame it was given
 when the application responds again. The daemon logs a warning when the
 application does not respond in time. Without the daemon, the command waits and
-fails instead. `resize_window` and `move_window_to_display` do the same. A
-window that reaches another display late does not make that display the active
-one.
+fails instead. `resize_window` and `move_window_to_display` do the same.
+Without `--number`, they change the window that was in front when you ran them,
+even if you focus another window before the application responds. A window that
+reaches another display late does not make that display the active one.
 
 A tiling script needs only this action, `mimi query windows` and
 `mimi query displays`. It lists the windows, decides where each goes, and

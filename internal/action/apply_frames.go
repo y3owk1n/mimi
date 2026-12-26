@@ -284,19 +284,16 @@ func (e *Executor) ApplyFrames(args ApplyFramesArgs) error {
 		return err
 	}
 
-	byNumber := make(map[uint32]WindowID, len(windows))
-	for _, win := range windows {
-		byNumber[win.Number] = win.ID
-	}
-
 	// With an animation, a desktop that can step frames moves the windows
 	// in the background and returns as they set off; a later pass sends a
 	// window still on its way on to its new frame. Any other desktop, and
 	// a payload without an animation, moves the frames at once.
 	if args.Animation != nil {
 		if stepper, ok := e.desktop.(FrameStepper); ok {
-			failures := e.animator().
-				start(stepper, e.desktop, args.Frames, windows, *args.Animation, e.writeToApp)
+			atOnce, animated := e.splitFrames(args.Frames, windows)
+			failures, _ := e.writeFrames(atOnce, windows)
+			failures = append(failures, e.animator().
+				start(stepper, e.desktop, animated, windows, *args.Animation)...)
 
 			return framesError(failures, len(args.Frames))
 		}
@@ -305,6 +302,33 @@ func (e *Executor) ApplyFrames(args ApplyFramesArgs) error {
 	failures, _ := e.writeFrames(args.Frames, windows)
 
 	return framesError(failures, len(args.Frames))
+}
+
+// splitFrames separates the frames to write at once from the ones to animate.
+// It writes at once a frame the payload leaves out of the animation. It does the
+// same for a window whose application has not answered an earlier write. That
+// write can still land, so the application has to get the new frame after it.
+func (e *Executor) splitFrames(
+	frames []WindowFrame,
+	windows []Window,
+) ([]WindowFrame, []WindowFrame) {
+	var atOnce, animated []WindowFrame
+
+	unanswered := make(map[uint32]bool)
+
+	for _, win := range windows {
+		unanswered[win.Number] = e.frameUnanswered(win)
+	}
+
+	for _, entry := range frames {
+		if unanswered[entry.Number] || (entry.Animate != nil && !*entry.Animate) {
+			atOnce = append(atOnce, entry)
+		} else {
+			animated = append(animated, entry)
+		}
+	}
+
+	return atOnce, animated
 }
 
 // WaitForFrames blocks until every window an animated apply_frames set

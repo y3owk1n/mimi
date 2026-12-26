@@ -255,14 +255,8 @@ func (e *Element) SetFrame(posX, posY, width, height float64) error {
 		C.double(width),
 		C.double(height), //nolint:nlreturn
 	)
-	if result == 0 {
-		return derrors.New(
-			derrors.CodeAccessibilityFailed,
-			"failed to set window frame",
-		)
-	}
 
-	return nil
+	return writeError(result, "failed to set window frame")
 }
 
 // SetPosition moves the window to (x, y) in screen coordinates, leaving its
@@ -281,14 +275,8 @@ func (e *Element) SetPosition(posX, posY float64) error {
 		C.double(posX),
 		C.double(posY), //nolint:nlreturn
 	)
-	if result == 0 {
-		return derrors.New(
-			derrors.CodeAccessibilityFailed,
-			"failed to set window position",
-		)
-	}
 
-	return nil
+	return writeError(result, "failed to set window position")
 }
 
 // Close presses the window's close button, which is what a Command-W does.
@@ -486,6 +474,23 @@ func (e *Element) minimizedInTime() (bool, bool) {
 	state := C.MimiWindowIsMinimized(e.ref) //nolint:nlreturn
 
 	return state == 1, state != minimizedUnanswered
+}
+
+// writeUnanswered is what a frame write returns for an application that did
+// not answer in time.
+const writeUnanswered = -1
+
+// writeError is the error of a frame write with this result, nil for a write
+// that succeeded. An application that did not answer in time gives CodeTimeout.
+func writeError(result C.int, message string) error {
+	switch result {
+	case 1:
+		return nil
+	case writeUnanswered:
+		return derrors.New(derrors.CodeTimeout, message+": the application is not responding")
+	default:
+		return derrors.New(derrors.CodeAccessibilityFailed, message)
+	}
 }
 
 // minimizedUnanswered is MimiWindowIsMinimized's answer for an application

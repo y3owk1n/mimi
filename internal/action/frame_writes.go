@@ -2,19 +2,33 @@ package action
 
 import "github.com/y3owk1n/mimi/internal/geometry"
 
-// changeFrame runs change, which moves or resizes the window with this
-// number, or the frontmost one for 0.
-func (e *Executor) changeFrame(number uint32, change func(call *appCall) error) error {
+// changeFrame runs change, which moves or resizes the window with the number
+// it is given, or the frontmost window for 0. A change that waited for an
+// earlier call gets the number of the window that was in front when the action
+// started. The user may have focused another window by then.
+func (e *Executor) changeFrame(
+	number uint32,
+	change func(call *appCall, number uint32) error,
+) error {
 	pid := e.desktop.WindowOwnerPID(number)
+	inFront := number
 
 	if number == 0 {
 		front, _, err := e.desktop.FrontWindow()
 		if err == nil {
 			pid = front.PID
 		}
+
+		inFront = front.Number
 	}
 
-	_, err := e.callForFrames(pid, change)
+	_, err := e.callForFrames(pid, func(call *appCall) error {
+		if call.queued {
+			return change(call, inFront)
+		}
+
+		return change(call, number)
+	})
 
 	return err
 }
@@ -39,6 +53,12 @@ func (e *Executor) callForFrames(pid int, write func(call *appCall) error) (bool
 	return false, nil
 }
 
+// frameUnanswered is whether win can still move to a frame written earlier,
+// because its application has not answered that write.
+func (e *Executor) frameUnanswered(win Window) bool {
+	return e.writes.busy(win.PID) || e.desktop.FrameUnanswered(win.ID)
+}
+
 // writeToApp writes frames to windows of the application with pid, in order,
 // and returns the error of each. It skips a window that is already at its
 // frame, and a window that a later apply has sent somewhere else.
@@ -58,7 +78,8 @@ func (e *Executor) writeToApp(pid int, windowIDs []WindowID, frames []geometry.R
 		var away []int
 
 		for index, windowID := range windowIDs {
-			if call.queued || !e.inPlace(windowID, frames[index]) {
+			if call.queued || e.desktop.FrameUnanswered(windowID) ||
+				!e.inPlace(windowID, frames[index]) {
 				away = append(away, index)
 			}
 		}

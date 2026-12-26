@@ -220,7 +220,7 @@ func (e *Engine) refusedLocked(windows action.WindowsInfo) []action.WindowFrame 
 
 	for _, win := range windows.Windows {
 		asked, ok := e.requested[win.Number]
-		if !ok {
+		if !ok || win.Unanswered {
 			continue
 		}
 
@@ -238,7 +238,7 @@ func (e *Engine) refusedLocked(windows action.WindowsInfo) []action.WindowFrame 
 func (e *Engine) shrunkLocked(windows action.WindowsInfo) bool {
 	for _, win := range windows.Windows {
 		minSize, ok := e.minSizes[win.Number]
-		if !ok {
+		if !ok || win.Unanswered {
 			continue
 		}
 
@@ -269,7 +269,9 @@ func (e *Engine) shrunkLocked(windows action.WindowsInfo) bool {
 //
 // A window an action changed since the pass is skipped. Its frame is the
 // user's, and the next pass compares it with where the engine placed the
-// window. The caller holds the lock.
+// window. A window whose application has not answered the last write is
+// skipped too, and keeps the frame it was asked to take. The caller holds the
+// lock.
 func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 	learned := false
 	changes := e.actionChangesLocked()
@@ -279,7 +281,7 @@ func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 			continue
 		}
 
-		if changed(changes, win.Number) {
+		if win.Unanswered || changed(changes, win.Number) {
 			continue
 		}
 

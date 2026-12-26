@@ -150,8 +150,8 @@ func (e *Executor) MoveWindowToSpace(index int, follow bool) error {
 // It reads the window and its screen from the desktop, hands both to the pure
 // geometry, and writes back the frame it returns.
 func (e *Executor) ResizeWindow(req geometry.Request, args WindowArgs) error {
-	return e.changeFrame(args.Number, func(*appCall) error {
-		return e.resizeWindow(req, args)
+	return e.changeFrame(args.Number, func(_ *appCall, number uint32) error {
+		return e.resizeWindow(req, WindowArgs{Number: number})
 	})
 }
 

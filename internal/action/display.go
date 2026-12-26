@@ -24,13 +24,8 @@ func (e *Executor) MoveWindowToDisplay(target DisplayArg) error {
 		return err
 	}
 
-	return e.changeFrame(0, func(call *appCall) error {
-		err := e.desktop.EnsureAccessible()
-		if err != nil {
-			return err
-		}
-
-		win, err := e.desktop.FrontmostWindow()
+	return e.changeFrame(0, func(call *appCall, number uint32) error {
+		win, err := e.windowFor(WindowArgs{Number: number})
 		if err != nil {
 			return err
 		}
@@ -63,9 +58,9 @@ func (e *Executor) MoveWindowNumberToDisplay(number uint32, target DisplayArg, f
 			continue
 		}
 
-		return e.changeFrame(number, func(call *appCall) error {
+		return e.changeFrame(number, func(call *appCall, _ uint32) error {
 			err := e.moveWindowToDisplay(win, target, call)
-			if err != nil || !follow || call.late.Load() {
+			if err != nil || !follow || call.late() {
 				return err
 			}
 
@@ -168,7 +163,7 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg, call *appC
 	}
 
 	// By the time a late move lands, the user may be on another display.
-	if !call.late.Load() {
+	if !call.late() {
 		e.desktop.ActivateDisplay(displays[toIndex].ID)
 	}
 
