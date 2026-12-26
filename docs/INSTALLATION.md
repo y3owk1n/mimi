@@ -493,7 +493,7 @@ Required: grant Mimi Accessibility. The list is under System Settings > Privacy 
 
 - macOS 26 and earlier: Accessibility.
 - macOS 27.0 to 27.2: Device Control and Data Access.
-- macOS 27.3 and later: System & App Protection Override. macOS no longer shows a prompt, so Request Permission in Mimi's alert opens this list. Click +, pick Mimi under Recently Requested, then click Override System Protections and allow it. Choose Apps, the default button, limits Mimi to the apps you pick.
+- macOS 27.3 and later: System & App Protection Override. macOS no longer shows a prompt, so Request Permission in Mimi's alert opens this list. Click +, pick Mimi under Recently Requested, then click Override System Protections and allow it. Choose Apps, the default button, limits Mimi to the apps you pick. Mimi treats that as not granted.
 
 If you only use the CLI, you are done. To run the daemon, continue with the steps below.
 
