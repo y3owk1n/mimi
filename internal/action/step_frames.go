@@ -2,6 +2,7 @@ package action
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"sync"
 	"time"
@@ -176,13 +177,16 @@ func (a *animator) hold(pid int, windowIDs ...WindowID) func() {
 		return func() {}
 	}
 
+	worker.writing.Lock()
 	worker.mu.Lock()
 
 	for _, windowID := range windowIDs {
 		delete(worker.moving, windowID)
 	}
 
-	return worker.mu.Unlock
+	worker.mu.Unlock()
+
+	return worker.writing.Unlock
 }
 
 // worker is the application's worker, made on first use.
@@ -211,6 +215,11 @@ type appWorker struct {
 	stepper FrameStepper
 	owner   *animator
 
+	// writing is held while frames are written to the application, which
+	// takes seconds when it is stalled. mu covers the fields below it and is
+	// never held through a write, so a pass can send a window on without
+	// waiting for the application. writing is locked before mu.
+	writing sync.Mutex
 	mu      sync.Mutex
 	moving  map[WindowID]*stepping
 	running bool
@@ -239,19 +248,24 @@ func (w *appWorker) send(
 	duration time.Duration,
 	easing string,
 ) error {
-	w.mu.Lock()
-	current, inFlight := w.moving[windowID]
-	w.mu.Unlock()
-
-	if inFlight && current.finish == finish {
-		return nil
-	}
-
 	var start geometry.Rect
+
+	w.mu.Lock()
+
+	current, inFlight := w.moving[windowID]
+	going := inFlight && current.finish == finish
 
 	if inFlight {
 		start = current.last
-	} else {
+	}
+
+	w.mu.Unlock()
+
+	if going {
+		return nil
+	}
+
+	if !inFlight {
 		read, err := desktop.WindowFrame(windowID)
 		if err != nil {
 			return err
@@ -299,11 +313,11 @@ func (w *appWorker) wake() {
 // run steps the windows until every one has landed, then reports.
 func (w *appWorker) run() {
 	// Under the enhanced interface some applications animate every move
-	// they are given, which fights the steps. Both switches run under the
-	// lock, so neither lands during a direct write that holds the worker.
-	w.mu.Lock()
+	// they are given, which fights the steps. Both switches run under
+	// writing, so neither lands during a direct write that holds the worker.
+	w.writing.Lock()
 	was, known := w.stepper.SetEnhancedUI(w.pid, false)
-	w.mu.Unlock()
+	w.writing.Unlock()
 
 	var report StepReport
 
@@ -311,74 +325,37 @@ func (w *appWorker) run() {
 	seen := map[WindowID]bool{}
 
 	for tick := 1; ; tick++ {
-		w.mu.Lock()
+		w.writing.Lock()
 
-		for windowID, window := range w.moving {
+		w.mu.Lock()
+		moving := maps.Clone(w.moving)
+		w.mu.Unlock()
+
+		for windowID, window := range moving {
 			if !seen[windowID] {
 				seen[windowID] = true
 				report.Windows++
 			}
 
-			progress := 1.0
-			if window.duration > 0 {
-				progress = math.Min(1, float64(time.Since(window.began))/float64(window.duration))
-			}
-
-			landed := progress >= 1
-
-			frame := window.finish
-			if !landed {
-				frame = between(window.start, window.finish, ease(window.easing, progress))
-			}
-
-			if frame != window.last {
-				wrote := time.Now()
-				err := w.stepper.StepWindowFrame(windowID, frame)
-				report.Slowest = max(report.Slowest, time.Since(wrote))
-				report.Frames++
-
-				if err != nil {
-					// An application too slow to answer a step still applies
-					// it once it answers. The worker writes the finish after
-					// it, so the window ends at its finish, not where it
-					// stalled. It does so even when the failed step was the
-					// finish.
-					wrote = time.Now()
-					err = w.stepper.StepWindowFrame(windowID, window.finish)
-					report.Slowest = max(report.Slowest, time.Since(wrote))
-					report.Frames++
-
-					// The client got its answer when the windows started
-					// moving, so a failed step shows up nowhere else.
-					if err != nil {
-						logger().Debugw("animation step failed, window left where it is", "pid", w.pid, "err", err)
-
-						report.Failed++
-					}
-
-					landed = true
-				}
-
-				window.last = frame
-			}
-
-			if landed {
-				delete(w.moving, windowID)
-			}
+			w.step(windowID, window, &report)
 		}
 
-		if len(w.moving) == 0 {
-			if known && was {
-				w.stepper.SetEnhancedUI(w.pid, true)
-			}
+		w.mu.Lock()
+		landed := len(w.moving) == 0
+		w.running = !landed
+		w.mu.Unlock()
 
-			w.running = false
-			w.mu.Unlock()
+		// A window sent from here on starts a run of its own, which waits
+		// for writing before it switches the interface off again.
+		if landed && known && was {
+			w.stepper.SetEnhancedUI(w.pid, true)
+		}
 
+		w.writing.Unlock()
+
+		if landed {
 			break
 		}
-
-		w.mu.Unlock()
 
 		time.Sleep(time.Until(began.Add(time.Duration(tick) * stepInterval)))
 	}
@@ -386,6 +363,92 @@ func (w *appWorker) run() {
 	report.Elapsed = time.Since(began)
 	w.stepper.FinishSteps(report)
 	w.owner.land()
+}
+
+// step writes one window's next frame, and takes the window off the worker
+// once it has landed. A window sent elsewhere during the write stays, and the
+// next step moves it towards its new frame. The caller holds writing.
+func (w *appWorker) step(windowID WindowID, window *stepping, report *StepReport) {
+	progress := 1.0
+	if window.duration > 0 {
+		progress = math.Min(1, float64(time.Since(window.began))/float64(window.duration))
+	}
+
+	landed := progress >= 1
+
+	frame := window.finish
+	if !landed {
+		frame = between(window.start, window.finish, ease(window.easing, progress))
+	}
+
+	last, held := w.claim(windowID, window, frame)
+	if !held {
+		return
+	}
+
+	if last != frame {
+		err := w.write(windowID, frame, report)
+		// An application too slow to answer a step still applies it once it
+		// answers. The worker writes the finish after it, so the window ends
+		// at its finish, not where it stalled. It does so even when the
+		// failed step was the finish.
+		if err != nil {
+			_, held = w.claim(windowID, window, window.finish)
+			if !held {
+				return
+			}
+
+			err = w.write(windowID, window.finish, report)
+			// The client got its answer when the windows started moving, so a
+			// failed step shows up nowhere else.
+			if err != nil {
+				logger().Debugw("animation step failed, window left where it is", "pid", w.pid, "err", err)
+
+				report.Failed++
+			}
+
+			landed = true
+		}
+	}
+
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if landed && w.moving[windowID] == window {
+		delete(w.moving, windowID)
+	}
+}
+
+// claim records frame as the last one written, before the write, and returns
+// the one before it. A send during the write then sets the window off from the
+// frame the application is about to apply. It reports false when a send has
+// already replaced or ended the movement. The caller then writes nothing.
+func (w *appWorker) claim(
+	windowID WindowID,
+	window *stepping,
+	frame geometry.Rect,
+) (geometry.Rect, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+
+	if w.moving[windowID] != window {
+		return geometry.Rect{}, false
+	}
+
+	last := window.last
+	window.last = frame
+
+	return last, true
+}
+
+// write writes one frame and counts it in report.
+func (w *appWorker) write(windowID WindowID, frame geometry.Rect, report *StepReport) error {
+	wrote := time.Now()
+	err := w.stepper.StepWindowFrame(windowID, frame)
+	report.Slowest = max(report.Slowest, time.Since(wrote))
+	report.Frames++
+
+	return err
 }
 
 // between is the frame progress of the way from start to finish, in whole
