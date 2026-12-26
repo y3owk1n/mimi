@@ -52,7 +52,7 @@ bundle: release
 
     cp -r bin/mimi build/Mimi.app/Contents/MacOS/mimi
 
-    # cp resources/icon.icns build/Mimi.app/Contents/Resources/icon.icns
+    cp resources/icon.icns build/Mimi.app/Contents/Resources/icon.icns
     cp resources/Mimi.entitlements build/Mimi.app/Contents/Resources/Mimi.entitlements
 
     sed \
@@ -64,6 +64,18 @@ bundle: release
     codesign --force --deep --sign - --entitlements resources/Mimi.entitlements --options runtime build/Mimi.app
 
     @echo "✓ Bundle complete: build/Mimi.app"
+
+# Rebuild resources/icon.icns from resources/icon.svg. macOS 27 draws a grey
+# plate behind an icon file that has 16 or 32 point sizes, so this makes only
+# the larger ones.
+icon:
+    rm -rf build/icon.iconset
+    mkdir -p build/icon.iconset
+    for size in 128 256 512; do \
+        sips -s format png -z $size $size resources/icon.svg --out build/icon.iconset/icon_${size}x${size}.png; \
+        sips -s format png -z $((size * 2)) $((size * 2)) resources/icon.svg --out build/icon.iconset/icon_${size}x${size}@2x.png; \
+    done
+    iconutil -c icns -o resources/icon.icns build/icon.iconset
 
 # Run tests
 #

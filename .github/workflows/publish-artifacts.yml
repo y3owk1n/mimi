@@ -83,7 +83,7 @@ jobs:
                   mkdir -p build/arm64/Mimi.app/Contents/{MacOS,Resources}
                   cp bin/mimi-darwin-arm64 build/arm64/Mimi.app/Contents/MacOS/mimi
                   chmod +x build/arm64/Mimi.app/Contents/MacOS/mimi
-                  # cp resources/icon.icns build/arm64/Mimi.app/Contents/Resources/icon.icns
+                  cp resources/icon.icns build/arm64/Mimi.app/Contents/Resources/icon.icns
                   cp resources/Mimi.entitlements build/arm64/Mimi.app/Contents/Resources/Mimi.entitlements
                   mkdir -p build/arm64/share/man/man1
                   cp build/man/*.1 build/arm64/share/man/man1/
@@ -174,7 +174,7 @@ jobs:
                   mkdir -p build/amd64/Mimi.app/Contents/{MacOS,Resources}
                   cp bin/mimi-darwin-amd64 build/amd64/Mimi.app/Contents/MacOS/mimi
                   chmod +x build/amd64/Mimi.app/Contents/MacOS/mimi
-                  # cp resources/icon.icns build/amd64/Mimi.app/Contents/Resources/icon.icns
+                  cp resources/icon.icns build/amd64/Mimi.app/Contents/Resources/icon.icns
                   cp resources/Mimi.entitlements build/amd64/Mimi.app/Contents/Resources/Mimi.entitlements
                   mkdir -p build/amd64/share/man/man1
                   cp build/man/*.1 build/amd64/share/man/man1/
