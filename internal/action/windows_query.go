@@ -320,6 +320,13 @@ func QueryWindowsWithTitles(known map[uint32]string) (WindowsInfo, error) {
 	return defaultExecutor.QueryWindowsWithTitles(known)
 }
 
+// ExpectWindow makes the next listing ask the application with pid for its
+// windows, even when that application did not list one a moment ago. The tiling
+// engine calls it when the application creates a window.
+func ExpectWindow(pid int) {
+	defaultDesktop.expectWindow(pid)
+}
+
 // QueryDisplays lists the connected displays of the desktop mimi is running
 // on.
 func QueryDisplays() ([]DisplayEntry, error) {

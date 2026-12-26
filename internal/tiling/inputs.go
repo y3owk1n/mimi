@@ -50,12 +50,21 @@ const (
 // names, or newWindowWait is up. A new window is one the last pass did not
 // list. The caller holds the lock.
 func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input, error) {
+	created := event.Kind == string(events.WindowCreated) && event.PID != 0
+
+	expect := func() {}
+	if expecter, ok := e.desktop.(windowExpecter); ok && created {
+		expect = func() { expecter.ExpectWindow(event.PID) }
+	}
+
+	expect()
+
 	read, err := e.readInputsLocked(false)
 	if err != nil {
 		return nil, err
 	}
 
-	if event.Kind == string(events.WindowCreated) && event.PID != 0 && e.listed != nil {
+	if created && e.listed != nil {
 		deadline := time.Now().Add(newWindowWait)
 
 		for !e.newWindowOf(read.listed, event.PID) && time.Now().Before(deadline) {
@@ -64,6 +73,8 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 				return nil, ctx.Err()
 			case <-time.After(newWindowPoll):
 			}
+
+			expect()
 
 			read, err = e.readInputsLocked(false)
 			if err != nil {

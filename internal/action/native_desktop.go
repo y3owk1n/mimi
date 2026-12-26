@@ -35,7 +35,7 @@ type nativeDesktop struct {
 	entries map[uint32]*windowEntry
 	// missing is when an application last failed to list a number the
 	// window server has for it, so it is not asked again at once.
-	missing map[uint32]time.Time
+	missing map[uint32]missingMark
 	// known is the last enumeration, and knownAt when it was taken.
 	known   []Window
 	knownAt time.Time
@@ -56,6 +56,13 @@ type nativeDesktop struct {
 	// server for a frame each time, since a window can move after the
 	// enumeration took the list.
 	listed map[uint32]native.ListedWindow
+}
+
+// missingMark records that the application with pid did not list a window when
+// it was asked.
+type missingMark struct {
+	pid   int
+	asked time.Time
 }
 
 // windowEntry is one window the desktop holds a reference to.
@@ -115,7 +122,7 @@ func newNativeDesktop() *nativeDesktop {
 	return &nativeDesktop{
 		windows: map[WindowID]*native.Element{},
 		entries: map[uint32]*windowEntry{},
-		missing: map[uint32]time.Time{},
+		missing: map[uint32]missingMark{},
 		frames:  map[WindowID]geometry.Rect{},
 		titles:  map[WindowID]string{},
 		asking:  map[int]bool{},
@@ -946,6 +953,19 @@ func (d *nativeDesktop) forget(windowID WindowID) {
 	d.framesMu.Unlock()
 }
 
+// expectWindow drops the missing marks of an application's windows, so the
+// next listing asks that application again.
+func (d *nativeDesktop) expectWindow(pid int) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	for number, mark := range d.missing {
+		if mark.pid == pid {
+			delete(d.missing, number)
+		}
+	}
+}
+
 // releaseAll drops every window reference the desktop holds.
 func (d *nativeDesktop) releaseAll() {
 	d.mu.Lock()
@@ -982,8 +1002,8 @@ func (d *nativeDesktop) unknownOwners(
 			continue
 		}
 
-		asked, marked := d.missing[window.Number]
-		if marked && learn != learnAlways && time.Since(asked) < missingFor {
+		mark, marked := d.missing[window.Number]
+		if marked && learn != learnAlways && time.Since(mark.asked) < missingFor {
 			continue
 		}
 
@@ -1018,7 +1038,7 @@ func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]
 		entry, ok := d.entries[window.Number]
 		if !ok {
 			if learn == learnAndMark {
-				d.missing[window.Number] = time.Now()
+				d.missing[window.Number] = missingMark{pid: window.PID, asked: time.Now()}
 				unlisted++
 			}
 

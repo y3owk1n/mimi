@@ -827,6 +827,71 @@ func TestEngine_Pass_WaitsForACreatedWindowToBeListed(t *testing.T) {
 	}
 }
 
+// markingDesktop is a fake desktop that, like the live one, does not ask an
+// application again about a window it did not list. It lists reopened only in
+// the read after ExpectWindow names its application.
+type markingDesktop struct {
+	*fakeDesktop
+
+	reopened action.WindowEntry
+	expected atomic.Bool
+}
+
+func (d *markingDesktop) ExpectWindow(pid int) {
+	if pid == d.reopened.PID {
+		d.expected.Store(true)
+	}
+}
+
+func (d *markingDesktop) Windows() (action.WindowsInfo, error) {
+	windows, err := d.fakeDesktop.Windows()
+	if d.expected.Swap(false) {
+		windows.Windows = append(slices.Clone(windows.Windows), d.reopened)
+	}
+
+	return windows, err
+}
+
+// TestEngine_Pass_LaysOutAWindowReopenedAtOnce pins that a window_created pass
+// asks the application again. An earlier pass, for the window closing, found
+// that the application did not list it.
+func TestEngine_Pass_LaysOutAWindowReopenedAtOnce(t *testing.T) {
+	t.Parallel()
+
+	desktop := &markingDesktop{
+		fakeDesktop: newDesktop(),
+		reopened: action.WindowEntry{
+			Number: 2,
+			PID:    20,
+			App:    "B",
+			Frame:  action.Frame{X: 500, Width: 400, Height: 400},
+		},
+	}
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.Update(enabled(`jq -c '{frames: [.windows[] | {number, frame}], state: null}'`), shell)
+
+	err := engine.Pass(context.Background(), tiling.Event{Kind: tiling.EventStartup})
+	if err != nil {
+		t.Fatalf("startup Pass() error = %v", err)
+	}
+
+	err = engine.Pass(
+		context.Background(),
+		tiling.Event{Kind: string(events.WindowCreated), PID: 20},
+	)
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	desktop.mu.Lock()
+	defer desktop.mu.Unlock()
+
+	if len(desktop.applied) != 2 || len(desktop.applied[1]) != 2 {
+		t.Fatalf("applied = %v; want the second pass to place both windows", desktop.applied)
+	}
+}
+
 // TestEngine_KindFilter_WakesOnMinimize pins that minimizing a window, and
 // restoring it, each run a pass: the window leaves or rejoins the layout.
 func TestEngine_KindFilter_WakesOnMinimize(t *testing.T) {

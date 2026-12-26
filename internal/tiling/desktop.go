@@ -19,6 +19,10 @@ func (LiveDesktop) WindowsWithTitles(known map[uint32]string) (action.WindowsInf
 	return action.QueryWindowsWithTitles(known)
 }
 
+// ExpectWindow makes the next listing ask the application for its windows, as
+// action.ExpectWindow does.
+func (LiveDesktop) ExpectWindow(pid int) { action.ExpectWindow(pid) }
+
 // Displays lists the connected displays.
 func (LiveDesktop) Displays() ([]action.DisplayEntry, error) { return action.QueryDisplays() }
 

@@ -48,6 +48,12 @@ type windowChanger interface {
 	WindowChanges(since time.Time) []action.WindowChange
 }
 
+// windowExpecter is a Desktop that stops asking an application about a window
+// it did not list. ExpectWindow makes the next read ask that application again.
+type windowExpecter interface {
+	ExpectWindow(pid int)
+}
+
 // Serializer runs fn where the desktop is safe to drive. The daemon hands in
 // the IPC server's action worker, so a pass never interleaves with an action
 // arriving over the socket; nil runs fn where it stands.
