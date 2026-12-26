@@ -5,6 +5,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -56,6 +57,12 @@ type nativeDesktop struct {
 	// server for a frame each time, since a window can move after the
 	// enumeration took the list.
 	listed map[uint32]native.ListedWindow
+	// minimized holds what each application last said about its minimized
+	// windows.
+	minimized minimizedReads
+	// askingFront is whether a query still waits for the application in front
+	// to name its focused window.
+	askingFront atomic.Bool
 }
 
 // missingMark records that the application with pid did not list a window when
@@ -83,6 +90,10 @@ const knownWindowsFor = time.Second
 // missingFor is how long an application is left alone after it did not
 // list a window the window server has for it.
 const missingFor = 2 * time.Second
+
+// frontWait is how long the window query waits for the application in front to
+// name its focused window.
+const frontWait = 100 * time.Millisecond
 
 // titleWait is how long a title read waits when the last title is known. On a
 // busy machine a background application can take over a second to answer, and
@@ -115,6 +126,61 @@ func (d queryDesktop) FocusableWindows() ([]Window, int, error) {
 	windows, focused, _ := d.listOnScreen(learnAlways)
 
 	return windows, focused, nil
+}
+
+// MinimizedWindows is nativeDesktop's, with the last answer of an application
+// too busy to give a new one.
+func (d queryDesktop) MinimizedWindows() ([]MinimizedWindow, error) {
+	return d.minimized.windows(native.RegularApplicationPIDs()), nil
+}
+
+// FrontmostWindow is nativeDesktop's when the application in front answers
+// within frontWait. After that it is the first window of that application in
+// the window server's order. An action does not use this, since it could then
+// close or move a window other than the focused one.
+func (d queryDesktop) FrontmostWindow() (Window, error) {
+	if d.askingFront.CompareAndSwap(false, true) {
+		answered := make(chan struct{})
+
+		var (
+			window Window
+			err    error
+		)
+
+		go func() {
+			defer close(answered)
+			defer d.askingFront.Store(false)
+
+			window, err = d.nativeDesktop.FrontmostWindow()
+		}()
+
+		timer := time.NewTimer(frontWait)
+		defer timer.Stop()
+
+		select {
+		case <-answered:
+			return window, err
+		case <-timer.C:
+		}
+	}
+
+	front, _, err := d.FrontWindow()
+	if err != nil {
+		return Window{}, err
+	}
+
+	windows, _, _ := d.KnownOnScreen()
+
+	slices.SortFunc(windows, func(left, right Window) int {
+		return cmp.Compare(left.Order, right.Order)
+	})
+
+	index := slices.IndexFunc(windows, func(win Window) bool { return win.PID == front.PID })
+	if index < 0 {
+		return d.nativeDesktop.FrontmostWindow()
+	}
+
+	return windows[index], nil
 }
 
 // newNativeDesktop returns the Desktop backed by macOS.
@@ -204,14 +270,9 @@ func (d *nativeDesktop) ApplicationWindows(pid int) ([]AppWindow, error) {
 
 // MinimizedWindows lists every window in the Dock.
 func (d *nativeDesktop) MinimizedWindows() ([]MinimizedWindow, error) {
-	found := native.MinimizedWindows()
-	windows := make([]MinimizedWindow, len(found))
+	var reads minimizedReads
 
-	for index, win := range found {
-		windows[index] = MinimizedWindow{PID: win.PID, Number: win.Number, Title: win.Title}
-	}
-
-	return windows, nil
+	return reads.windows(native.RegularApplicationPIDs()), nil
 }
 
 // UnminimizeWindow restores a window from the Dock and brings it to the front.

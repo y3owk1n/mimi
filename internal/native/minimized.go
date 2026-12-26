@@ -12,31 +12,37 @@ type MinimizedWindow struct {
 	Title  string
 }
 
-// MinimizedWindows lists every minimized window of every regular
-// application, through Accessibility, which lists an application's
-// minimized windows whatever space they came from.
-func MinimizedWindows() []MinimizedWindow {
+// ApplicationMinimizedWindows lists the minimized windows of the application
+// with pid, through Accessibility, which lists them whatever space they came
+// from. It reports false when the application did not answer every question,
+// and the list may then lack windows.
+func ApplicationMinimizedWindows(pid int) ([]MinimizedWindow, bool) {
+	windows := ApplicationWindowElements(pid)
+	answered := windows != nil
+
 	var minimized []MinimizedWindow
 
-	for _, pid := range RegularApplicationPIDs() {
-		for _, win := range ApplicationWindowElements(pid) {
-			if win.IsWindow {
-				isMinimized, err := win.Element.Minimized()
-				if err == nil && isMinimized {
-					title, _, _ := win.Element.Title()
-					minimized = append(minimized, MinimizedWindow{
-						PID:    pid,
-						Number: win.Number,
-						Title:  title,
-					})
-				}
+	for _, win := range windows {
+		if win.IsWindow {
+			isMinimized, err := win.Element.Minimized()
+			if err != nil {
+				answered = false
 			}
 
-			win.Element.Release()
+			if isMinimized {
+				title, _, _ := win.Element.Title()
+				minimized = append(minimized, MinimizedWindow{
+					PID:    pid,
+					Number: win.Number,
+					Title:  title,
+				})
+			}
 		}
+
+		win.Element.Release()
 	}
 
-	return minimized
+	return minimized, answered
 }
 
 // UnminimizeWindow restores a minimized window from the Dock and brings it
