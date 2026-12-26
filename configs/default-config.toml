@@ -154,7 +154,8 @@ enabled = false
 color = "#30e2e2e3"
 outline_color = "#e2e2e3"
 outline_width = 2
-radius = 12
+# The corner radius, or -1 to follow the window you drag. 0 is square.
+radius = -1
 # The mark over the window a drop would act on, when the layout names one.
 target_color = "#30f5a623"
 target_outline_color = "#f5a623"

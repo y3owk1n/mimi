@@ -180,7 +180,7 @@ const (
 	// from the grey zone on any background.
 	defaultDropzoneTargetColor        = "#30f5a623"
 	defaultDropzoneTargetOutlineColor = "#f5a623"
-	defaultDropzoneRadius             = 12.0
+	defaultDropzoneRadius             = FollowWindowRadius
 	defaultStackbarColor              = "#b0636366"
 	defaultStackbarFarColor           = "#30636366"
 	defaultStackbarStep               = 10.0
@@ -467,8 +467,8 @@ func validateDropzone(tiling TilingConfig) []string {
 		)
 	}
 
-	if zone.Radius < 0 {
-		errs = append(errs, "tiling.dropzone.radius must be >= 0")
+	if zone.Radius < 0 && zone.Radius != FollowWindowRadius {
+		errs = append(errs, "tiling.dropzone.radius must be >= 0, or -1 to follow the window")
 	}
 
 	return errs

@@ -313,6 +313,15 @@ radius = 0
 	}
 }
 
+func TestLoad_RejectsANegativeDropzoneRadiusOtherThanFollow(t *testing.T) {
+	t.Parallel()
+
+	_, err := Load(writeConfig(t, "[tiling.dropzone]\nradius = -2\n"))
+	if err == nil || !strings.Contains(err.Error(), "tiling.dropzone.radius") {
+		t.Errorf("Load() error = %v, want one about tiling.dropzone.radius", err)
+	}
+}
+
 func TestLoad_TheDefaultConfigHasNoUnknownKeys(t *testing.T) {
 	t.Parallel()
 

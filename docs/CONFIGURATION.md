@@ -226,7 +226,7 @@ enabled = false            # while you drag a window, show where the layout woul
 color = "#30e2e2e3"        # the zone's fill, #rrggbb or #aarrggbb
 outline_color = "#e2e2e3"  # its outline
 outline_width = 2          # points, up to 32. 0 draws no outline
-radius = 12                # corner radius in points. 0 is square
+radius = -1                # corner radius in points. -1 follows the window, 0 is square
 target_color = "#30f5a623"         # the mark over the window a drop acts on
 target_outline_color = "#f5a623"   # its outline
 ```
@@ -375,7 +375,9 @@ answer depends on where the window is dropped, like the shipped `strip.py`,
 shows the column the window would join. A layout that names a `target` in its
 output, the window the drop acts on, gets that window marked as well, in
 `target_color` and `target_outline_color` with the zone's outline width and
-radius. The shipped `bsp.py` marks the window it would swap with and
+radius. With `radius` at -1, the zone has the corners of the window you drag
+and the mark has those of the window it is over. Before macOS 26 both use 12
+points. The shipped `bsp.py` marks the window it would swap with and
 `strip.py` the column it would join. The zone needs Accessibility and tiling
 enabled, and every key is reloadable.
 

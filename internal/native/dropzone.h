@@ -4,12 +4,14 @@
 #import "border.h"
 
 /// How the drop zone is drawn: the fill, the outline and its width, and the
-/// corner radius, all in points.
+/// corner radius, all in points. A negative radius follows the corner of
+/// window.
 typedef struct {
 	MimiColor fill;
 	MimiColor outline;
 	double width;
 	double radius;
+	uint32_t window;
 } MimiDropzoneStyle;
 
 /// Show the drop zone over the given frame, in window coordinates (y down

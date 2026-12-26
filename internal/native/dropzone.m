@@ -14,6 +14,9 @@ static NSWindow *gZone;
 static CALayer *gShape;
 static CALayer *gTarget;
 
+// The corner radius when the window's own cannot be read.
+static const double kMimiDropzoneFallbackRadius = 12;
+
 static NSRect mimiDropzoneCocoaRect(CGRect rect) {
 	double primaryHeight = CGDisplayBounds(CGMainDisplayID()).size.height;
 	return NSMakeRect(
@@ -52,6 +55,13 @@ static NSWindow *mimiDropzoneWindow(void) {
 	return zone;
 }
 
+static double mimiDropzoneRadius(const MimiDropzoneStyle *style) {
+	if (style->radius >= 0)
+		return style->radius;
+	double radius = MimiWindowRadius(style->window);
+	return radius >= 0 ? radius : kMimiDropzoneFallbackRadius;
+}
+
 // mimiDropzoneStyleLayer gives a layer the frame and look of one mark, in
 // the zone window's own coordinates, sliding it there when it is up.
 static void mimiDropzoneStyleLayer(CALayer *layer, const MimiDropzoneStyle *style, CGRect frame, BOOL slide) {
@@ -60,7 +70,7 @@ static void mimiDropzoneStyleLayer(CALayer *layer, const MimiDropzoneStyle *styl
 	[CATransaction begin];
 	[CATransaction setDisableActions:!slide];
 	layer.frame = local;
-	layer.cornerRadius = style->radius;
+	layer.cornerRadius = mimiDropzoneRadius(style);
 	layer.borderWidth = style->width;
 	CGColorRef fill = CGColorCreateSRGB(style->fill.red, style->fill.green, style->fill.blue, style->fill.alpha);
 	CGColorRef outline =

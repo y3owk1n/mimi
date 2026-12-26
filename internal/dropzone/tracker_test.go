@@ -24,6 +24,9 @@ type fakes struct {
 	// mark was taken down on its own.
 	marked   []geometry.Rect
 	unmarked int
+	// dragged and under are the windows the zone and the mark were last
+	// drawn for.
+	dragged, under uint32
 }
 
 func (f *fakes) DropPreview(context.Context) (tiling.DropTarget, bool, error) {
@@ -33,10 +36,11 @@ func (f *fakes) DropPreview(context.Context) (tiling.DropTarget, bool, error) {
 	return f.target, f.ok, nil
 }
 
-func (f *fakes) Show(frame geometry.Rect, _ dropzone.Style) {
+func (f *fakes) Show(window uint32, frame geometry.Rect, _ dropzone.Style) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
+	f.dragged = window
 	f.shown = append(f.shown, frame)
 }
 
@@ -47,10 +51,11 @@ func (f *fakes) Hide() {
 	f.hidden++
 }
 
-func (f *fakes) ShowTarget(frame geometry.Rect, _ dropzone.Style) {
+func (f *fakes) ShowTarget(window uint32, frame geometry.Rect, _ dropzone.Style) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
+	f.under = window
 	f.marked = append(f.marked, frame)
 }
 
@@ -182,12 +187,17 @@ func TestTracker_MarksTheWindowTheDropActsOn(t *testing.T) {
 
 	fake.mu.Lock()
 	got, unmarked := fake.marked[0], fake.unmarked
+	dragged, under := fake.dragged, fake.under
 	fake.target.Target = nil
 	fake.mu.Unlock()
 
 	want := geometry.Rect{X: 500, Y: 20, W: 300, H: 400}
 	if got != want || unmarked != 0 {
 		t.Errorf("marked %+v and unmarked %d times, want %+v and 0", got, unmarked, want)
+	}
+
+	if dragged != 4 || under != 7 {
+		t.Errorf("drew the zone for window %d and the mark for %d, want 4 and 7", dragged, under)
 	}
 
 	// The layout stops naming a target: the mark comes down, the zone stays.
