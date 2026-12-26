@@ -46,6 +46,6 @@
 	<true/>
 
 	<key>NSAccessibilityUsageDescription</key>
-	<string>Mimi needs Accessibility access to inspect and interact with user interface elements for keyboard-driven navigation.</string>
+	<string>Mimi needs Accessibility permission to move, resize and focus windows, and to know when they change.</string>
 </dict>
 </plist>

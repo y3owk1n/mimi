@@ -158,10 +158,9 @@ int MimiShowAccessibilityPermissionStartupAlert(void) {
 			while (MimiCheckAccessibilityPermissions() != 1) {
 				NSAlert *alert = [[NSAlert alloc] init];
 				alert.messageText = @"Accessibility Permission Needed";
-				alert.informativeText = [@"Mimi needs Accessibility permission to receive window focus and title "
-				                         @"change events. " stringByAppendingString:steps];
+				alert.informativeText = [@"Mimi needs Accessibility permission to move, resize and focus windows, "
+				                         @"and to know when they change.\n\n" stringByAppendingString:steps];
 				alert.alertStyle = NSAlertStyleWarning;
-				alert.icon = [NSImage imageNamed:NSImageNameCaution];
 
 				[alert addButtonWithTitle:@"Request Permission"];
 				[alert addButtonWithTitle:@"Granted, Start Mimi"];
