@@ -156,6 +156,23 @@ CFArrayRef MimiCopyRealWindowsOnSpaces(CFArrayRef spaceIDs, CFArrayRef *radii) {
 	return CFBridgingRetain(real);
 }
 
+double MimiWindowRadius(uint32_t number) {
+	double radius = -1;
+	@autoreleasepool {
+		CFTypeRef query = SLSWindowQueryWindows(SLSMainConnectionID(), (__bridge CFArrayRef) @[ @(number) ], 1);
+		if (!query)
+			return radius;
+		CFTypeRef iterator = SLSWindowQueryResultCopyWindows(query);
+		if (iterator) {
+			if (SLSWindowIteratorAdvance(iterator))
+				radius = mimiIteratorRadius(iterator);
+			CFRelease(iterator);
+		}
+		CFRelease(query);
+	}
+	return radius;
+}
+
 uint32_t *MimiCopyRealWindowNumbersOnSpace(uint64_t sid, int *count) {
 	*count = 0;
 	@autoreleasepool {

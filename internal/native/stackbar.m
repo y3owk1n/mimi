@@ -1,5 +1,7 @@
 #import "stackbar.h"
 
+#import "mimi.h"
+
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 
@@ -108,8 +110,8 @@ static NSWindow *mimiStackbarWindow(void) {
 	return stack;
 }
 
-/// The corner radius to follow: the window in front's own, as the border
-/// under it already reads from the window server, or the style's.
+/// The corner radius to follow: the one mimi's border draws on the window in
+/// front, else the style's, else the window's own.
 static double mimiStackbarRadius(uint32_t front, MimiStackbarStyle style) {
 	double width = 0;
 	double radius = 0;
@@ -117,7 +119,11 @@ static double mimiStackbarRadius(uint32_t front, MimiStackbarStyle style) {
 	if (MimiBorderRing(front, &width, &radius, &color) && radius >= 0) {
 		return radius;
 	}
-	return style.radius >= 0 ? style.radius : kMimiStackbarFallbackRadius;
+	if (style.radius >= 0) {
+		return style.radius;
+	}
+	radius = MimiWindowRadius(front);
+	return radius >= 0 ? radius : kMimiStackbarFallbackRadius;
 }
 
 /// One part of the way from the nearest card to the furthest, so a deep deck

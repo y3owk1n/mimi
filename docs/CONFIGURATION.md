@@ -396,7 +396,7 @@ far_color = "#30636366"
 | `enabled` | `false` | Draw the stacks a layout names |
 | `step` | `10` | How much of each window behind shows above the one in front, in points, up to 40 |
 | `taper` | `6` | How much narrower each window behind is drawn, on either side, in points, up to 40. `0` draws every card as wide as the window |
-| `radius` | `-1` | The corner radius of the cards, in points. `-1` uses 10, and `0` is square. Cards behind a window with a mimi border follow the border's corners instead |
+| `radius` | `-1` | The corner radius of the cards, in points. `-1` follows each window's own corner. Before macOS 26 it uses 10. `0` is square. Cards behind a window with a mimi border follow the border's corners instead |
 | `color` | `#b0636366` | The card nearest the window in front |
 | `far_color` | `#30636366` | The furthest card, so a deep stack fades away |
 
