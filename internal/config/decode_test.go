@@ -313,6 +313,21 @@ radius = 0
 	}
 }
 
+func TestLoad_BlursTheDropzoneUnlessTurnedOff(t *testing.T) {
+	t.Parallel()
+
+	for text, want := range map[string]bool{"": true, "[tiling.dropzone]\nblur = false\n": false} {
+		cfg, err := Load(writeConfig(t, text))
+		if err != nil {
+			t.Fatalf("Load(%q) error = %v, want nil", text, err)
+		}
+
+		if got := cfg.Tiling.Dropzone.Blur; got != want {
+			t.Errorf("tiling.dropzone.blur = %v for %q, want %v", got, text, want)
+		}
+	}
+}
+
 func TestLoad_RejectsANegativeDropzoneRadiusOtherThanFollow(t *testing.T) {
 	t.Parallel()
 

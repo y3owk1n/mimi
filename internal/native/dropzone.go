@@ -7,13 +7,15 @@ import "C"
 
 // DropzoneStyle is how the drop zone is drawn: its fill, its outline and
 // how wide, and its corner radius, in points. A Radius of FollowWindowRadius
-// follows the corner of Window.
+// follows the corner of Window. The zone is drawn right behind Window, and
+// Blur blurs what is behind the zone.
 type DropzoneStyle struct {
 	Fill    Color
 	Outline Color
 	Width   float64
 	Radius  float64
 	Window  uint32
+	Blur    bool
 }
 
 // ShowDropzone shows the drop zone over a frame, in window coordinates, or
@@ -30,6 +32,7 @@ func cDropzoneStyle(style DropzoneStyle) C.MimiDropzoneStyle {
 		width:   C.double(style.Width),
 		radius:  C.double(style.Radius),
 		window:  C.uint32_t(style.Window),
+		blur:    boolToInt(style.Blur),
 	}
 }
 

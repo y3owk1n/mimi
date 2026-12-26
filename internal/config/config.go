@@ -193,6 +193,8 @@ type DropzoneConfig struct {
 	// FollowWindowRadius the zone follows the window dragged and the mark
 	// follows the window it is over.
 	Radius float64 `json:"radius" toml:"radius"`
+	// Blur blurs what is behind the zone.
+	Blur bool `json:"blur" toml:"blur"`
 	// TargetColor and TargetOutlineColor draw the mark over the window a
 	// drop would act on, when the layout names one.
 	TargetColor        string `json:"targetColor"        toml:"target_color"`

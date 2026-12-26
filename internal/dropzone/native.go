@@ -29,6 +29,7 @@ func (nativeDrawer) Show(window uint32, frame geometry.Rect, style Style) {
 		Width:   style.Width,
 		Radius:  style.Radius,
 		Window:  window,
+		Blur:    style.Blur,
 	}, frame.X, frame.Y, frame.W, frame.H)
 }
 

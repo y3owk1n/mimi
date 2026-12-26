@@ -227,6 +227,7 @@ color = "#30accent"        # the zone's fill, #rrggbb, #aarrggbb or the accent c
 outline_color = "accent"   # its outline
 outline_width = 2          # points, up to 32. 0 draws no outline
 radius = -1                # corner radius in points. -1 follows the window, 0 is square
+blur = true                # blur what is behind the zone
 target_color = "#30f5a623"         # the mark over the window a drop acts on
 target_outline_color = "#f5a623"   # its outline
 ```
@@ -363,7 +364,10 @@ when an animation looks rough.
 
 With `[tiling.dropzone]` enabled and `relayout_on_drag` on, dragging a tiled
 window shows where the layout would put it if you let go. The zone is a
-translucent rounded frame that moves ahead of the drag as the answer changes.
+translucent rounded frame, right behind the window you drag, that moves ahead
+of the drag as the answer changes. It fades in and out, and blurs what is
+behind it. `blur = false` turns the blur off, and so does Reduce Transparency
+in System Settings.
 While the button is down, mimi runs the layout the same way the drop will,
 with a `window_move` or `window_resize` event naming the window, at most once
 every 40 ms. It draws the frame the layout returns for that window. Nothing is
