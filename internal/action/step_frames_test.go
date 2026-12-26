@@ -489,6 +489,65 @@ func TestExecutor_ApplyFrames_DoesNotWaitForAStalledStep(t *testing.T) {
 	}
 }
 
+// While one window's step is stalled, a later apply can send another window of
+// the same application back to where it is. The stalled worker must not write
+// the movement that apply ended.
+func TestExecutor_ApplyFrames_DropsAMovementEndedDuringAStalledStep(t *testing.T) {
+	t.Parallel()
+
+	desktop := newSteppingDesktop()
+	desktop.writing = 200 * time.Millisecond
+	desktop.windows[1].pid = desktop.windows[0].pid
+
+	animation := action.Animation{DurationMS: 50, Easing: linearEasing}
+	executor := action.NewExecutor(desktop)
+
+	away := make([]action.WindowFrame, 0, len(desktop.windows))
+	home := make([]action.WindowFrame, 0, len(desktop.windows))
+
+	for _, window := range desktop.windows {
+		frame := action.Frame{
+			X:      window.frame.X,
+			Y:      window.frame.Y,
+			Width:  window.frame.W,
+			Height: window.frame.H,
+		}
+		home = append(home, action.WindowFrame{Number: window.number, Frame: frame})
+
+		frame.X += 300
+		away = append(away, action.WindowFrame{Number: window.number, Frame: frame})
+	}
+
+	err := executor.ExecuteCommand(animatedApplyFramesCommand(&animation, away...))
+	if err != nil {
+		t.Fatalf("first apply_frames error = %v", err)
+	}
+
+	// Either window can be written first.
+	deadline := time.Now().Add(time.Second)
+	for len(desktop.stepsOf(desktop.windows[0].id))+
+		len(desktop.stepsOf(desktop.windows[1].id)) == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("no window set off")
+		}
+
+		time.Sleep(time.Millisecond)
+	}
+
+	err = executor.ExecuteCommand(animatedApplyFramesCommand(&animation, home...))
+	if err != nil {
+		t.Fatalf("second apply_frames error = %v", err)
+	}
+
+	desktop.waitLanded(t, 1)
+
+	for index, entry := range home {
+		if got := desktop.frameOf(index); got != rectOf(entry.Frame) {
+			t.Errorf("window %d landed at %+v, want %+v", entry.Number, got, rectOf(entry.Frame))
+		}
+	}
+}
+
 // A frame placed at once ends the animation the window was on, which would
 // otherwise carry it back to the earlier frame. The write is slower than a
 // step, so the animation's end falls inside it, and the enhanced interface has

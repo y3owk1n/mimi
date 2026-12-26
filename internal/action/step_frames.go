@@ -381,21 +381,23 @@ func (w *appWorker) step(windowID WindowID, window *stepping, report *StepReport
 		frame = between(window.start, window.finish, ease(window.easing, progress))
 	}
 
-	// last is set before the write, so a window sent elsewhere during it
-	// sets off from the frame the application is about to apply.
-	w.mu.Lock()
-	written := frame == window.last
-	window.last = frame
-	w.mu.Unlock()
+	last, held := w.claim(windowID, window, frame)
+	if !held {
+		return
+	}
 
-	if !written {
+	if last != frame {
 		err := w.write(windowID, frame, report)
-
 		// An application too slow to answer a step still applies it once it
 		// answers. The worker writes the finish after it, so the window ends
 		// at its finish, not where it stalled. It does so even when the
 		// failed step was the finish.
-		if err != nil && w.holds(windowID, window) {
+		if err != nil {
+			_, held = w.claim(windowID, window, window.finish)
+			if !held {
+				return
+			}
+
 			err = w.write(windowID, window.finish, report)
 			// The client got its answer when the windows started moving, so a
 			// failed step shows up nowhere else.
@@ -417,13 +419,26 @@ func (w *appWorker) step(windowID WindowID, window *stepping, report *StepReport
 	}
 }
 
-// holds reports whether window is still where windowID is going, rather than
-// replaced by a later send.
-func (w *appWorker) holds(windowID WindowID, window *stepping) bool {
+// claim records frame as the last one written, before the write, and returns
+// the one before it. A send during the write then sets the window off from the
+// frame the application is about to apply. It reports false when a send has
+// already replaced or ended the movement. The caller then writes nothing.
+func (w *appWorker) claim(
+	windowID WindowID,
+	window *stepping,
+	frame geometry.Rect,
+) (geometry.Rect, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 
-	return w.moving[windowID] == window
+	if w.moving[windowID] != window {
+		return geometry.Rect{}, false
+	}
+
+	last := window.last
+	window.last = frame
+
+	return last, true
 }
 
 // write writes one frame and counts it in report.

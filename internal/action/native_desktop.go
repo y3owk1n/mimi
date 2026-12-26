@@ -26,8 +26,8 @@ import (
 // release, a native reference.
 type nativeDesktop struct {
 	// mu is held for writing while the window set changes, and for reading
-	// around every use of a window in it, so frames can be written to
-	// several windows at once.
+	// while a window is looked up in it. A call into an application runs on a
+	// reference of its own, and does not hold mu.
 	mu      sync.RWMutex
 	lastID  WindowID
 	windows map[WindowID]*native.Element
@@ -41,8 +41,8 @@ type nativeDesktop struct {
 	knownAt time.Time
 	// frames is the frame each window was last read at or written to,
 	// as the application reported it, for the windows of the last
-	// enumeration. framesMu covers it: frames are written to several
-	// windows at once under mu's read lock. It covers titles and asking too.
+	// enumeration. framesMu covers it, since frames are written to several
+	// windows at once. It covers titles and asking too.
 	framesMu sync.Mutex
 	frames   map[WindowID]geometry.Rect
 	// titles is the last title each window's application gave for it.
@@ -624,24 +624,31 @@ func (d *nativeDesktop) RefreshWorkspaceTitle() {
 	systray.RefreshWorkspaceTitle()
 }
 
-// withWindow runs apply against the reference behind windowID, holding the lock
-// for as long as apply does — which is what stops a later lookup releasing the
-// reference out from under it.
+// withWindow runs apply on its own reference to the window behind windowID,
+// because a later lookup can release the desktop's reference. It does not hold
+// mu while apply runs, so an application slow to answer blocks no other call.
 func (d *nativeDesktop) withWindow(
 	windowID WindowID,
 	apply func(*native.Element) error,
 ) error {
 	d.mu.RLock()
-	defer d.mu.RUnlock()
 
-	element, ok := d.windows[windowID]
-	if !ok || element == nil {
+	element := d.windows[windowID]
+	if element != nil {
+		element = element.Retain()
+	}
+
+	d.mu.RUnlock()
+
+	if element == nil {
 		return derrors.Newf(
 			derrors.CodeAccessibilityFailed,
 			"window %d is no longer available",
 			uint64(windowID),
 		)
 	}
+
+	defer element.Release()
 
 	return apply(element)
 }
@@ -741,11 +748,17 @@ func (d *nativeDesktop) keepTitle(windowID WindowID, pid int, title string, answ
 	}
 }
 
-func (d *nativeDesktop) rememberFrame(id WindowID, frame geometry.Rect) {
+// rememberFrame keeps the frame when the desktop still holds the window.
+func (d *nativeDesktop) rememberFrame(windowID WindowID, frame geometry.Rect) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
 	d.framesMu.Lock()
 	defer d.framesMu.Unlock()
 
-	d.frames[id] = frame
+	if _, held := d.windows[windowID]; held {
+		d.frames[windowID] = frame
+	}
 }
 
 // atSize reports whether the window already has the size of frame, so
@@ -789,8 +802,8 @@ func (d *nativeDesktop) listedWindow(element *native.Element) (native.ListedWind
 		return native.ListedWindow{}, false
 	}
 
-	d.framesMu.Lock()
-	defer d.framesMu.Unlock()
+	d.mu.RLock()
+	defer d.mu.RUnlock()
 
 	window, ok := d.listed[number]
 
