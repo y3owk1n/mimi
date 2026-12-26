@@ -70,9 +70,11 @@ Each action builds its command through a constructor in `internal/action` (`NewF
 ### Queries
 
 `mimi query` reads the desktop through the same seam and prints one line of
-JSON. Queries run on the direct path only. A read has no side effect that
-needs ordering against the daemon's actions, so sending it over the socket
-would need a wire change for no gain.
+JSON. A running daemon answers it, because connecting to the window server is
+most of what a query costs in a new process. The daemon answers off the action
+worker, so a layout can run a query while the worker waits for that layout. It
+releases the window references it took once it has answered. The CLI reads the desktop itself when the
+daemon gives no answer.
 
 ### Tiling runs the user's program
 

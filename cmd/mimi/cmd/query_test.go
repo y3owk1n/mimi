@@ -3,6 +3,8 @@ package cmd
 
 import (
 	"bytes"
+	"encoding/json"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/y3owk1n/mimi/internal/action"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
+	"github.com/y3owk1n/mimi/internal/ipc"
 )
 
 const (
@@ -148,7 +151,7 @@ func TestQueryHelp_ListsEverySubcommandByName(t *testing.T) {
 		listed = append(listed, strings.Fields(line)[0])
 	}
 
-	subs := newQueryCmd().Commands()
+	subs := newQueryCmd(&cliState{}).Commands()
 
 	want := make([]string, 0, len(subs))
 	for _, sub := range subs {
@@ -175,5 +178,82 @@ func TestQueryCommands_TakeNoArguments(t *testing.T) {
 				t.Fatalf("mimi query %s extra reported success, want an argument error", name)
 			}
 		})
+	}
+}
+
+// queryWith runs a space query that reads index 1 in this process, against a
+// daemon that answers with handle, or against none when handle is nil.
+func queryWith(
+	t *testing.T,
+	handle func(cmd action.Command) (json.RawMessage, error),
+) string {
+	t.Helper()
+
+	socketPath := filepath.Join(shortSocketDir(t), "mimi.sock")
+
+	if handle != nil {
+		server := ipc.NewServer(socketPath)
+		server.HandleDirect(action.NameQuery, handle)
+
+		ctx := t.Context()
+
+		t.Cleanup(server.Shutdown)
+
+		go func() { _ = server.Run(ctx) }()
+
+		waitForSocket(t, socketPath)
+	}
+
+	var stdout bytes.Buffer
+
+	cobraCmd := &cobra.Command{}
+	cobraCmd.SetOut(&stdout)
+
+	state := &cliState{configPath: tilingConfigWith(t, socketPath, "exit 7")}
+
+	err := runQuery(state, cobraCmd, action.QueryKindSpace, func() (action.SpaceInfo, error) {
+		return action.SpaceInfo{Index: 1, Count: 5}, nil
+	})
+	if err != nil {
+		t.Fatalf("runQuery() error = %v, want nil", err)
+	}
+
+	return stdout.String()
+}
+
+func TestRunQuery_PrintsTheDaemonsAnswer(t *testing.T) {
+	t.Parallel()
+
+	got := queryWith(t, func(cmd action.Command) (json.RawMessage, error) {
+		if cmd.Query.Kind != action.QueryKindSpace {
+			t.Errorf("daemon was asked for %q, want %q", cmd.Query.Kind, action.QueryKindSpace)
+		}
+
+		return json.RawMessage(`{"index":2,"count":5}`), nil
+	})
+
+	if want := `{"index":2,"count":5}` + "\n"; got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+}
+
+// TestRunQuery_ReadsTheDesktopItselfWithoutAnAnswer covers no daemon and one
+// that refuses, as a daemon from before queries went to it does. A script gets
+// its answer either way.
+func TestRunQuery_ReadsTheDesktopItselfWithoutAnAnswer(t *testing.T) {
+	t.Parallel()
+
+	refuse := func(action.Command) (json.RawMessage, error) {
+		return nil, derrors.New(derrors.CodeInvalidInput, "unknown action")
+	}
+
+	want := `{"index":1,"count":5}` + "\n"
+
+	if got := queryWith(t, nil); got != want {
+		t.Errorf("without a daemon, stdout = %q, want %q", got, want)
+	}
+
+	if got := queryWith(t, refuse); got != want {
+		t.Errorf("with a daemon that refuses, stdout = %q, want %q", got, want)
 	}
 }

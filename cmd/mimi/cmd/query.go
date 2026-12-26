@@ -7,22 +7,22 @@ import (
 
 	"github.com/y3owk1n/mimi/internal/action"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
+	"github.com/y3owk1n/mimi/internal/ipc"
 )
 
 // newQueryCmd builds the command tree that reports desktop state.
 //
-// Queries take no cliState: they never route through the daemon, so the
-// socket path is nothing they need. A running daemon serializes the actions
-// it performs; a read has nothing to serialize with, and routing it over the
-// socket would buy a wire change and nothing else.
-func newQueryCmd() *cobra.Command {
+// A running daemon answers a query, because it is already connected to the
+// window server and connecting is most of what a query costs in a new process.
+func newQueryCmd(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "query",
 		Short: "Report desktop state as JSON",
 		Long: `Report what the desktop looks like right now, as one line of JSON on stdout.
 
-Queries only read. They never move focus, a window, or a space, and they run
-in this process whether or not the daemon is running.
+Queries only read. They never move focus, a window, or a space. A running
+daemon answers them, which is faster. Without a daemon, this process reads the
+desktop itself.
 
 Available subcommands:
   space     the active Mission Control space and how many there are
@@ -53,18 +53,18 @@ Examples:
 		},
 	}
 
-	cmd.AddCommand(buildQuerySpaceCommand())
-	cmd.AddCommand(buildQuerySpacesCommand())
-	cmd.AddCommand(buildQueryWindowCommand())
-	cmd.AddCommand(buildQueryWindowsCommand())
-	cmd.AddCommand(buildQueryMinimizedCommand())
-	cmd.AddCommand(buildQueryDisplaysCommand())
-	cmd.AddCommand(buildQueryMarginsCommand())
+	cmd.AddCommand(buildQuerySpaceCommand(state))
+	cmd.AddCommand(buildQuerySpacesCommand(state))
+	cmd.AddCommand(buildQueryWindowCommand(state))
+	cmd.AddCommand(buildQueryWindowsCommand(state))
+	cmd.AddCommand(buildQueryMinimizedCommand(state))
+	cmd.AddCommand(buildQueryDisplaysCommand(state))
+	cmd.AddCommand(buildQueryMarginsCommand(state))
 
 	return cmd
 }
 
-func buildQueryMarginsCommand() *cobra.Command {
+func buildQueryMarginsCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "margins",
 		Short: "Report the system tiled-window margins setting",
@@ -77,12 +77,12 @@ layout defaults its gap to. "size" is in points. Accessibility permission is
 not needed.`,
 		Args: cobra.NoArgs,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return answerQuery(cobraCmd, action.QueryMargins)
+			return runQuery(state, cobraCmd, action.QueryKindMargins, action.QueryMargins)
 		},
 	}
 }
 
-func buildQueryWindowsCommand() *cobra.Command {
+func buildQueryWindowsCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "windows",
 		Short: "List every focusable window on the active space with its frame",
@@ -104,12 +104,12 @@ them. A window whose frame cannot be read is left out. Accessibility
 permission is required.`,
 		Args: cobra.NoArgs,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return answerQuery(cobraCmd, action.QueryWindows)
+			return runQuery(state, cobraCmd, action.QueryKindWindows, action.QueryWindows)
 		},
 	}
 }
 
-func buildQueryMinimizedCommand() *cobra.Command {
+func buildQueryMinimizedCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "minimized",
 		Short: "List every window in the Dock",
@@ -124,12 +124,12 @@ since a minimized window belongs to none. Accessibility permission is
 required.`,
 		Args: cobra.NoArgs,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return answerQuery(cobraCmd, action.QueryMinimized)
+			return runQuery(state, cobraCmd, action.QueryKindMinimized, action.QueryMinimized)
 		},
 	}
 }
 
-func buildQueryDisplaysCommand() *cobra.Command {
+func buildQueryDisplaysCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "displays",
 		Short: "List every connected display with its frames",
@@ -146,12 +146,12 @@ to "mimi action apply_frames" as it is. Accessibility permission is not
 needed.`,
 		Args: cobra.NoArgs,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return answerQuery(cobraCmd, action.QueryDisplays)
+			return runQuery(state, cobraCmd, action.QueryKindDisplays, action.QueryDisplays)
 		},
 	}
 }
 
-func buildQuerySpaceCommand() *cobra.Command {
+func buildQuerySpaceCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "space",
 		Short: "Report the active Mission Control space and the space count",
@@ -165,12 +165,12 @@ is how many spaces there are across every connected display. Accessibility
 permission is not needed.`,
 		Args: cobra.NoArgs,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return answerQuery(cobraCmd, action.QuerySpace)
+			return runQuery(state, cobraCmd, action.QueryKindSpace, action.QuerySpace)
 		},
 	}
 }
 
-func buildQuerySpacesCommand() *cobra.Command {
+func buildQuerySpacesCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "spaces",
 		Short: "List every Mission Control space with its display and windows",
@@ -190,12 +190,12 @@ marks the space in front on its display, and "focused" is the index into
 to back. Accessibility permission is not needed.`,
 		Args: cobra.NoArgs,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return answerQuery(cobraCmd, action.QuerySpaces)
+			return runQuery(state, cobraCmd, action.QueryKindSpaces, action.QuerySpaces)
 		},
 	}
 }
 
-func buildQueryWindowCommand() *cobra.Command {
+func buildQueryWindowCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "window",
 		Short: "Report the frontmost window with its owner, frame, space, and display",
@@ -214,9 +214,29 @@ top-left corner of the primary display and y grows downward, which is what
 is required.`,
 		Args: cobra.NoArgs,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			return answerQuery(cobraCmd, action.QueryWindow)
+			return runQuery(state, cobraCmd, action.QueryKindWindow, action.QueryWindow)
 		},
 	}
+}
+
+// runQuery prints the daemon's answer to a query. When the daemon gives none,
+// it drops the daemon's error and reads the desktop in this process, which may
+// still be able to answer. With -v it does not ask the daemon, which would
+// write the debug logs to its own log.
+func runQuery[T any](
+	state *cliState,
+	cobraCmd *cobra.Command,
+	kind action.QueryKind,
+	query func() (T, error),
+) error {
+	if !state.verbose {
+		data, err := ipc.Query(ipc.ResolveSocketPath(state.configPath), kind)
+		if err == nil {
+			return answerQuery(cobraCmd, func() (json.RawMessage, error) { return data, nil })
+		}
+	}
+
+	return answerQuery(cobraCmd, query)
 }
 
 // answerQuery runs one query and prints its answer as a single line of JSON

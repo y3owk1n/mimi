@@ -18,6 +18,10 @@ import (
 
 const dialTimeout = 100 * time.Millisecond
 
+// queryTimeout leaves room for the 1.5 s macOS waits for each frozen
+// application.
+const queryTimeout = 5 * time.Second
+
 // TryExecute sends a typed command to the daemon over the Unix socket when
 // available. The command travels as it was built, so the daemon runs the very
 // value the CLI validated. Returns CodeDaemonUnavailable when the daemon is
@@ -45,6 +49,29 @@ func TryExecuteData(socketPath string, cmd action.Command) (json.RawMessage, err
 	defer func() { _ = conn.Close() }()
 
 	resp, err := roundTrip(conn, bufio.NewReader(conn), cmd)
+	if err != nil {
+		return nil, err
+	}
+
+	return resp.Data, nil
+}
+
+// Query asks the daemon for one query's answer and gives up after
+// queryTimeout, since the CLI can read the desktop itself.
+func Query(socketPath string, kind action.QueryKind) (json.RawMessage, error) {
+	conn, err := dial(context.Background(), socketPath)
+	if err != nil {
+		return nil, err
+	}
+
+	defer func() { _ = conn.Close() }()
+
+	err = conn.SetDeadline(time.Now().Add(queryTimeout))
+	if err != nil {
+		return nil, derrors.Wrapf(err, derrors.CodeIPCFailed, "setting the query deadline")
+	}
+
+	resp, err := roundTrip(conn, bufio.NewReader(conn), action.NewQueryCommand(kind))
 	if err != nil {
 		return nil, err
 	}

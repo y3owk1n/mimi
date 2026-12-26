@@ -246,6 +246,13 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 				`"frame":{"x":0,"y":25,"width":960,"height":1055}}]}}}`,
 		},
 		{
+			name: "mimi query spaces",
+			build: func() (action.Command, error) {
+				return action.NewQueryCommand(action.QueryKindSpaces), nil
+			},
+			want: `{"version":10,"command":{"name":"query","query":{"kind":"spaces"}}}`,
+		},
+		{
 			name: "mimi tiling cmd swap left",
 			build: func() (action.Command, error) {
 				return action.NewTilingCommand(action.TilingCommand, "swap", []string{"left"})
