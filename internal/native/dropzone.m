@@ -175,9 +175,14 @@ void MimiDropzoneShow(const MimiDropzoneStyle *style, double x, double y, double
 		double radius = mimiDropzoneRadius(&copy);
 		mimiDropzoneMoveBlur(&copy, radius, frame, slide);
 		mimiDropzoneStyleLayer(gShape, &copy, radius, frame, slide);
+		// The dragged window can change while the zone is up.
+		static uint32_t behind;
+		if (!shown || copy.window != behind) {
+			[zone orderWindow:NSWindowBelow relativeTo:copy.window];
+			behind = copy.window;
+		}
 		if (!shown) {
 			gUp = YES;
-			[zone orderWindow:NSWindowBelow relativeTo:copy.window];
 			mimiDropzoneFadeTo(1, nil);
 		}
 	});
