@@ -4,6 +4,7 @@
 
 #import <ApplicationServices/ApplicationServices.h>
 #import <Cocoa/Cocoa.h>
+#import <dlfcn.h>
 
 static int MimiRunOnMainThreadSync(int (^block)(void)) {
 	if ([NSThread isMainThread]) {
@@ -82,9 +83,21 @@ static void MimiShowRestartRequiredAlert(NSString *permission) {
 	MimiPresentAlert(alert);
 }
 
+// MimiCheckAccessibilityPermissions reports whether mimi may control every
+// app. Since macOS 27.3 AXIsProcessTrusted is also true when the user allowed
+// only some apps, so ask about all of them there. The constants are looked up
+// at runtime because older SDKs do not declare them.
 int MimiCheckAccessibilityPermissions(void) {
-	Boolean trusted = AXIsProcessTrusted();
-	return trusted ? 1 : 0;
+	@autoreleasepool {
+		CFStringRef *target = (CFStringRef *)dlsym(RTLD_DEFAULT, "kAXTrustedCheckOptionTargetBundleIdentifier");
+		CFStringRef *allApps = (CFStringRef *)dlsym(RTLD_DEFAULT, "kAXTrustedCheckTargetAllApplications");
+		if (!target || !allApps) {
+			return AXIsProcessTrusted() ? 1 : 0;
+		}
+
+		NSDictionary *options = @{(__bridge id)(*target) : (__bridge id)(*allApps)};
+		return AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options) ? 1 : 0;
+	}
 }
 
 // macOS 27.3 shows no Accessibility prompt.
@@ -102,19 +115,17 @@ static void MimiOpenAccessibilitySettings(void) {
 	}
 }
 
-static int MimiRequestAccessibilityPermissions(void) {
+static void MimiRequestAccessibilityPermissions(void) {
 	@autoreleasepool {
 		MimiResetPermissionDecision(@"Accessibility");
 
 		// On macOS 27.3 the request shows no dialog, but it still lists mimi
 		// under Recently Requested. Open the pane where the user adds it.
 		NSDictionary *options = @{(__bridge id)kAXTrustedCheckOptionPrompt : @YES};
-		Boolean trusted = AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
-		if (!trusted && MimiPermissionPromptRemoved()) {
+		AXIsProcessTrustedWithOptions((__bridge CFDictionaryRef)options);
+		if (MimiPermissionPromptRemoved() && !MimiCheckAccessibilityPermissions()) {
 			MimiOpenAccessibilitySettings();
 		}
-
-		return trusted ? 1 : 0;
 	}
 }
 

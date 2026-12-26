@@ -42,7 +42,8 @@ type CheckResult struct {
 	AccessibilityMsg string
 }
 
-// Check verifies macOS accessibility permissions.
+// Check verifies that mimi may control every app through Accessibility. On
+// macOS 27.3 a grant for chosen apps only does not count.
 func Check() CheckResult {
 	trusted := C.MimiCheckAccessibilityPermissions() != 0
 	res := CheckResult{Accessibility: trusted}
@@ -53,6 +54,7 @@ func Check() CheckResult {
     System Settings -> Privacy & Security -> Accessibility -> enable "mimi"
     On macOS 27.3 the list is System & App Protection Override. Click +,
     pick mimi under Recently Requested, then Override System Protections.
+    Choose Apps is not enough.
 
   After granting, restart mimi (or re-run the action command).
   Window events (on_window_focus, on_window_title_change, etc.) and
