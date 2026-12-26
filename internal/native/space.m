@@ -397,7 +397,10 @@ static const int kMimiCGEventGestureZoomDeltaY = 138;         // kCGEventGesture
 static const int kMimiCGEventSourceUnixProcessIDAlias = 169;  // kCGEventSourceUnixProcessIDAlias
 static const double kMimiDockSwipeAugmentedZoomDeltaY = 3.0;  // empirically required
 static const double kMimiDockSwipeAugmentedPositionX = 0.1;   // empirically required
-static const double kMimiDockSwipeVelocity = 9999.0;          // high enough to skip the animation
+// This is the smallest progress the payload's 16.16 fixed-point field holds.
+// At 1.0 the Dock draws one frame of the slide before it shows the new space.
+static const double kMimiDockSwipeAugmentedProgress = 0.000016;
+static const double kMimiDockSwipeVelocity = 9999.0;  // high enough to skip the animation
 
 /// Return the 1-based index of a space among its display's spaces, or 0 when
 /// no display holds it. display receives that display's position in the
@@ -474,7 +477,7 @@ static CGEventRef mimiCreateAugmentedDockSwipeEvent(int phase, double rawSign) {
 	CGEventSetIntegerValueField(event, kMimiCGEventGesturePhase, phase);
 	CGEventSetIntegerValueField(event, kMimiCGEventGesturePhaseAlias, phase);
 
-	CGEventSetDoubleValueField(event, kMimiCGEventGestureSwipeProgress, rawSign);
+	CGEventSetDoubleValueField(event, kMimiCGEventGestureSwipeProgress, rawSign * kMimiDockSwipeAugmentedProgress);
 	CGEventSetDoubleValueField(event, kMimiCGEventGestureSwipePositionX, kMimiDockSwipeAugmentedPositionX);
 	CGEventSetDoubleValueField(event, kMimiCGEventGestureZoomDeltaY, kMimiDockSwipeAugmentedZoomDeltaY);
 	CGEventSetDoubleValueField(event, kMimiCGEventSourceUnixProcessIDAlias, (double)mach_absolute_time());
