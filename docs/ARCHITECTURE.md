@@ -131,7 +131,7 @@ NSWorkspace + AX observers (workspace.m, axobserver.m)
 ### Observers
 
 - App lifecycle: `NSWorkspace` app notifications (activate, deactivate, launch, quit, hide, unhide). They feed app hooks and attach or detach the per-process AX observers, so they run when app or window hooks are configured.
-- AX window events: focus, title change, create, close, move, resize, minimize, unminimize. The router debounces moves and resizes.
+- AX window events: focus, title change, create, close, move, resize, minimize, unminimize. The router debounces moves and resizes. The native code asks the application for the window's title, number and position before it reports an event. Each application has its own serial queue for this, so an application that is slow to answer delays only its own events.
 - Space changes: `NSWorkspaceActiveSpaceDidChangeNotification`, observed when `on_workspace_changed` hooks are configured or tiling is enabled.
 
 ### Event bus

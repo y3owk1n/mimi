@@ -15,6 +15,12 @@ extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *out);
 @property AXObserverRef observer;
 @property AXUIElementRef appElement;
 @property pid_t pid;
+// The serial queue that reads the application's events. Reading an event
+// calls into the application several times, and each call can take over a
+// second when the application is busy. Each application has its own queue,
+// so a busy one delays only its own events. Only code on this queue uses
+// knownRealWindows and lastFocused.
+@property dispatch_queue_t queue;
 // Every AXUIElementRef that has passed the strict create filter
 // (AXWindow role, parent == app element, has close button), mapped to
 // the window's number as a CFNumber, read while the window was open.
@@ -44,6 +50,12 @@ extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *out);
 @implementation AXEntry
 
 - (void)dealloc {
+	if (_observer) {
+		CFRelease(_observer);
+	}
+	if (_appElement) {
+		CFRelease(_appElement);
+	}
 	if (_knownRealWindows) {
 		CFRelease(_knownRealWindows);
 	}
@@ -54,20 +66,8 @@ extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *out);
 
 @end
 
+// Callbacks, installs and removals use gEntries on the observers' run loop.
 static NSMutableDictionary<NSNumber *, AXEntry *> *gEntries;
-
-// axRealWindowEntry returns the pid's AXEntry when the element passes the
-// full real-window check, and nil otherwise (untracked pid, or a transient
-// AXWindow-role element). Shared guard for the create, title-change, and
-// resize paths.
-static AXEntry *axRealWindowEntry(pid_t pid, AXUIElementRef element) {
-	AXEntry *entry = gEntries[@(pid)];
-	if (!entry || !MimiAXIsRealWindow(element, entry.appElement)) {
-		return nil;
-	}
-
-	return entry;
-}
 
 // axWindowCenter reads the window's center into *x and *y, and reports
 // whether it could. Two attribute reads, like the title read below.
@@ -111,9 +111,6 @@ static CGWindowID axWindowNumber(AXUIElementRef element) {
 // axRememberWindow records element in knownRealWindows with its number. A
 // window already recorded keeps the number it had when this read finds none.
 static void axRememberWindow(AXEntry *entry, AXUIElementRef element) {
-	if (!entry.knownRealWindows) {
-		return;
-	}
 	int64_t number = axWindowNumber(element);
 	if (number == 0 && CFDictionaryContainsKey(entry.knownRealWindows, element)) {
 		return;
@@ -156,11 +153,7 @@ static void dispatchAXEventNumbered(int kind, pid_t pid, AXUIElementRef element,
 }
 
 // axRememberedNumber is the number knownRealWindows holds for element, or 0.
-static CGWindowID axRememberedNumber(pid_t pid, AXUIElementRef element) {
-	AXEntry *entry = gEntries[@(pid)];
-	if (!entry || !entry.knownRealWindows) {
-		return 0;
-	}
+static CGWindowID axRememberedNumber(AXEntry *entry, AXUIElementRef element) {
 	CFNumberRef remembered = CFDictionaryGetValue(entry.knownRealWindows, element);
 	int64_t number = 0;
 	if (remembered) {
@@ -172,17 +165,17 @@ static CGWindowID axRememberedNumber(pid_t pid, AXUIElementRef element) {
 // dispatchAXEvent reports element with its number. A closing window may no
 // longer report one, and then the event carries the number remembered
 // while it was open.
-static void dispatchAXEvent(int kind, pid_t pid, AXUIElementRef element) {
+static void dispatchAXEvent(int kind, AXEntry *entry, AXUIElementRef element) {
 	CGWindowID number = axWindowNumber(element);
 	if (number == 0) {
-		number = axRememberedNumber(pid, element);
+		number = axRememberedNumber(entry, element);
 	}
-	dispatchAXEventNumbered(kind, pid, element, number);
+	dispatchAXEventNumbered(kind, entry.pid, element, number);
 }
 
 // axDispatchFocus dispatches window_focus for element unless the last one
 // dispatched for this application named the same window.
-static void axDispatchFocus(AXEntry *entry, pid_t pid, AXUIElementRef element) {
+static void axDispatchFocus(AXEntry *entry, AXUIElementRef element) {
 	if (entry.lastFocused) {
 		if (CFEqual(entry.lastFocused, element)) {
 			return;
@@ -190,13 +183,13 @@ static void axDispatchFocus(AXEntry *entry, pid_t pid, AXUIElementRef element) {
 		CFRelease(entry.lastFocused);
 	}
 	entry.lastFocused = (AXUIElementRef)CFRetain(element);
-	dispatchAXEvent(MIMI_KIND_WINDOW_FOCUS, pid, element);
+	dispatchAXEvent(MIMI_KIND_WINDOW_FOCUS, entry, element);
 }
 
-static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon) {
+// axHandle reads the window a notification is about and dispatches its event.
+// It runs on the entry's queue.
+static void axHandle(AXEntry *entry, AXUIElementRef element, CFStringRef notification) {
 	@autoreleasepool {
-		pid_t pid = (pid_t)(intptr_t)refcon;
-
 		if (CFEqual(notification, kAXWindowCreatedNotification)) {
 			// kAXWindowCreatedNotification is documented as firing
 			// for real top-level windows, but in practice some apps
@@ -220,8 +213,7 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			// by the time the destroy notification fires, the
 			// element's role, parent, and close button are all
 			// unreadable (the element has been torn down).
-			AXEntry *entry = axRealWindowEntry(pid, element);
-			if (!entry) {
+			if (!MimiAXIsRealWindow(element, entry.appElement)) {
 				return;
 			}
 
@@ -229,7 +221,7 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			// destroy handler can fire window_closed for it (at
 			// destroy time, the element's own attributes are gone).
 			axRememberWindow(entry, element);
-			dispatchAXEvent(MIMI_KIND_WINDOW_CREATED, pid, element);
+			dispatchAXEvent(MIMI_KIND_WINDOW_CREATED, entry, element);
 
 			return;
 		}
@@ -264,15 +256,6 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			//
 			// This is the only way to get a deterministic close
 			// signal in the current macOS accessibility API.
-			AXEntry *entry = gEntries[@(pid)];
-			if (!entry) {
-				return;
-			}
-
-			if (!entry.knownRealWindows) {
-				return;
-			}
-
 			if (!CFDictionaryContainsKey(entry.knownRealWindows, element)) {
 				// Never confirmed as a real window on the create
 				// path (or already removed by an earlier destroy).
@@ -282,9 +265,9 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 
 			// The closed window no longer reports its number, so
 			// window_closed carries the one read while it was open.
-			CGWindowID number = axRememberedNumber(pid, element);
+			CGWindowID number = axRememberedNumber(entry, element);
 			CFDictionaryRemoveValue(entry.knownRealWindows, element);
-			dispatchAXEventNumbered(MIMI_KIND_WINDOW_CLOSED, pid, element, number);
+			dispatchAXEventNumbered(MIMI_KIND_WINDOW_CLOSED, entry.pid, element, number);
 
 			return;
 		}
@@ -293,11 +276,7 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			// Delivered on the app element directly when the app's
 			// focused window attribute changes. Not subject to
 			// descendant fan-out for unrelated sub-views.
-			AXEntry *entry = gEntries[@(pid)];
-			if (!entry) {
-				return;
-			}
-			axDispatchFocus(entry, pid, element);
+			axDispatchFocus(entry, element);
 
 			return;
 		}
@@ -309,8 +288,7 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			// attribute does not report the change. An ordinary focus
 			// change also posts it, right after the focused window
 			// notification, and axDispatchFocus drops that repeat.
-			AXEntry *entry = axRealWindowEntry(pid, element);
-			if (!entry) {
+			if (!MimiAXIsRealWindow(element, entry.appElement)) {
 				return;
 			}
 			// The seed leaves out a tab that was hidden when the
@@ -319,7 +297,7 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			// creation. Recording it here lets closing it fire
 			// window_closed.
 			axRememberWindow(entry, element);
-			axDispatchFocus(entry, pid, element);
+			axDispatchFocus(entry, element);
 
 			return;
 		}
@@ -329,10 +307,10 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			// filter is not enough: transient overlays like Safari's
 			// tab-hover preview popup have AXWindow role too. Apply
 			// the full real-window check.
-			if (!axRealWindowEntry(pid, element)) {
+			if (!MimiAXIsRealWindow(element, entry.appElement)) {
 				return;
 			}
-			dispatchAXEvent(MIMI_KIND_WINDOW_TITLE_CHANGE, pid, element);
+			dispatchAXEvent(MIMI_KIND_WINDOW_TITLE_CHANGE, entry, element);
 
 			return;
 		}
@@ -344,10 +322,10 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 			// cursor slides along the tab bar and resizes it per
 			// tab, which fired a window_resize hook for every tab
 			// the cursor crossed. Apply the full real-window check.
-			if (!axRealWindowEntry(pid, element)) {
+			if (!MimiAXIsRealWindow(element, entry.appElement)) {
 				return;
 			}
-			dispatchAXEvent(MIMI_KIND_WINDOW_RESIZING, pid, element);
+			dispatchAXEvent(MIMI_KIND_WINDOW_RESIZING, entry, element);
 
 			return;
 		}
@@ -355,10 +333,10 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 		if (CFEqual(notification, kAXMovedNotification)) {
 			// A drag: the same fan-out and the same overlays as a
 			// resize, so the same real-window check.
-			if (!axRealWindowEntry(pid, element)) {
+			if (!MimiAXIsRealWindow(element, entry.appElement)) {
 				return;
 			}
-			dispatchAXEvent(MIMI_KIND_WINDOW_MOVING, pid, element);
+			dispatchAXEvent(MIMI_KIND_WINDOW_MOVING, entry, element);
 
 			return;
 		}
@@ -366,23 +344,39 @@ static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringR
 		if (CFEqual(notification, kAXWindowMiniaturizedNotification)) {
 			// Delivered on the window itself. The same real-window
 			// check as the others keeps sheets and overlays out.
-			if (!axRealWindowEntry(pid, element)) {
+			if (!MimiAXIsRealWindow(element, entry.appElement)) {
 				return;
 			}
-			dispatchAXEvent(MIMI_KIND_WINDOW_MINIMIZE, pid, element);
+			dispatchAXEvent(MIMI_KIND_WINDOW_MINIMIZE, entry, element);
 
 			return;
 		}
 
 		if (CFEqual(notification, kAXWindowDeminiaturizedNotification)) {
-			if (!axRealWindowEntry(pid, element)) {
+			if (!MimiAXIsRealWindow(element, entry.appElement)) {
 				return;
 			}
-			dispatchAXEvent(MIMI_KIND_WINDOW_UNMINIMIZE, pid, element);
+			dispatchAXEvent(MIMI_KIND_WINDOW_UNMINIMIZE, entry, element);
 
 			return;
 		}
 	}
+}
+
+// axCallback runs on the observers' run loop and hands each notification to its
+// application's queue.
+static void axCallback(AXObserverRef observer, AXUIElementRef element, CFStringRef notification, void *refcon) {
+	AXEntry *entry = gEntries[@((pid_t)(intptr_t)refcon)];
+	if (!entry) {
+		return;
+	}
+	CFRetain(element);
+	CFRetain(notification);
+	dispatch_async(entry.queue, ^{
+		axHandle(entry, element, notification);
+		CFRelease(notification);
+		CFRelease(element);
+	});
 }
 
 // axSeedKnownRealWindows records the application's real windows that are
@@ -473,7 +467,14 @@ static bool axInstallBlock(int pid) {
 	entry.pid = pid;
 	entry.knownRealWindows =
 	    CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-	axSeedKnownRealWindows(entry);
+	entry.queue = dispatch_queue_create(
+	    "mimi.axobserver",
+	    dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
+	// The seed runs before any notification. axCallback drops notifications
+	// until gEntries has the entry.
+	dispatch_async(entry.queue, ^{
+		axSeedKnownRealWindows(entry);
+	});
 	gEntries[key] = entry;
 
 	return true;
@@ -489,12 +490,8 @@ static void axRemoveBlock(int pid) {
 	if (rl) {
 		CFRunLoopRemoveSource(rl, AXObserverGetRunLoopSource(entry.observer), kCFRunLoopDefaultMode);
 	}
-	CFRelease(entry.observer);
-	CFRelease(entry.appElement);
-	if (entry.knownRealWindows) {
-		CFRelease(entry.knownRealWindows);
-		entry.knownRealWindows = NULL;
-	}
+	// Blocks already on the queue retain the entry, so their events are still
+	// dispatched.
 	[gEntries removeObjectForKey:key];
 }
 
