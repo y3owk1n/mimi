@@ -7,9 +7,8 @@ import "C"
 
 // StackbarStyle is how the windows behind the one in front are drawn: how
 // much of each shows above the one in front of it, how much narrower each is
-// on either side, the corner radius to follow when the window's own cannot be
-// read, and the colors of the nearest card and of the furthest. Sizes are in
-// points.
+// on either side, the corner radius, negative to follow the window's own, and
+// the colors of the nearest card and of the furthest. Sizes are in points.
 type StackbarStyle struct {
 	Step     float64
 	Taper    float64

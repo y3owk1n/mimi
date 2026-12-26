@@ -7,8 +7,8 @@
 
 /// How the windows behind the one in front are drawn: how much of each shows
 /// above the one in front of it, how much narrower each is on either side,
-/// the corner radius to follow when the window's own cannot be read, and the
-/// colours of the nearest card and of the furthest. Sizes are in points.
+/// the corner radius, negative to follow the window's own, and the colours of
+/// the nearest card and of the furthest. Sizes are in points.
 typedef struct {
 	double step;
 	double taper;

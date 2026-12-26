@@ -69,6 +69,9 @@ char *MimiCopyApplicationBundleID(int pid);
 /// array of each window's corner radius in points, or -1 where the window
 /// server does not say (before macOS 26). The caller releases both.
 CFArrayRef MimiCopyRealWindowsOnSpaces(CFArrayRef spaceIDs, CFArrayRef *radii);
+/// The corner radius of a window in points, or -1 when the window server
+/// does not say (before macOS 26, or no such window).
+double MimiWindowRadius(uint32_t number);
 /// Turn an application's AXEnhancedUserInterface on or off, under which some
 /// applications animate every move they are given. Returns whether it was
 /// on, or -1 when the application has no such setting.
