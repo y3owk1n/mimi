@@ -3,6 +3,7 @@
 package baseline_test
 
 import (
+	"encoding/json"
 	"syscall"
 	"testing"
 	"time"
@@ -33,7 +34,7 @@ func TestQueryWindows_AnswersWhileAnApplicationIsStalled(t *testing.T) {
 	var before action.WindowEntry
 
 	if !waitFor(launchTimeout, func() bool {
-		entry, ok := helperEntry(t, pids)
+		entry, ok := helperEntry(t, pids, action.QueryWindows)
 		// The frame changes while the window is still opening.
 		settled := entry == before
 		before = entry
@@ -70,33 +71,56 @@ func TestQueryWindows_AnswersWhileAnApplicationIsStalled(t *testing.T) {
 		t.Fatalf("could not send the stalled window on its way: %v", err)
 	}
 
+	listings := map[string]func() (action.WindowsInfo, error){
+		"in process":         action.QueryWindows,
+		"through the daemon": daemonWindows,
+	}
+
 	for until := time.Now().Add(stalledFor); time.Now().Before(until); {
-		began := time.Now()
-		after, ok := helperEntry(t, pids)
-		took := time.Since(began)
+		for name, list := range listings {
+			began := time.Now()
+			after, ok := helperEntry(t, pids, list)
+			took := time.Since(began)
 
-		if !ok {
-			t.Fatal("the stalled application's window is missing from the listing")
-		}
+			if !ok {
+				t.Fatalf("%s: the stalled application's window is missing from the listing", name)
+			}
 
-		if took > stalledQueryLimit {
-			t.Errorf("the listing took %s, want under %s", took, stalledQueryLimit)
-		}
+			if took > stalledQueryLimit {
+				t.Errorf("%s: the listing took %s, want under %s", name, took, stalledQueryLimit)
+			}
 
-		if after.Frame != before.Frame || after.Title != before.Title {
-			t.Errorf("listed frame %v and title %q, want %v and %q",
-				after.Frame, after.Title, before.Frame, before.Title)
+			if after.Frame != before.Frame || after.Title != before.Title {
+				t.Errorf("%s: listed frame %v and title %q, want %v and %q",
+					name, after.Frame, after.Title, before.Frame, before.Title)
+			}
 		}
 
 		time.Sleep(pollInterval)
 	}
 }
 
-// helperEntry is the helper's window as the windows query lists it.
-func helperEntry(t *testing.T, pids map[int]bool) (action.WindowEntry, bool) {
+// daemonWindows is the windows query as the daemon answers it.
+func daemonWindows() (action.WindowsInfo, error) {
+	var info action.WindowsInfo
+
+	answer, err := action.AnswerQuery(action.QueryKindWindows)
+	if err != nil {
+		return info, err
+	}
+
+	return info, json.Unmarshal(answer, &info)
+}
+
+// helperEntry is the helper's window as list reports it.
+func helperEntry(
+	t *testing.T,
+	pids map[int]bool,
+	list func() (action.WindowsInfo, error),
+) (action.WindowEntry, bool) {
 	t.Helper()
 
-	info, err := action.QueryWindows()
+	info, err := list()
 	if err != nil {
 		t.Fatalf("could not list the windows: %v", err)
 	}

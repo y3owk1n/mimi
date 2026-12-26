@@ -495,7 +495,9 @@ order, 0 for the frontmost. This differs from the cycle order of the list.
 `space` is the space the window is on, as `mimi action space` counts them,
 or 0 for a window assigned to every space. `display` is the display holding
 the window's center, as `move_window_to_display` counts them. A window whose
-frame cannot be read is left out. Accessibility permission is required.
+frame cannot be read is left out. While an application is too busy to answer,
+the daemon reports the last title it knows for that application's windows.
+Accessibility permission is required.
 
 ```
 $ mimi query windows

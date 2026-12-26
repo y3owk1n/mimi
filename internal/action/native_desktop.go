@@ -82,6 +82,34 @@ const missingFor = 2 * time.Second
 // every action queued behind the read waits too.
 const titleWait = 50 * time.Millisecond
 
+// learning is what a listing does about a window the desktop has not seen.
+type learning int
+
+const (
+	// learnNothing leaves the window out.
+	learnNothing learning = iota
+	// learnAlways asks the window's application for it.
+	learnAlways
+	// learnAndMark asks too, and marks a window the application does not list
+	// as missing. It asks for a marked window again only after missingFor.
+	learnAndMark
+)
+
+// queryDesktop is the desktop the daemon answers its windows query from. It
+// shares what the actions and the tiling engine have learned. It asks for a
+// window marked missing too, because a window closed and reopened within
+// missingFor keeps the mark. It marks no window itself. A query can run before
+// an application lists its new window, and the mark would keep that window out
+// of the layout.
+type queryDesktop struct{ *nativeDesktop }
+
+// FocusableWindows is nativeDesktop's, without the missing marks.
+func (d queryDesktop) FocusableWindows() ([]Window, int, error) {
+	windows, focused, _ := d.listOnScreen(learnAlways)
+
+	return windows, focused, nil
+}
+
 // newNativeDesktop returns the Desktop backed by macOS.
 func newNativeDesktop() *nativeDesktop {
 	return &nativeDesktop{
@@ -108,7 +136,7 @@ func (d *nativeDesktop) EnsureAccessible() error {
 // other application's. Asking the Accessibility server instead was measured
 // to wait on the application just activated.
 func (d *nativeDesktop) FocusableWindows() ([]Window, int, error) {
-	windows, focused, _ := d.listOnScreen(true)
+	windows, focused, _ := d.listOnScreen(learnAndMark)
 
 	return windows, focused, nil
 }
@@ -119,7 +147,7 @@ func (d *nativeDesktop) FocusableWindows() ([]Window, int, error) {
 // application being dragged answers Accessibility only when it gets round
 // to it. A window not learned yet is left out until the next full listing.
 func (d *nativeDesktop) KnownOnScreen() ([]Window, int, map[uint32]geometry.Rect) {
-	return d.listOnScreen(false)
+	return d.listOnScreen(learnNothing)
 }
 
 // listing indexes a window list by number.
@@ -810,9 +838,12 @@ func (d *nativeDesktop) listedWindow(element *native.Element) (native.ListedWind
 	return window, ok
 }
 
-// learnLocked asks each given application for its windows, at once, and
-// keeps a reference to every one that has a number. The caller holds mu.
-func (d *nativeDesktop) learnLocked(pids map[int]bool) {
+// learn asks each application that owns a window in onScreen the desktop has
+// not seen for its windows, at once, and keeps a reference to every one that
+// has a number. It holds mu only before and after asking, so an application
+// slow to answer blocks no other call.
+func (d *nativeDesktop) learn(onScreen []native.ListedWindow, learn learning) {
+	pids := d.unknownOwners(onScreen, learn)
 	if len(pids) == 0 {
 		return
 	}
@@ -825,29 +856,35 @@ func (d *nativeDesktop) learnLocked(pids map[int]bool) {
 		}(pid)
 	}
 
+	learned := make([]native.ApplicationWindow, 0, len(pids))
 	for range pids {
-		for _, window := range <-results {
-			if _, ok := d.entries[window.Number]; ok {
-				window.Element.Release()
+		learned = append(learned, <-results...)
+	}
 
-				continue
-			}
+	d.mu.Lock()
+	defer d.mu.Unlock()
 
-			pid, err := window.Element.PID()
-			if err != nil {
-				pid = 0
-			}
+	for _, window := range learned {
+		if _, ok := d.entries[window.Number]; ok {
+			window.Element.Release()
 
-			d.lastID++
-			d.windows[d.lastID] = window.Element
-			d.entries[window.Number] = &windowEntry{
-				id:       d.lastID,
-				element:  window.Element,
-				pid:      pid,
-				isWindow: window.IsWindow,
-			}
-			delete(d.missing, window.Number)
+			continue
 		}
+
+		pid, err := window.Element.PID()
+		if err != nil {
+			pid = 0
+		}
+
+		d.lastID++
+		d.windows[d.lastID] = window.Element
+		d.entries[window.Number] = &windowEntry{
+			id:       d.lastID,
+			element:  window.Element,
+			pid:      pid,
+			isWindow: window.IsWindow,
+		}
+		delete(d.missing, window.Number)
 	}
 }
 
@@ -922,41 +959,52 @@ func (d *nativeDesktop) releaseAll() {
 	clear(d.entries)
 }
 
-// listOnScreen is the on-screen listing behind FocusableWindows and
-// KnownOnScreen: with learn set, applications are asked about the windows
-// the desktop has not seen; without it those windows are skipped.
-func (d *nativeDesktop) listOnScreen(learn bool) ([]Window, int, map[uint32]geometry.Rect) {
-	onScreen := native.WindowList(true)
-
+// unknownOwners evicts the windows the window server no longer has, and is the
+// applications, by pid, that own a window in onScreen the desktop has not seen.
+// Unless learn is learnAlways, a window marked missing does not count.
+func (d *nativeDesktop) unknownOwners(
+	onScreen []native.ListedWindow,
+	learn learning,
+) map[int]bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	if learn {
-		d.evictLocked(native.WindowList(false))
+	d.evictLocked(native.WindowList(false))
 
-		// The numbers the desktop has not seen, by application, each
-		// asked once for every window it has, at the same time as the
-		// others.
-		unknown := map[int]bool{}
+	unknown := map[int]bool{}
 
-		for _, window := range onScreen {
-			if window.Layer != 0 || !window.Regular {
-				continue
-			}
-
-			if _, ok := d.entries[window.Number]; ok {
-				continue
-			}
-
-			if asked, ok := d.missing[window.Number]; ok && time.Since(asked) < missingFor {
-				continue
-			}
-
-			unknown[window.PID] = true
+	for _, window := range onScreen {
+		if window.Layer != 0 || !window.Regular {
+			continue
 		}
 
-		d.learnLocked(unknown)
+		if _, ok := d.entries[window.Number]; ok {
+			continue
+		}
+
+		asked, marked := d.missing[window.Number]
+		if marked && learn != learnAlways && time.Since(asked) < missingFor {
+			continue
+		}
+
+		unknown[window.PID] = true
 	}
+
+	return unknown
+}
+
+// listOnScreen is the on-screen listing behind FocusableWindows and
+// KnownOnScreen. learn says what to do about the windows the desktop has not
+// seen.
+func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]geometry.Rect) {
+	onScreen := native.WindowList(true)
+
+	if learn != learnNothing {
+		d.learn(onScreen, learn)
+	}
+
+	d.mu.Lock()
+	defer d.mu.Unlock()
 
 	windows := make([]Window, 0, len(onScreen))
 	focused := uint32(0)
@@ -969,7 +1017,7 @@ func (d *nativeDesktop) listOnScreen(learn bool) ([]Window, int, map[uint32]geom
 
 		entry, ok := d.entries[window.Number]
 		if !ok {
-			if learn {
+			if learn == learnAndMark {
 				d.missing[window.Number] = time.Now()
 				unlisted++
 			}
@@ -1022,7 +1070,9 @@ func (d *nativeDesktop) listOnScreen(learn bool) ([]Window, int, map[uint32]geom
 		}
 	}
 
-	if learn {
+	// A query can finish after an action has switched spaces, so its list would
+	// replace the newer one that the actions look windows up in.
+	if learn == learnAndMark {
 		d.known = windows
 		d.knownAt = time.Now()
 	}

@@ -8,10 +8,13 @@ import (
 )
 
 // defaultExecutor is what the package-level Execute runs on: the Executor
-// bound to the desktop mimi is actually running on.
+// bound to defaultDesktop, the desktop mimi is actually running on.
 //
 //nolint:gochecknoglobals // there is one machine, and one desktop on it
-var defaultExecutor = NewExecutor(newNativeDesktop())
+var (
+	defaultDesktop  = newNativeDesktop()
+	defaultExecutor = NewExecutor(defaultDesktop)
+)
 
 // Executor runs actions against one desktop.
 //
