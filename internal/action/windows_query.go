@@ -484,7 +484,7 @@ func (e *Executor) listKnown(lister knownLister, known map[uint32]string) Window
 	return info
 }
 
-// listWindows is one enumeration, reporting whether a frame read failed.
+// listWindows is one enumeration, reporting whether a frame or title read failed.
 // Titles in known are taken as they are.
 func (e *Executor) listWindows(known map[uint32]string) (WindowsInfo, bool, error) {
 	windows, focused, err := e.desktop.FocusableWindows()
@@ -509,7 +509,14 @@ func (e *Executor) listWindows(known map[uint32]string) (WindowsInfo, bool, erro
 
 		title, ok := known[win.Number]
 		if !ok {
-			title, _ = e.desktop.WindowTitle(win.ID)
+			var titleErr error
+
+			title, titleErr = e.desktop.WindowTitle(win.ID)
+			if titleErr != nil {
+				retry = true
+
+				continue
+			}
 		}
 
 		app, _ := e.desktop.ApplicationInfo(win.PID)

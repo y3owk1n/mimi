@@ -52,6 +52,12 @@ int MimiFrontmostPid(void) {
 	return pid;
 }
 
+void MimiRetainElement(void *element) {
+	if (element) {
+		CFRetain((AXUIElementRef)element);
+	}
+}
+
 void MimiReleaseElement(void *element) {
 	if (element) {
 		CFRelease((AXUIElementRef)element);

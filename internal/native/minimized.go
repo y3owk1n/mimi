@@ -23,10 +23,11 @@ func MinimizedWindows() []MinimizedWindow {
 			if win.IsWindow {
 				isMinimized, err := win.Element.Minimized()
 				if err == nil && isMinimized {
+					title, _, _ := win.Element.Title()
 					minimized = append(minimized, MinimizedWindow{
 						PID:    pid,
 						Number: win.Number,
-						Title:  win.Element.Title(),
+						Title:  title,
 					})
 				}
 			}

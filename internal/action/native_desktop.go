@@ -42,9 +42,14 @@ type nativeDesktop struct {
 	// frames is the frame each window was last read at or written to,
 	// as the application reported it, for the windows of the last
 	// enumeration. framesMu covers it: frames are written to several
-	// windows at once under mu's read lock.
+	// windows at once under mu's read lock. It covers titles and asking too.
 	framesMu sync.Mutex
 	frames   map[WindowID]geometry.Rect
+	// titles is the last title each window's application gave for it.
+	titles map[WindowID]string
+	// asking holds the pid of each application that has not answered a title
+	// read yet.
+	asking map[int]bool
 	// listed is the window server's list by number, taken with the last
 	// enumeration. It answers titles when the server names them, without a
 	// round trip into the application. WindowFrame and atSize ask the window
@@ -72,6 +77,11 @@ const knownWindowsFor = time.Second
 // list a window the window server has for it.
 const missingFor = 2 * time.Second
 
+// titleWait is how long a title read waits when the last title is known. On a
+// busy machine a background application can take over a second to answer, and
+// every action queued behind the read waits too.
+const titleWait = 50 * time.Millisecond
+
 // newNativeDesktop returns the Desktop backed by macOS.
 func newNativeDesktop() *nativeDesktop {
 	return &nativeDesktop{
@@ -79,6 +89,8 @@ func newNativeDesktop() *nativeDesktop {
 		entries: map[uint32]*windowEntry{},
 		missing: map[uint32]time.Time{},
 		frames:  map[WindowID]geometry.Rect{},
+		titles:  map[WindowID]string{},
+		asking:  map[int]bool{},
 	}
 }
 
@@ -253,23 +265,36 @@ func (d *nativeDesktop) WindowFrame(windowID WindowID) (geometry.Rect, error) {
 	return frame, err
 }
 
-// WindowTitle reads one window's title.
-func (d *nativeDesktop) WindowTitle(id WindowID) (string, error) {
-	var title string
+// WindowTitle reads one window's title. When the application is slow to
+// answer, WindowTitle returns the last title it gave and keeps the late answer
+// for the next read. When the window's reference is dead, WindowTitle forgets
+// the window and returns an error.
+func (d *nativeDesktop) WindowTitle(windowID WindowID) (string, error) {
+	var (
+		named string
+		held  *native.Element
+	)
 
-	err := d.withWindow(id, func(element *native.Element) error {
-		// The window server names windows only with Screen Recording
-		// granted; otherwise the application is asked.
+	err := d.withWindow(windowID, func(element *native.Element) error {
 		if listed, ok := d.listedWindow(element); ok && listed.Named {
-			title = listed.Title
-
-			return nil
+			named = listed.Title
 		}
 
-		title = element.Title()
+		held = element.Retain()
 
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
+
+	title, err := d.askTitle(windowID, held)
+
+	// The window server names windows only with Screen Recording granted. The
+	// read above runs even then, because it is what finds a dead reference.
+	if err == nil && named != "" {
+		title = named
+	}
 
 	return title, err
 }
@@ -290,7 +315,7 @@ func (d *nativeDesktop) ApplicationInfo(pid int) (AppInfo, error) {
 // move is the common case, as a layout that scrolls or swaps two windows
 // of a size makes.
 func (d *nativeDesktop) SetWindowFrame(windowID WindowID, frame geometry.Rect) error {
-	return d.withWindow(windowID, func(element *native.Element) error {
+	return d.driveWindow(windowID, func(element *native.Element) error {
 		if d.atSize(element, windowID, frame) {
 			err := element.SetPosition(frame.X, frame.Y)
 			if err != nil {
@@ -313,7 +338,7 @@ func (d *nativeDesktop) SetWindowFrame(windowID WindowID, frame geometry.Rect) e
 // the window at the step's size, it only moves the window. Unlike
 // SetWindowFrame, it does not ask the window server whether that size held.
 func (d *nativeDesktop) StepWindowFrame(windowID WindowID, frame geometry.Rect) error {
-	return d.withWindow(windowID, func(element *native.Element) error {
+	return d.driveWindow(windowID, func(element *native.Element) error {
 		last, known := d.rememberedSize(windowID)
 		if known && sameLength(last.W, frame.W) && sameLength(last.H, frame.H) {
 			err := element.SetPosition(frame.X, frame.Y)
@@ -361,7 +386,7 @@ func sameLength(a, b float64) bool {
 
 // ActivateWindow raises a window's application and focuses the window.
 func (d *nativeDesktop) ActivateWindow(id WindowID) error {
-	return d.withWindow(id, func(element *native.Element) error {
+	return d.driveWindow(id, func(element *native.Element) error {
 		return element.Activate()
 	})
 }
@@ -621,6 +646,101 @@ func (d *nativeDesktop) withWindow(
 	return apply(element)
 }
 
+// driveWindow is withWindow for a write. When the write fails, it reads the
+// window's title, because that read forgets a window whose reference is dead.
+func (d *nativeDesktop) driveWindow(
+	windowID WindowID,
+	apply func(*native.Element) error,
+) error {
+	err := d.withWindow(windowID, apply)
+	if err != nil {
+		_, _ = d.WindowTitle(windowID)
+	}
+
+	return err
+}
+
+// titleAnswer is what a title read came back with.
+type titleAnswer struct {
+	title string
+	err   error
+}
+
+// askTitle asks the application for the title of the window element refers to,
+// and releases element. When the last title is known, it waits titleWait at
+// most, and does not ask at all while an earlier read has no answer. The read
+// runs without mu, so a late one blocks no other call.
+func (d *nativeDesktop) askTitle(windowID WindowID, element *native.Element) (string, error) {
+	pid, _ := element.PID()
+
+	d.framesMu.Lock()
+	last, known := d.titles[windowID]
+	waiting := d.asking[pid]
+	d.asking[pid] = true
+	d.framesMu.Unlock()
+
+	if known && waiting {
+		element.Release()
+
+		return last, nil
+	}
+
+	answers := make(chan titleAnswer, 1)
+
+	go func() {
+		title, answered, gone := element.Title()
+		element.Release()
+		d.keepTitle(windowID, pid, title, answered)
+
+		switch {
+		case gone:
+			d.forget(windowID)
+
+			answers <- titleAnswer{err: derrors.Newf(
+				derrors.CodeAccessibilityFailed,
+				"window %d is no longer available",
+				uint64(windowID),
+			)}
+		case answered:
+			answers <- titleAnswer{title: title}
+		default:
+			answers <- titleAnswer{title: last}
+		}
+	}()
+
+	if !known {
+		answer := <-answers
+
+		return answer.title, answer.err
+	}
+
+	timer := time.NewTimer(titleWait)
+	defer timer.Stop()
+
+	select {
+	case answer := <-answers:
+		return answer.title, answer.err
+	case <-timer.C:
+		return last, nil
+	}
+}
+
+// keepTitle ends a title read of the application with pid. It keeps the title
+// when the application answered and the desktop still holds the window.
+func (d *nativeDesktop) keepTitle(windowID WindowID, pid int, title string, answered bool) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+
+	d.framesMu.Lock()
+	defer d.framesMu.Unlock()
+
+	delete(d.asking, pid)
+
+	if _, held := d.windows[windowID]; held && answered {
+		d.titles[windowID] = title
+	}
+}
+
 func (d *nativeDesktop) rememberFrame(id WindowID, frame geometry.Rect) {
 	d.framesMu.Lock()
 	defer d.framesMu.Unlock()
@@ -737,6 +857,7 @@ func (d *nativeDesktop) evictLocked(all []native.ListedWindow) {
 
 		d.framesMu.Lock()
 		delete(d.frames, entry.id)
+		delete(d.titles, entry.id)
 		d.framesMu.Unlock()
 	}
 
@@ -771,6 +892,7 @@ func (d *nativeDesktop) forget(windowID WindowID) {
 
 	d.framesMu.Lock()
 	delete(d.frames, windowID)
+	delete(d.titles, windowID)
 	d.framesMu.Unlock()
 }
 

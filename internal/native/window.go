@@ -15,6 +15,9 @@ import (
 // Element represents a UI element in the macOS accessibility hierarchy.
 type Element struct {
 	ref unsafe.Pointer
+	// number is the window's number when the element was listed with it, or 0.
+	// Reading it from the element is a round trip into the application.
+	number uint32
 }
 
 // AllFocusableOnActiveSpace returns focusable windows on the active space.
@@ -59,7 +62,10 @@ func FrontmostWindow() *Element {
 		return nil
 	}
 
-	return &Element{ref: ref}
+	element := &Element{ref: ref}
+	element.number = element.Number()
+
+	return element
 }
 
 // Activate brings the window's application to the foreground and sets focus.
@@ -85,6 +91,13 @@ func (e *Element) Release() {
 		C.MimiReleaseElement(e.ref)
 		e.ref = nil
 	}
+}
+
+// Retain returns another reference to the same element, released on its own.
+func (e *Element) Retain() *Element {
+	C.MimiRetainElement(e.ref)
+
+	return &Element{ref: e.ref, number: e.number}
 }
 
 // ReleaseAll releases all elements in a slice.
@@ -148,30 +161,37 @@ func (e *Element) IsRealWindow() bool {
 
 // Number returns the window server's number for the window, which is stable
 // for the window's lifetime and the same however the window was reached, or 0
-// when it has none.
+// when it has none. It is a round trip into the application only for an
+// element that was not listed with its number.
 func (e *Element) Number() uint32 {
 	if e.ref == nil {
 		return 0
 	}
 
+	if e.number != 0 {
+		return e.number
+	}
+
 	return uint32(C.MimiGetWindowNumber(e.ref)) //nolint:nlreturn // cgo call expansion
 }
 
-// Title returns the window's title, or "" when it has none or it cannot be
-// read: a window without a title is still a window, so there is no error to
-// report.
-func (e *Element) Title() string {
+// Title returns the window's title, whether the application answered with one,
+// and whether the element refers to no window any more. An application too busy
+// to answer gives neither.
+func (e *Element) Title() (string, bool, bool) {
 	if e.ref == nil {
-		return ""
+		return "", false, true
 	}
 
-	cTitle := C.MimiCopyWindowTitle(e.ref) //nolint:nlreturn // cgo call expansion
+	var gone C.bool
+
+	cTitle := C.MimiCopyWindowTitle(e.ref, &gone) //nolint:nlreturn // cgo call expansion
 	if cTitle == nil {
-		return ""
+		return "", false, bool(gone)
 	}
 	defer C.free(unsafe.Pointer(cTitle)) //nolint:nlreturn
 
-	return C.GoString(cTitle)
+	return C.GoString(cTitle), true, false
 }
 
 // WindowServerFrame reads one window's current frame from the window server.
@@ -487,7 +507,7 @@ func ApplicationWindowElements(pid int) []ApplicationWindow {
 
 	for index := range windows {
 		windows[index] = ApplicationWindow{
-			Element:  &Element{ref: refs[index]},
+			Element:  &Element{ref: refs[index], number: uint32(ids[index])},
 			Number:   uint32(ids[index]),
 			IsWindow: isWindow[index] != 0,
 		}

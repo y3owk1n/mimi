@@ -7,6 +7,7 @@
 #pragma mark - Element Functions
 
 void *MimiGetFocusedApplication(void);
+void MimiRetainElement(void *element);
 void MimiReleaseElement(void *element);
 int MimiAreElementsEqual(void *element1, void *element2);
 bool MimiAXIsRealWindow(AXUIElementRef element, AXUIElementRef appElement);
@@ -26,8 +27,9 @@ int MimiWindowIsReal(void *window);
 /// Return the window server's number for the window, or 0 when it has none.
 uint32_t MimiGetWindowNumber(void *window);
 /// Copy the window's title as a UTF-8 string the caller frees, or NULL when
-/// the window has none or it cannot be read.
-char *MimiCopyWindowTitle(void *window);
+/// the window has none or it cannot be read. gone is set when the element
+/// refers to no window any more.
+char *MimiCopyWindowTitle(void *window, bool *gone);
 /// Press the window's close button. Returns 1 when the press was accepted.
 int MimiCloseWindow(void *window);
 /// Minimize the window to the Dock, or restore it. Returns 1 on success.

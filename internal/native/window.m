@@ -883,12 +883,15 @@ uint32_t MimiGetWindowNumber(void *window) {
 	return (uint32_t)number;
 }
 
-char *MimiCopyWindowTitle(void *window) {
+char *MimiCopyWindowTitle(void *window, bool *gone) {
+	*gone = false;
 	if (!window)
 		return NULL;
 
 	CFTypeRef value = NULL;
-	if (AXUIElementCopyAttributeValue((AXUIElementRef)window, kAXTitleAttribute, &value) != kAXErrorSuccess || !value)
+	AXError error = AXUIElementCopyAttributeValue((AXUIElementRef)window, kAXTitleAttribute, &value);
+	*gone = error == kAXErrorInvalidUIElement;
+	if (error != kAXErrorSuccess || !value)
 		return NULL;
 
 	char *title = NULL;

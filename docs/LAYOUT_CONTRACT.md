@@ -137,7 +137,7 @@ The same object `mimi query windows` prints, plus `minSize`.
 | `pid` | integer | always | The owning process. |
 | `app` | string | always | The owner's localized name, `""` when macOS does not report one. |
 | `bundleId` | string | always | The owner's bundle identifier, `""` when none. |
-| `title` | string | always | The window's title, `""` when none. |
+| `title` | string | always | The window's title, `""` when none. While the application is too busy to answer, this is its last known title. |
 | `frame` | frame | always | Where the window is now. |
 | `order` | integer | always | Its place in the stacking order among the desktop's windows, `0` for the one in front. Numbers compare but need not start at 0 or run without gaps. |
 | `space` | integer | always | The 1-based index of the space it is on, `0` for a window assigned to every space. |

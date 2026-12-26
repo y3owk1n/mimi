@@ -442,6 +442,53 @@ func TestExecutor_ApplyFrames_SendsAWindowOnItsWayOnToItsNewFrame(t *testing.T) 
 	}
 }
 
+// A stalled application can take seconds to answer a step. The next apply sends
+// its window on without waiting for that answer, and the window still ends at
+// the later frame.
+func TestExecutor_ApplyFrames_DoesNotWaitForAStalledStep(t *testing.T) {
+	t.Parallel()
+
+	const stall = 500 * time.Millisecond
+
+	desktop := newSteppingDesktop()
+	desktop.writing = stall
+	animation := action.Animation{DurationMS: 50, Easing: linearEasing}
+	executor := action.NewExecutor(desktop)
+
+	first := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 500, Y: 25, Width: 960, Height: 1055},
+	}
+	second := action.WindowFrame{
+		Number: 4242,
+		Frame:  action.Frame{X: 100, Y: 25, Width: 960, Height: 1055},
+	}
+
+	err := executor.ExecuteCommand(animatedApplyFramesCommand(&animation, first))
+	if err != nil {
+		t.Fatalf("first apply_frames error = %v", err)
+	}
+
+	desktop.waitUnderway(t, 1)
+
+	began := time.Now()
+
+	err = executor.ExecuteCommand(animatedApplyFramesCommand(&animation, second))
+	if err != nil {
+		t.Fatalf("second apply_frames error = %v", err)
+	}
+
+	if took := time.Since(began); took > stall/2 {
+		t.Errorf("second apply_frames took %s while a step was stalled for %s", took, stall)
+	}
+
+	desktop.waitLanded(t, 1)
+
+	if got := desktop.frameOf(0); got != rectOf(second.Frame) {
+		t.Errorf("window landed at %+v, want the later frame %+v", got, rectOf(second.Frame))
+	}
+}
+
 // A frame placed at once ends the animation the window was on, which would
 // otherwise carry it back to the earlier frame. The write is slower than a
 // step, so the animation's end falls inside it, and the enhanced interface has
