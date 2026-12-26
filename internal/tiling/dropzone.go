@@ -37,13 +37,22 @@ type Highlight struct {
 // layout with the event the drop would raise, and reports the frame it
 // returns for the dragged window. Nothing is applied and no state is kept.
 // It reports false when nothing is being dragged, when relayout_on_drag is
-// off, or when the layout leaves the window out.
+// off, when the layout leaves the window out, or while the engine is still
+// moving windows into place.
 func (e *Engine) DropPreview(ctx context.Context) (DropTarget, bool, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
 	if !e.enabled.Load() || !e.onDrag.Load() || len(e.programs) == 0 || len(e.applied) == 0 {
 		return DropTarget{}, false, nil
+	}
+
+	// The engine is still moving windows into place. One on its way would
+	// be taken for the dragged window.
+	if lander, ok := e.desktop.(lander); ok {
+		if _, landed := lander.WaitLanded(0); !landed {
+			return DropTarget{}, false, nil
+		}
 	}
 
 	// One read serves both the drag and the layout's input, with the
