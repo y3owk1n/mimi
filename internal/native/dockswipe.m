@@ -10,6 +10,7 @@
 #import "mimi_log.h"
 
 #import <CoreFoundation/CoreFoundation.h>
+#import <Foundation/Foundation.h>
 #import <mach/mach_time.h>
 #import <stdint.h>
 #import <stdlib.h>
@@ -286,7 +287,8 @@ bool MimiDockSwipeRequiresAugmentation(void) {
 }
 
 bool MimiDockSwipeGestureOff(void) {
-	if (!MimiDockSwipeRequiresAugmentation()) {
+	static const NSOperatingSystemVersion macOS27 = {27, 0, 0};
+	if (![[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:macOS27]) {
 		return false;
 	}
 
