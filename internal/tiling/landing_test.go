@@ -219,7 +219,10 @@ func TestEngine_DropPreview_IgnoresTheEnginesOwnMoves(t *testing.T) {
 		t.Fatalf("DropPreview() on the way = %+v, %v, err %v, want no drag", target, found, err)
 	}
 
+	// Wait for the read-back too, or it could remember the drag below as
+	// where the window landed.
 	desktop.waitForLanding(t)
+	engine.Wait()
 
 	desktop.mu.Lock()
 	desktop.frame.X += 200
