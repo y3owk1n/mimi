@@ -403,6 +403,8 @@ func (d *fakeDesktop) RaiseWindow(pid int, number uint32) error {
 	return derrors.Newf(derrors.CodeAccessibilityFailed, "window %d is not listed", number)
 }
 
+func (d *fakeDesktop) DropWaitingFocus() {}
+
 func (d *fakeDesktop) ReopenApplication(pid int) error {
 	d.reopenedApp = pid
 

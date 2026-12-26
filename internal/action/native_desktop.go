@@ -224,6 +224,11 @@ func (d *nativeDesktop) RaiseWindow(pid int, number uint32) error {
 	return native.RaiseWindowNumber(pid, number)
 }
 
+// DropWaitingFocus stops a focus that still waits for its application.
+func (d *nativeDesktop) DropWaitingFocus() {
+	native.DropWaitingFocus()
+}
+
 // ReopenApplication reopens an application as a Dock click does.
 func (d *nativeDesktop) ReopenApplication(pid int) error {
 	return native.ReopenApplication(pid)

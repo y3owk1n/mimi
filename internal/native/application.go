@@ -141,6 +141,12 @@ func RaiseWindowNumber(pid int, number uint32) error {
 	return nil
 }
 
+// DropWaitingFocus stops an Activate or RaiseWindowNumber that still waits
+// for its application, before its next call into it.
+func DropWaitingFocus() {
+	C.MimiBeginActivation()
+}
+
 // ReopenApplication reopens an application as a Dock click would. An
 // application with no window opens one and comes to the front.
 func ReopenApplication(pid int) error {

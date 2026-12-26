@@ -54,6 +54,16 @@ func (e *Executor) raiseWindow(pid int, number uint32) error {
 	})
 }
 
+// dropWaitingFocus stops every focus that still waits for its application. An
+// action calls it before it moves focus without focusing a window itself.
+func (e *Executor) dropWaitingFocus() {
+	e.activations.mu.Lock()
+	e.activations.latest++
+	e.activations.mu.Unlock()
+
+	e.desktop.DropWaitingFocus()
+}
+
 // run calls activate, which focuses a window of the application with pid, and
 // returns its error. In the background mode it returns nil after
 // activationWait, and logs a later error. A call that is still waiting for an

@@ -38,6 +38,8 @@ func (e *Executor) FocusDisplay(arg DisplayArg) error {
 	}
 
 	target := displays[toIndex]
+
+	e.dropWaitingFocus()
 	e.desktop.ActivateDisplay(target.ID)
 
 	windows, err := e.QueryWindows()

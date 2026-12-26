@@ -121,6 +121,10 @@ type Desktop interface {
 	// keyboard focus.
 	ActivateWindow(id WindowID) error
 
+	// DropWaitingFocus stops an ActivateWindow or RaiseWindow that still waits
+	// for its application, before its next call into it.
+	DropWaitingFocus()
+
 	// FrontmostWindow is the window in front, which is the one the window
 	// actions that take no window act on. It reports an error when there is
 	// none.

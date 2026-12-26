@@ -45,6 +45,8 @@ func (e *Executor) UnminimizeWindow(args WindowArgs) error {
 
 	for _, win := range minimized {
 		if win.Number == args.Number {
+			e.dropWaitingFocus()
+
 			return e.desktop.UnminimizeWindow(win.PID, win.Number)
 		}
 	}

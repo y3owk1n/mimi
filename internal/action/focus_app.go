@@ -48,6 +48,8 @@ func (e *Executor) FocusApp(query string) error {
 	}
 
 	if len(windows) == 0 {
+		e.dropWaitingFocus()
+
 		err = e.desktop.ReopenApplication(pid)
 		if err != nil {
 			return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to reopen application")
@@ -140,6 +142,8 @@ func (e *Executor) bringSpaceForward(index int) (bool, error) {
 			"cannot switch spaces while Mission Control is active",
 		)
 	}
+
+	e.dropWaitingFocus()
 
 	err = e.desktop.FocusSpace(index)
 	if err != nil {

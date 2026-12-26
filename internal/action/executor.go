@@ -112,6 +112,8 @@ func (e *Executor) FocusSpace(index int) error {
 		return err
 	}
 
+	e.dropWaitingFocus()
+
 	err = e.desktop.FocusSpace(index)
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to focus space")
@@ -224,6 +226,8 @@ func (e *Executor) moveToSpace(index int, follow bool, move func() (Window, erro
 	if !follow {
 		return nil
 	}
+
+	e.dropWaitingFocus()
 
 	err = e.desktop.FocusSpace(index)
 	if err != nil {

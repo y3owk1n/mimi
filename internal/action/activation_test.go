@@ -171,6 +171,53 @@ func TestExecutor_Focus_NewerFocusReplacesAWaitingOne(t *testing.T) {
 	})
 }
 
+// TestExecutor_Focus_AnotherActionDropsAWaitingFocus pins that a focus still
+// waiting its turn is dropped by an action that moves focus without focusing a
+// window itself.
+func TestExecutor_Focus_AnotherActionDropsAWaitingFocus(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]func(executor *action.Executor) error{
+		"focus_app reopens an application": func(executor *action.Executor) error {
+			return executor.FocusApp("Notes")
+		},
+		"space switches to a space": func(executor *action.Executor) error {
+			return executor.FocusSpace(2)
+		},
+	}
+
+	for name, act := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				desktop := desktopWithStalledApp(0)
+				desktop.apps["Notes"] = otherPID
+
+				executor := action.NewExecutor(desktop)
+				executor.FinishInBackground()
+
+				for _, number := range []uint32{20, 30} {
+					wantPrompt(t, func() error { return executor.FocusWindowNumber(number) })
+				}
+
+				err := act(executor)
+				if err != nil {
+					t.Fatalf("action error = %v, want nil", err)
+				}
+
+				close(desktop.resume)
+				synctest.Wait()
+
+				want := []action.WindowID{appWindowOnSpaceTwo}
+				if !slices.Equal(desktop.activated, want) {
+					t.Fatalf("activated = %v, want %v", desktop.activated, want)
+				}
+			})
+		})
+	}
+}
+
 // TestExecutor_Focus_WaitsWithoutABackground pins that a command run without
 // the daemon waits, since its process ends when the action returns.
 func TestExecutor_Focus_WaitsWithoutABackground(t *testing.T) {
