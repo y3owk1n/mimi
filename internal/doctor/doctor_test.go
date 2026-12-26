@@ -185,6 +185,19 @@ func TestAssess_FailsADaemonWithoutAccessibility(t *testing.T) {
 	}
 }
 
+// TestAssess_FailsASpaceSwitchWithTheTrackpadGestureOff pins that doctor names
+// the setting. macOS 27 drops every space switch while Swipe between
+// full-screen applications is off, and posting the swipe reports no error.
+func TestAssess_FailsASpaceSwitchWithTheTrackpadGestureOff(t *testing.T) {
+	facts := healthy()
+	facts.SwipeGestureOff = true
+
+	check := statusOf(t, doctor.Assess(facts), "space switch")
+	if check.Status != doctor.Fail || check.Fix == "" {
+		t.Fatalf("got %+v", check)
+	}
+}
+
 // TestAssess_LeavesAnUnsetLogFileAlone pins that a log file is opt-in. Doctor
 // reports one that is unset without asking for it.
 func TestAssess_LeavesAnUnsetLogFileAlone(t *testing.T) {

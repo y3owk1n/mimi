@@ -115,6 +115,7 @@ func gatherFacts(cmd *cobra.Command, state *cliState) doctor.Facts {
 	}
 
 	facts.SwipeAugmented = native.DockSwipeAugmented()
+	facts.SwipeGestureOff = native.DockSwipeGestureOff()
 	facts.SwipeOverride = os.Getenv("MIMI_FORCE_DOCK_SWIPE_AUGMENTATION")
 
 	return facts

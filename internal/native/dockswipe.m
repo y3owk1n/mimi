@@ -10,6 +10,7 @@
 #import "mimi_log.h"
 
 #import <CoreFoundation/CoreFoundation.h>
+#import <Foundation/Foundation.h>
 #import <mach/mach_time.h>
 #import <stdint.h>
 #import <stdlib.h>
@@ -283,4 +284,32 @@ bool MimiDockSwipeRequiresAugmentation(void) {
 		  @"augmented" : @(cached == 1)});
 
 	return cached == 1;
+}
+
+bool MimiDockSwipeGestureOff(void) {
+	static const NSOperatingSystemVersion macOS27 = {27, 0, 0};
+	if (![[NSProcessInfo processInfo] isOperatingSystemAtLeastVersion:macOS27]) {
+		return false;
+	}
+
+	// Trackpad settings writes the choice for the built-in trackpad and for
+	// Bluetooth ones, by finger count. Off is 0 in all four.
+	CFStringRef builtIn = CFSTR("com.apple.AppleMultitouchTrackpad");
+	CFStringRef bluetooth = CFSTR("com.apple.driver.AppleBluetoothMultitouch.trackpad");
+	CFStringRef threeFingers = CFSTR("TrackpadThreeFingerHorizSwipeGesture");
+	CFStringRef fourFingers = CFSTR("TrackpadFourFingerHorizSwipeGesture");
+	CFStringRef settings[][2] = {
+	    {builtIn, threeFingers}, {builtIn, fourFingers}, {bluetooth, threeFingers}, {bluetooth, fourFingers}};
+
+	bool stored = false;
+	for (size_t i = 0; i < sizeof(settings) / sizeof(settings[0]); i++) {
+		Boolean valid = false;
+		if (CFPreferencesGetAppIntegerValue(settings[i][1], settings[i][0], &valid) != 0) {
+			return false;
+		}
+
+		stored = stored || valid;
+	}
+
+	return stored;
 }

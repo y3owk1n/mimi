@@ -710,7 +710,9 @@ whether the daemon is the same build as the CLI asking, the launchd service, whi
 mimi's own (the Nix modules install their own), whether every hook command resolves on the `PATH` the
 service runs hooks with, whether mimi can write the log file, whether every
 layout the config names answers a sample input with frames, and which dock
-swipe encoding a space switch uses on this macOS.
+swipe encoding a space switch uses on this macOS. On macOS 27 and later the
+last check fails while Swipe between full-screen applications is off in
+Trackpad settings.
 
 The layout check runs each layout once, as `mimi tiling preview` would, on
 a made-up desktop of two windows on one display. It reads no window, so it

@@ -128,6 +128,9 @@ type Facts struct {
 	// forcing it, "" when unset.
 	SwipeAugmented bool
 	SwipeOverride  string
+	// SwipeGestureOff reports whether macOS drops the swipe because Swipe
+	// between full-screen applications is off in Trackpad settings.
+	SwipeGestureOff bool
 }
 
 // Assess judges the facts, one check per line of docs/TROUBLESHOOTING.md a
@@ -432,6 +435,15 @@ func swipeCheck(facts Facts) Check {
 
 	if facts.SwipeOverride != "" {
 		detail += ", forced by MIMI_FORCE_DOCK_SWIPE_AUGMENTATION=" + facts.SwipeOverride
+	}
+
+	if facts.SwipeGestureOff {
+		return Check{
+			Name:   checkSpaceSwitch,
+			Status: Fail,
+			Detail: detail + ", but macOS drops the swipe while Swipe between full-screen applications is off",
+			Fix:    "turn on Swipe between full-screen applications in System Settings > Trackpad > More Gestures",
+		}
 	}
 
 	return Check{Name: checkSpaceSwitch, Detail: detail}

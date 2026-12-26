@@ -54,10 +54,11 @@ func FocusSpace(index int) error {
 	if !awaitSpace(inFront, sid) {
 		return derrors.Newf(
 			derrors.CodeActionFailed,
-			"space %d did not come in front within %s, the display is still on space %d",
+			"space %d did not come in front within %s, the display is still on space %d%s",
 			index,
 			spaceSettleTimeout,
 			SpaceIndexes()[inFront()],
+			swipeGestureHint(),
 		)
 	}
 
@@ -280,8 +281,9 @@ func MoveWindowNumberToSpace(number uint32, index int, follow bool) error {
 func displayNotBackError(index int) error {
 	return derrors.Newf(
 		derrors.CodeActionFailed,
-		"the window is on space %d, but the display did not come back from it",
+		"the window is on space %d, but the display did not come back from it%s",
 		index,
+		swipeGestureHint(),
 	)
 }
 
