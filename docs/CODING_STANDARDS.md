@@ -70,7 +70,7 @@ mimi/
 ├── docs/               # Documentation
 ├── examples/           # Example tiling layouts
 ├── nix/                # Nix packaging
-└── resources/          # App bundle Info.plist and entitlements
+└── resources/          # App bundle Info.plist, entitlements and icon
 ```
 
 ### Naming conventions
