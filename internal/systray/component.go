@@ -180,9 +180,9 @@ func (c *Component) openURL(url string, label string) {
 // in the default text editor when there is none.
 func (c *Component) openConfig() {
 	go func() {
-		err := exec.CommandContext(c.ctx, "/usr/bin/open", c.configPath).Run()
+		err := exec.CommandContext(c.ctx, "/usr/bin/open", "--", c.configPath).Run()
 		if err != nil {
-			err = exec.CommandContext(c.ctx, "/usr/bin/open", "-t", c.configPath).Run()
+			err = exec.CommandContext(c.ctx, "/usr/bin/open", "-t", "--", c.configPath).Run()
 		}
 
 		if err != nil {
