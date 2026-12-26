@@ -21,9 +21,10 @@ const (
 )
 
 // AnswerQuery runs one query for the daemon and returns the JSON that mimi
-// query prints for it. Each call reads a new desktop and releases its windows
-// afterwards. A desktop kept between calls would hold references to closed
-// windows and could report an old title.
+// query prints for it. The windows query reads the desktop the actions and the
+// tiling engine use, so it asks an application for its windows only when one of
+// them is new. An application too busy to answer can take 1.5 seconds. Every
+// other query reads a new desktop and releases its windows afterwards.
 func AnswerQuery(kind QueryKind) (json.RawMessage, error) {
 	desktop := newNativeDesktop()
 	defer desktop.releaseAll()
@@ -38,7 +39,7 @@ func AnswerQuery(kind QueryKind) (json.RawMessage, error) {
 	case QueryKindWindow:
 		return encodeAnswer(executor.QueryWindow())
 	case QueryKindWindows:
-		return encodeAnswer(executor.QueryWindows())
+		return encodeAnswer(NewExecutor(queryDesktop{defaultDesktop}).QueryWindows())
 	case QueryKindMinimized:
 		return encodeAnswer(executor.QueryMinimized())
 	case QueryKindDisplays:
