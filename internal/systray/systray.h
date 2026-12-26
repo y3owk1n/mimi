@@ -16,5 +16,7 @@ void MimiAddSubMenuItem(int parentId, int menuId, const char *title, short disab
 void MimiAddSeparator(int parentId);
 void MimiSetItemDisabled(int menuId, short disabled);
 void MimiSetItemTitle(int menuId, const char *title);
+void MimiSetItemShortcut(int menuId, const char *key);
+void MimiShowAboutPanel(const char *version);
 
 #endif

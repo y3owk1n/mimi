@@ -101,6 +101,13 @@ func RefreshWorkspaceTitle() {
 	C.MimiRefreshWorkspaceTitle()
 }
 
+// ShowAboutPanel shows the standard macOS About panel with the version.
+func ShowAboutPanel(version string) {
+	cVersion := C.CString(version)
+	defer C.free(unsafe.Pointer(cVersion)) //nolint
+	C.MimiShowAboutPanel(cVersion)
+}
+
 // AddSeparator adds a separator to the main menu.
 func AddSeparator() {
 	C.MimiAddSeparator(C.int(0))
@@ -151,6 +158,14 @@ func (m *MenuItem) SetTitle(title string) {
 	cTitle := C.CString(title)
 	defer C.free(unsafe.Pointer(cTitle)) //nolint
 	C.MimiSetItemTitle(C.int(m.id), cTitle)
+}
+
+// SetShortcut sets the key that selects the item with Command held. It works
+// while the menu is open.
+func (m *MenuItem) SetShortcut(key string) {
+	cKey := C.CString(key)
+	defer C.free(unsafe.Pointer(cKey)) //nolint
+	C.MimiSetItemShortcut(C.int(m.id), cKey)
 }
 
 // Disable disables the menu item.

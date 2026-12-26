@@ -31,7 +31,8 @@ type Component struct {
 	reloadMu   sync.Mutex
 	lastReload *reloadStatus
 
-	mVersion      *MenuItem
+	mAbout        *MenuItem
+	mOpenConfig   *MenuItem
 	mHelp         *MenuItem
 	mSourceCode   *MenuItem
 	mConfigDocs   *MenuItem
@@ -71,17 +72,15 @@ func NewComponent(
 
 // OnReady builds the tray menu when Cocoa is ready.
 func (c *Component) OnReady() {
-	c.mVersion = AddMenuItem("Version: " + c.version)
-
-	c.mHelp = AddMenuItem("Help")
-	c.mConfigDocs = c.mHelp.AddSubMenuItem("Config Docs")
-	c.mCLI = c.mHelp.AddSubMenuItem("CLI Docs")
-	c.mHelp.AddSeparator()
-	c.mSourceCode = c.mHelp.AddSubMenuItem("Source Code")
+	c.mAbout = AddMenuItem("About Mimi")
 
 	AddSeparator()
 
+	c.mOpenConfig = AddMenuItem("Open Config")
+	c.mOpenConfig.SetShortcut(",")
+
 	c.mReloadConfig = AddMenuItem("Reload Config")
+	c.mReloadConfig.SetShortcut("r")
 
 	// The outcome of the daemon's last reload, whichever trigger fired it.
 	// The item starts on the line for a daemon that has not reloaded and is
@@ -92,7 +91,16 @@ func (c *Component) OnReady() {
 
 	AddSeparator()
 
+	c.mHelp = AddMenuItem("Help")
+	c.mConfigDocs = c.mHelp.AddSubMenuItem("Config Docs")
+	c.mCLI = c.mHelp.AddSubMenuItem("CLI Docs")
+	c.mHelp.AddSeparator()
+	c.mSourceCode = c.mHelp.AddSubMenuItem("Source Code")
+
+	AddSeparator()
+
 	c.mQuit = AddMenuItem("Quit Mimi")
+	c.mQuit.SetShortcut("q")
 
 	c.setTrayTitle()
 	SetTooltip("Mimi")
@@ -127,6 +135,10 @@ func (c *Component) handleEvents() {
 		select {
 		case <-c.ctx.Done():
 			return
+		case <-c.mAbout.ClickedCh:
+			ShowAboutPanel(c.version)
+		case <-c.mOpenConfig.ClickedCh:
+			c.openConfig()
 		case <-c.mSourceCode.ClickedCh:
 			c.openURL("https://github.com/y3owk1n/mimi", "source code")
 		case <-c.mConfigDocs.ClickedCh:
@@ -160,6 +172,21 @@ func (c *Component) openURL(url string, label string) {
 		err := exec.CommandContext(c.ctx, "/usr/bin/open", url).Run()
 		if err != nil {
 			c.logger.Warnw("link not opened", "label", label, "err", err)
+		}
+	}()
+}
+
+// openConfig opens the config in the application macOS uses for TOML files, or
+// in the default text editor when there is none.
+func (c *Component) openConfig() {
+	go func() {
+		err := exec.CommandContext(c.ctx, "/usr/bin/open", c.configPath).Run()
+		if err != nil {
+			err = exec.CommandContext(c.ctx, "/usr/bin/open", "-t", c.configPath).Run()
+		}
+
+		if err != nil {
+			c.logger.Warnw("config not opened", "err", err)
 		}
 	}()
 }
