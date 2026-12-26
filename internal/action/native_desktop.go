@@ -1070,7 +1070,9 @@ func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]
 		}
 	}
 
-	if learn != learnNothing {
+	// A query can finish after an action has switched spaces, so its list would
+	// replace the newer one that the actions look windows up in.
+	if learn == learnAndMark {
 		d.known = windows
 		d.knownAt = time.Now()
 	}
