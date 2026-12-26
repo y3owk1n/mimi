@@ -28,13 +28,22 @@ type animator struct {
 	running  int
 	landed   chan struct{}
 	landedAt time.Time
+	// writes is the turn of the latest direct write still to be made to each
+	// window. An animated apply removes the window's entry, so an older write
+	// does not move the window back.
+	writes    map[WindowID]uint64
+	writeTurn uint64
 }
 
 func newAnimator() *animator {
 	landed := make(chan struct{})
 	close(landed)
 
-	return &animator{workers: map[int]*appWorker{}, landed: landed}
+	return &animator{
+		workers: map[int]*appWorker{},
+		landed:  landed,
+		writes:  map[WindowID]uint64{},
+	}
 }
 
 // wait blocks until no window is on its way, or timeout passes. It
@@ -89,15 +98,16 @@ func (a *animator) land() {
 
 // start sends the frames on their way and reports, at once, the frames
 // that cannot go: a window not on the active space, or one whose frame
-// could not be read. A frame the payload leaves out of the animation is
-// written at once, before the rest set off. Writes that fail on the way
-// are counted in the worker's report.
+// could not be read. A frame the payload leaves out of the animation goes to
+// write at once, before the rest set off. Writes that fail on the way are
+// counted in the worker's report.
 func (a *animator) start(
 	stepper FrameStepper,
 	desktop Desktop,
 	frames []WindowFrame,
 	windows []Window,
 	animation Animation,
+	write func(pid int, windowIDs []WindowID, frames []geometry.Rect) []error,
 ) []string {
 	byNumber := make(map[uint32]Window, len(windows))
 	for _, win := range windows {
@@ -117,12 +127,11 @@ func (a *animator) start(
 		}
 
 		if entry.Animate != nil && !*entry.Animate {
-			release := a.hold(win.PID, win.ID)
-			restore := enhancedUIOff(desktop, win.PID)
-			errs[index] = desktop.SetWindowFrame(win.ID, rectOfFrame(entry.Frame))
-
-			restore()
-			release()
+			errs[index] = write(
+				win.PID,
+				[]WindowID{win.ID},
+				[]geometry.Rect{rectOfFrame(entry.Frame)},
+			)[0]
 
 			continue
 		}
@@ -189,6 +198,71 @@ func (a *animator) hold(pid int, windowIDs ...WindowID) func() {
 	return worker.writing.Unlock
 }
 
+// claimWrite makes a direct write the latest one to each window, and returns
+// its turn.
+func (a *animator) claimWrite(windowIDs []WindowID) uint64 {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.writeTurn++
+
+	for _, windowID := range windowIDs {
+		a.writes[windowID] = a.writeTurn
+	}
+
+	return a.writeTurn
+}
+
+// releaseWrite ends the direct write with turn.
+func (a *animator) releaseWrite(windowIDs []WindowID, turn uint64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	for _, windowID := range windowIDs {
+		if a.writes[windowID] == turn {
+			delete(a.writes, windowID)
+		}
+	}
+}
+
+// writeReplaced is whether a later apply sent the window somewhere else after
+// the direct write with turn.
+func (a *animator) writeReplaced(windowID WindowID, turn uint64) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.writes[windowID] != turn
+}
+
+// replaceWrite drops a direct write that has not reached the window yet.
+func (a *animator) replaceWrite(windowID WindowID) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	delete(a.writes, windowID)
+}
+
+// halt ends the animation of each window the direct write with turn still
+// goes to.
+func (a *animator) halt(pid int, windowIDs []WindowID, turn uint64) {
+	a.mu.Lock()
+	worker, ok := a.workers[pid]
+	a.mu.Unlock()
+
+	if !ok {
+		return
+	}
+
+	worker.mu.Lock()
+	defer worker.mu.Unlock()
+
+	for _, windowID := range windowIDs {
+		if !a.writeReplaced(windowID, turn) {
+			delete(worker.moving, windowID)
+		}
+	}
+}
+
 // worker is the application's worker, made on first use.
 func (a *animator) worker(pid int, stepper FrameStepper) *appWorker {
 	a.mu.Lock()
@@ -251,6 +325,8 @@ func (w *appWorker) send(
 	var start geometry.Rect
 
 	w.mu.Lock()
+
+	w.owner.replaceWrite(windowID)
 
 	current, inFlight := w.moving[windowID]
 	going := inFlight && current.finish == finish

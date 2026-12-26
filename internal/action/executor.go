@@ -36,6 +36,8 @@ type Executor struct {
 	parked parkedSpace
 
 	activations activations
+	// writes runs the calls that move or resize a window.
+	writes appCalls
 }
 
 // NewExecutor returns an Executor that drives the given desktop.
@@ -148,34 +150,9 @@ func (e *Executor) MoveWindowToSpace(index int, follow bool) error {
 // It reads the window and its screen from the desktop, hands both to the pure
 // geometry, and writes back the frame it returns.
 func (e *Executor) ResizeWindow(req geometry.Request, args WindowArgs) error {
-	win, err := e.windowFor(args)
-	if err != nil {
-		return err
-	}
-
-	current, err := e.desktop.WindowFrame(win.ID)
-	if err != nil {
-		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to get window frame")
-	}
-
-	// ScreenAt says which of the reads behind it failed, so this one passes
-	// the error along rather than wrapping that detail out of sight.
-	screen, err := e.desktop.ScreenAt(current)
-	if err != nil {
-		return err
-	}
-
-	defer e.animator().hold(win.PID, win.ID)()
-	defer enhancedUIOff(e.desktop, win.PID)()
-
-	err = e.desktop.SetWindowFrame(win.ID, geometry.Resize(current, screen, req))
-	if err != nil {
-		return err
-	}
-
-	e.noteWindowChange(win.Number, false)
-
-	return nil
+	return e.changeFrame(args.Number, func(*appCall) error {
+		return e.resizeWindow(req, args)
+	})
 }
 
 // MoveWindowNumberToSpace moves one window, by number, to the space at the
@@ -349,6 +326,38 @@ func (e *Executor) ensureSpaceExists(index int) error {
 			count,
 		)
 	}
+
+	return nil
+}
+
+// resizeWindow is ResizeWindow, waiting for the application.
+func (e *Executor) resizeWindow(req geometry.Request, args WindowArgs) error {
+	win, err := e.windowFor(args)
+	if err != nil {
+		return err
+	}
+
+	current, err := e.desktop.WindowFrame(win.ID)
+	if err != nil {
+		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to get window frame")
+	}
+
+	// ScreenAt says which of the reads behind it failed, so this one passes
+	// the error along rather than wrapping that detail out of sight.
+	screen, err := e.desktop.ScreenAt(current)
+	if err != nil {
+		return err
+	}
+
+	defer e.animator().hold(win.PID, win.ID)()
+	defer enhancedUIOff(e.desktop, win.PID)()
+
+	err = e.desktop.SetWindowFrame(win.ID, geometry.Resize(current, screen, req))
+	if err != nil {
+		return err
+	}
+
+	e.noteWindowChange(win.Number, false)
 
 	return nil
 }

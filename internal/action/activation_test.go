@@ -9,9 +9,10 @@ import (
 
 	"github.com/y3owk1n/mimi/internal/action"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
+	"github.com/y3owk1n/mimi/internal/geometry"
 )
 
-// promptly is the longest a focus action may take when an application is not
+// promptly is the longest an action may take when an application is not
 // responding.
 const promptly = 300 * time.Millisecond
 
@@ -29,6 +30,8 @@ type stalledDesktop struct {
 	callsMu sync.Mutex
 	// activated is every window an application was asked to focus, in order.
 	activated []action.WindowID
+	// written is the x of every frame an application applied, in order.
+	written []float64
 }
 
 func (d *stalledDesktop) ActivateWindow(windowID action.WindowID) error {
@@ -46,6 +49,28 @@ func (d *stalledDesktop) ActivateWindow(windowID action.WindowID) error {
 	}
 
 	return d.fakeDesktop.ActivateWindow(windowID)
+}
+
+func (d *stalledDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Rect) error {
+	d.mu.Lock()
+	index, err := d.indexOf(windowID)
+	stalled := err == nil && d.windows[index].pid == d.pid
+	d.mu.Unlock()
+
+	if stalled {
+		err = d.waitFor(d.pid)
+	}
+
+	if err != nil {
+		return err
+	}
+
+	d.callsMu.Lock()
+	defer d.callsMu.Unlock()
+
+	d.written = append(d.written, frame.X)
+
+	return d.fakeDesktop.SetWindowFrame(windowID, frame)
 }
 
 func (d *stalledDesktop) RaiseWindow(pid int, number uint32) error {
@@ -86,20 +111,20 @@ func desktopWithStalledApp(focused int) *stalledDesktop {
 	}
 }
 
-// wantPrompt fails unless focus succeeds without waiting for the
+// wantPrompt fails unless run succeeds without waiting for the
 // application that is not responding.
-func wantPrompt(t *testing.T, focus func() error) {
+func wantPrompt(t *testing.T, run func() error) {
 	t.Helper()
 
 	started := time.Now()
 
-	err := focus()
+	err := run()
 	if err != nil {
-		t.Fatalf("focus error = %v, want nil", err)
+		t.Fatalf("action error = %v, want nil", err)
 	}
 
 	if took := time.Since(started); took > promptly {
-		t.Fatalf("focus took %v, want at most %v", took, promptly)
+		t.Fatalf("action took %v, want at most %v", took, promptly)
 	}
 }
 

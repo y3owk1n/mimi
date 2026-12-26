@@ -12,7 +12,7 @@ import (
 	"github.com/y3owk1n/mimi/internal/action"
 )
 
-// landingLimit is how long the read-back after an animated apply waits for
+// landingLimit is how long the read-back after an apply waits for
 // the windows to land. If an application answers no step for that long,
 // the engine reads its windows where they are.
 const landingLimit = 5 * time.Second
@@ -123,14 +123,12 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 
 	e.background.Go(func() {
 		// An animated apply returns as the windows set off, so the read
-		// waits for them to land. An application slow to answer a step
-		// lands its windows late, and the read waits for that too.
-		if settle := e.animationSettle(); settle > 0 {
-			time.Sleep(settle)
+		// waits for them to land. An application slow to answer lands its
+		// windows late, animated or not, and the read waits for that too.
+		time.Sleep(e.animationSettle())
 
-			if lander, ok := e.desktop.(lander); ok {
-				lander.WaitLanded(landingLimit)
-			}
+		if lander, ok := e.desktop.(lander); ok {
+			lander.WaitLanded(landingLimit)
 		}
 
 		windows, err := e.readWindows(titles)

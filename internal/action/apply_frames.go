@@ -296,7 +296,7 @@ func (e *Executor) ApplyFrames(args ApplyFramesArgs) error {
 	if args.Animation != nil {
 		if stepper, ok := e.desktop.(FrameStepper); ok {
 			failures := e.animator().
-				start(stepper, e.desktop, args.Frames, windows, *args.Animation)
+				start(stepper, e.desktop, args.Frames, windows, *args.Animation, e.writeToApp)
 
 			return framesError(failures, len(args.Frames))
 		}
@@ -407,33 +407,25 @@ func (e *Executor) writeFrames(frames []WindowFrame, windows []Window) ([]string
 			continue
 		}
 
-		e.animator().hold(win.PID, win.ID)()
-
-		if e.inPlace(win.ID, entry.Frame) {
-			continue
-		}
-
 		groups[win.PID] = append(groups[win.PID], index)
 	}
 
 	var writers sync.WaitGroup
 
 	for pid, indexes := range groups {
-		writers.Add(1)
+		writers.Go(func() {
+			windowIDs := make([]WindowID, len(indexes))
+			rects := make([]geometry.Rect, len(indexes))
 
-		go func(pid int, indexes []int) {
-			defer writers.Done()
-			defer e.animator().hold(pid)()
-			defer enhancedUIOff(e.desktop, pid)()
-
-			for _, index := range indexes {
-				entry := frames[index]
-				errs[index] = e.desktop.SetWindowFrame(
-					byNumber[entry.Number].ID,
-					rectOfFrame(entry.Frame),
-				)
+			for at, index := range indexes {
+				windowIDs[at] = byNumber[frames[index].Number].ID
+				rects[at] = rectOfFrame(frames[index].Frame)
 			}
-		}(pid, indexes)
+
+			for at, err := range e.writeToApp(pid, windowIDs, rects) {
+				errs[indexes[at]] = err
+			}
+		})
 	}
 
 	writers.Wait()
@@ -463,14 +455,14 @@ func enhancedUIOff(desktop Desktop, pid int) func() {
 // inPlace reports whether the desktop already has window id at frame. A layout
 // that moves one window returns the rest where they are, and writing those
 // costs a round trip into each application to change nothing.
-func (e *Executor) inPlace(id WindowID, frame Frame) bool {
+func (e *Executor) inPlace(id WindowID, frame geometry.Rect) bool {
 	current, err := e.desktop.WindowFrame(id)
 	if err != nil {
 		return false
 	}
 
 	return sameLength(current.X, frame.X) && sameLength(current.Y, frame.Y) &&
-		sameLength(current.W, frame.Width) && sameLength(current.H, frame.Height)
+		sameLength(current.W, frame.W) && sameLength(current.H, frame.H)
 }
 
 // collectFailures turns the per-frame messages and errors of a write into

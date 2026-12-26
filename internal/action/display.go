@@ -24,17 +24,19 @@ func (e *Executor) MoveWindowToDisplay(target DisplayArg) error {
 		return err
 	}
 
-	err = e.desktop.EnsureAccessible()
-	if err != nil {
-		return err
-	}
+	return e.changeFrame(0, func(call *appCall) error {
+		err := e.desktop.EnsureAccessible()
+		if err != nil {
+			return err
+		}
 
-	win, err := e.desktop.FrontmostWindow()
-	if err != nil {
-		return err
-	}
+		win, err := e.desktop.FrontmostWindow()
+		if err != nil {
+			return err
+		}
 
-	return e.moveWindowToDisplay(win, target)
+		return e.moveWindowToDisplay(win, target, call)
+	})
 }
 
 // MoveWindowNumberToDisplay moves one window, by number, to another display,
@@ -61,12 +63,14 @@ func (e *Executor) MoveWindowNumberToDisplay(number uint32, target DisplayArg, f
 			continue
 		}
 
-		err = e.moveWindowToDisplay(win, target)
-		if err != nil || !follow {
-			return err
-		}
+		return e.changeFrame(number, func(call *appCall) error {
+			err := e.moveWindowToDisplay(win, target, call)
+			if err != nil || !follow || call.late.Load() {
+				return err
+			}
 
-		return e.activateWindow(win)
+			return e.activateWindow(win)
+		})
 	}
 
 	return derrors.Newf(derrors.CodeActionFailed, "window %d is not on the active space", number)
@@ -74,7 +78,7 @@ func (e *Executor) MoveWindowNumberToDisplay(number uint32, target DisplayArg, f
 
 // moveWindowToDisplay moves win to the display target names, keeping the
 // share of the display it had.
-func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
+func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg, call *appCall) error {
 	current, err := e.desktop.WindowFrame(win.ID)
 	if err != nil {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to get window frame")
@@ -163,7 +167,11 @@ func (e *Executor) moveWindowToDisplay(win Window, target DisplayArg) error {
 		}
 	}
 
-	e.desktop.ActivateDisplay(displays[toIndex].ID)
+	// By the time a late move lands, the user may be on another display.
+	if !call.late.Load() {
+		e.desktop.ActivateDisplay(displays[toIndex].ID)
+	}
+
 	e.desktop.RefreshWorkspaceTitle()
 
 	return nil
