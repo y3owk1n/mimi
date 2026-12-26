@@ -174,6 +174,12 @@ come in front within a second. When the destination is on another display, mimi 
 that display's center, and the pointer stays there. The same applies to
 `move_window_to_space --follow`.
 
+macOS drops the gesture while you hold the left mouse button, as when you
+drag a window. mimi then presses the space's Switch to Desktop N shortcut
+instead, if the space is on the display the pointer is on. macOS animates that
+switch and moves the dragged window to the space. Only the first 16 desktops
+have the shortcut. Full-screen spaces have none.
+
 Once the space is in front, mimi gives keyboard focus to its front window
 when focus is on another space. This matters when the space was already
 showing on another display, because moving the pointer does not move focus.

@@ -163,7 +163,9 @@ int MimiDisplaySpaceIsFullScreen(uint32_t did);
 /// What MimiFocusSpaceUsingGesture returns when it cannot find the space in
 /// front and the target among one display's spaces. It posts no swipe then.
 #define kMimiSpaceGestureUnresolved (-1)
-/// Post the swipes that bring space new_sid in front on display new_did.
+/// Post the swipes that bring space new_sid in front on display new_did. With
+/// the left mouse button down and the pointer on that display, press the
+/// space's Switch to Desktop N shortcut instead.
 /// Returns 1 once posted, 0 when it could not create an event, or
 /// kMimiSpaceGestureUnresolved.
 int MimiFocusSpaceUsingGesture(uint32_t new_did, uint64_t new_sid);
