@@ -34,8 +34,9 @@ now moves windows in one of two ways:
   display. To send the window to another display's space, run
   `move_window_to_display` first.
   mimi presses Switch to Desktop N, and turns that shortcut on for the press
-  when it is off. With more than one display it presses Move left a space or
-  Move right a space instead.
+  when it is off. Only the first 16 desktops have that shortcut. For any other
+  space mimi presses Move left a space or Move right a space. macOS applies
+  those two to the display the pointer is on.
 
 To skip the slide, add `--whole-app`. It moves every window of the
 application at once, the first way above.
