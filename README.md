@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="resources/icon.svg" alt="mimi icon" width="128">
+
 # mimi
 
 A macOS command line tool that switches native Spaces and moves, resizes and focuses windows, with SIP left on.
