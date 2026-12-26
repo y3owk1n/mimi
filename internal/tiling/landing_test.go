@@ -185,3 +185,51 @@ func TestEngine_Run_ReadsBackWhereALateLandingEnded(t *testing.T) {
 		t.Fatalf("laid out %d times for a window where it landed, want none", applies-1)
 	}
 }
+
+// TestEngine_DropPreview_IgnoresTheEnginesOwnMoves pins that a window the
+// engine is still moving into place is not taken for a dragged one, and that
+// a drag shows once it has landed.
+func TestEngine_DropPreview_IgnoresTheEnginesOwnMoves(t *testing.T) {
+	t.Parallel()
+
+	desktop := &stallingDesktop{
+		snappingDesktop: &snappingDesktop{frame: action.Frame{X: 400, Width: 800, Height: 800}},
+		delay:           300 * time.Millisecond,
+	}
+	engine := New(desktop, nil, nil)
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		TimeoutSecs:    5,
+		Layout:         placeOneWindow,
+		Animation: config.AnimationConfig{
+			Enabled:    true,
+			DurationMS: 10,
+			Easing:     "linear",
+		},
+	}, "/bin/sh")
+
+	err := engine.Pass(t.Context(), Event{Kind: EventRelayout})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	target, found, err := engine.DropPreview(t.Context())
+	if found || err != nil {
+		t.Fatalf("DropPreview() on the way = %+v, %v, err %v, want no drag", target, found, err)
+	}
+
+	// Wait for the read-back too, or it could remember the drag below as
+	// where the window landed.
+	desktop.waitForLanding(t)
+	engine.Wait()
+
+	desktop.mu.Lock()
+	desktop.frame.X += 200
+	desktop.mu.Unlock()
+
+	_, found, err = engine.DropPreview(t.Context())
+	if !found || err != nil {
+		t.Fatalf("DropPreview() of a drag after the landing = %v, err %v, want a drop", found, err)
+	}
+}
