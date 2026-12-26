@@ -42,6 +42,7 @@ type Style struct {
 	Outline config.Color
 	Width   float64
 	Radius  float64
+	Blur    bool
 }
 
 // Tracker turns the raw moves of a drag into previews, throttled so a fast
@@ -238,7 +239,9 @@ func styleOf(cfg config.DropzoneConfig) Style {
 	fill, _ := config.ParseColor(cfg.Color)
 	outline, _ := config.ParseColor(cfg.OutlineColor)
 
-	return Style{Fill: fill, Outline: outline, Width: cfg.OutlineWidth, Radius: cfg.Radius}
+	return Style{
+		Fill: fill, Outline: outline, Width: cfg.OutlineWidth, Radius: cfg.Radius, Blur: cfg.Blur,
+	}
 }
 
 // targetStyleOf is how a validated section marks the window a drop acts

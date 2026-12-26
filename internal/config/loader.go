@@ -260,6 +260,10 @@ func applyDefaults(cfg *Config, defined func(key ...string) bool) {
 		cfg.Tiling.Dropzone.Radius = defaultDropzoneRadius
 	}
 
+	if !defined("tiling", "dropzone", "blur") {
+		cfg.Tiling.Dropzone.Blur = true
+	}
+
 	if cfg.Tiling.Stackbar.Color == "" {
 		cfg.Tiling.Stackbar.Color = defaultStackbarColor
 	}
