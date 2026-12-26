@@ -257,3 +257,19 @@ func TestRunQuery_ReadsTheDesktopItselfWithoutAnAnswer(t *testing.T) {
 		t.Errorf("with a daemon that refuses, stdout = %q, want %q", got, want)
 	}
 }
+
+// TestRunQuery_ReadsTheDesktopItselfWhenTheDaemonNeverReplies waits out the
+// query's time limit, so it takes about five seconds.
+func TestRunQuery_ReadsTheDesktopItselfWhenTheDaemonNeverReplies(t *testing.T) {
+	t.Parallel()
+
+	got := queryWith(t, func(action.Command) (json.RawMessage, error) {
+		<-t.Context().Done()
+
+		return nil, derrors.New(derrors.CodeActionFailed, "test over")
+	})
+
+	if want := `{"index":1,"count":5}` + "\n"; got != want {
+		t.Errorf("stdout = %q, want %q", got, want)
+	}
+}
