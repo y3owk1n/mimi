@@ -10,6 +10,7 @@ import (
 	"github.com/y3owk1n/mimi/internal/config"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/ipc"
+	"github.com/y3owk1n/mimi/internal/native"
 	"github.com/y3owk1n/mimi/internal/tiling"
 )
 
@@ -286,6 +287,7 @@ func (s *cliState) runTiling(cobraCmd *cobra.Command, cmd action.Command) error 
 	local.Enabled = true
 
 	engine := tiling.New(s.desktop(), nil, nil)
+	engine.SetReduceMotion(native.ReduceMotion)
 	engine.Update(local, cfg.Settings.HookShell)
 
 	err = engine.Command(cobraCmd.Context(), tiling.EventFromArgs(cmd.Tiling))

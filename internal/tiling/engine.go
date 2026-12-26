@@ -69,7 +69,10 @@ type Engine struct {
 	gap *int
 	// rules is tiling.rules compiled: which windows the layout never sees.
 	rules []config.Rule
-	// animation is how the frames move, or nil to move them at once.
+	// configuredAnimation is [tiling.animation], or nil when it is off.
+	configuredAnimation *action.Animation
+	// animation is how the last pass moved the frames, or nil when it moved
+	// them at once.
 	animation *action.Animation
 	// configured reports whether Update has run at all, which is what tells
 	// the startup pass from a reload's.
@@ -152,6 +155,8 @@ type Engine struct {
 	// missionControl reports whether Mission Control or App Expose is up.
 	// No pass runs while it is. nil never is.
 	missionControl func() bool
+	// reduceMotion reports whether Reduce Motion is on.
+	reduceMotion func() bool
 	// applied is where every window the engine last wrote actually landed,
 	// read back rather than as requested, keyed by window number; and
 	// appliedAt is when. Together they tell the engine's own resizes from
@@ -264,9 +269,9 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	e.rules = rules
 
-	e.animation = nil
+	e.configuredAnimation = nil
 	if cfg.Animation.Enabled {
-		e.animation = &action.Animation{
+		e.configuredAnimation = &action.Animation{
 			DurationMS: cfg.Animation.DurationMS,
 			Easing:     cfg.Animation.Easing,
 		}
@@ -359,6 +364,16 @@ func (e *Engine) SetMissionControl(active func() bool) {
 	defer e.mu.Unlock()
 
 	e.missionControl = active
+}
+
+// SetReduceMotion names the function that reports whether Reduce Motion is
+// on. The engine calls it before each pass. While the setting is on, the
+// pass moves the frames at once.
+func (e *Engine) SetReduceMotion(on func() bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.reduceMotion = on
 }
 
 // SetModifiers names the function that reports the modifier keys held. The
@@ -684,6 +699,11 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		if err != nil {
 			return err
 		}
+	}
+
+	e.animation = e.configuredAnimation
+	if e.reduceMotion != nil && e.reduceMotion() {
+		e.animation = nil
 	}
 
 	passStart := time.Now()

@@ -335,6 +335,10 @@ in. A window the user just dragged moves at once, and a layout can opt a
 window out with `animate: false` on its frame. The focus a layout asks for
 lands before its frames move.
 
+When Reduce Motion is on in System Settings, windows move to their frames at
+once even with this section enabled. The drop zone also moves at once instead
+of sliding. A change to the setting applies from the next pass.
+
 **How the windows move.** The daemon sets each window's frame through its
 application every ten milliseconds along the curve, with one thread per
 application. It turns off each application's enhanced accessibility interface

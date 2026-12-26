@@ -46,6 +46,7 @@ func newEngines(
 	tiler.SetMouse(native.LeftMouseButtonDown)
 	tiler.SetModifiers(native.ModifierKeys)
 	tiler.SetMissionControl(native.MissionControlActive)
+	tiler.SetReduceMotion(native.ReduceMotion)
 
 	// The tiling engine tells the bars which stacks a pass ended with, so
 	// they have no bus subscription.
