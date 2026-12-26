@@ -639,11 +639,12 @@ double *MimiCopyWindowList(int onScreenOnly, int *count, char ***names) {
 	}
 }
 
-void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **numbers, int **windows) {
-	if (!count) {
+void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **numbers, int **windows, bool *answered) {
+	if (!count || !answered) {
 		return NULL;
 	}
 	*count = 0;
+	*answered = true;
 
 	@autoreleasepool {
 		AXUIElementRef appElement = AXUIElementCreateApplication((pid_t)pid);
@@ -653,6 +654,7 @@ void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **num
 		CFTypeRef value = NULL;
 		AXError error = AXUIElementCopyAttributeValue(appElement, kAXWindowsAttribute, &value);
 		if (error != kAXErrorSuccess || !value) {
+			*answered = error != kAXErrorCannotComplete;
 			CFRelease(appElement);
 			return NULL;
 		}
@@ -673,12 +675,15 @@ void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **num
 				continue;
 			}
 			CGWindowID number = 0;
-			if (_AXUIElementGetWindow(window, &number) != kAXErrorSuccess || number == 0) {
+			AXError numberError = _AXUIElementGetWindow(window, &number);
+			if (numberError != kAXErrorSuccess || number == 0) {
+				if (numberError == kAXErrorCannotComplete)
+					*answered = false;
 				continue;
 			}
 			elements[kept] = (void *)CFRetain(window);
 			ids[kept] = number;
-			realWindows[kept] = MimiAXIsRealWindow(window, appElement) ? 1 : 0;
+			realWindows[kept] = MimiAXReadRealWindow(window, appElement, answered) ? 1 : 0;
 			kept++;
 		}
 		CFRelease(value);
@@ -740,6 +745,8 @@ int MimiWindowIsMinimized(void *window) {
 
 	CFTypeRef value = NULL;
 	AXError err = AXUIElementCopyAttributeValue((AXUIElementRef)window, kAXMinimizedAttribute, &value);
+	if (err == kAXErrorCannotComplete)
+		return -2;
 	if (err != kAXErrorSuccess || !value)
 		return -1;
 

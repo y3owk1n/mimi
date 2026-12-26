@@ -14,20 +14,17 @@ type MinimizedWindow struct {
 
 // ApplicationMinimizedWindows lists the minimized windows of the application
 // with pid, through Accessibility, which lists them whatever space they came
-// from. It reports false when the application did not answer every question,
-// and the list may then lack windows.
+// from. It reports false when the application did not answer every question
+// in time, and the list may then lack windows.
 func ApplicationMinimizedWindows(pid int) ([]MinimizedWindow, bool) {
-	windows := ApplicationWindowElements(pid)
-	answered := windows != nil
+	windows, answered := ApplicationWindowElements(pid)
 
 	var minimized []MinimizedWindow
 
 	for _, win := range windows {
 		if win.IsWindow {
-			isMinimized, err := win.Element.Minimized()
-			if err != nil {
-				answered = false
-			}
+			isMinimized, told := win.Element.minimizedInTime()
+			answered = answered && told
 
 			if isMinimized {
 				title, _, _ := win.Element.Title()
@@ -50,7 +47,8 @@ func ApplicationMinimizedWindows(pid int) ([]MinimizedWindow, bool) {
 func UnminimizeWindow(pid int, number uint32) error {
 	var restored bool
 
-	for _, win := range ApplicationWindowElements(pid) {
+	windows, _ := ApplicationWindowElements(pid)
+	for _, win := range windows {
 		if !restored && win.Number == number {
 			err := win.Element.SetMinimized(false)
 			if err != nil {

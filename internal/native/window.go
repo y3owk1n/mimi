@@ -480,23 +480,39 @@ type ApplicationWindow struct {
 	IsWindow bool
 }
 
+// minimizedInTime is Minimized, reporting false instead of an error when the
+// application did not answer in time.
+func (e *Element) minimizedInTime() (bool, bool) {
+	state := C.MimiWindowIsMinimized(e.ref) //nolint:nlreturn
+
+	return state == 1, state != minimizedUnanswered
+}
+
+// minimizedUnanswered is MimiWindowIsMinimized's answer for an application
+// that did not answer in time.
+const minimizedUnanswered = -2
+
 // ApplicationWindowElements asks one application for its windows: a round
-// trip into it, so a caller asks only when it must.
-func ApplicationWindowElements(pid int) []ApplicationWindow {
+// trip into it, so a caller asks only when it must. It reports false when the
+// application did not answer in time, and the list may then lack windows or
+// have a real window as none.
+func ApplicationWindowElements(pid int) ([]ApplicationWindow, bool) {
 	var (
 		count       C.int
 		numbers     *C.uint
 		realWindows *C.int
+		answered    C.bool
 	)
 
 	elements := C.MimiCopyApplicationWindowElements(
 		C.int(pid),
 		&count,
 		&numbers,
-		&realWindows, //nolint:nlreturn
+		&realWindows,
+		&answered, //nolint:nlreturn
 	)
 	if elements == nil {
-		return nil
+		return nil, bool(answered)
 	}
 
 	total := int(count)
@@ -517,7 +533,7 @@ func ApplicationWindowElements(pid int) []ApplicationWindow {
 	C.free(unsafe.Pointer(numbers))
 	C.free(unsafe.Pointer(realWindows))
 
-	return windows
+	return windows, bool(answered)
 }
 
 // Frame is a rectangle in NSScreen coordinates: y-up, origin at the primary

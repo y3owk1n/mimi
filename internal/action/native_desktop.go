@@ -139,6 +139,10 @@ func (d queryDesktop) MinimizedWindows() ([]MinimizedWindow, error) {
 // the window server's order. An action does not use this, since it could then
 // close or move a window other than the focused one.
 func (d queryDesktop) FrontmostWindow() (Window, error) {
+	// The listing refreshes the titles the window server names, which
+	// WindowTitle prefers.
+	windows, _, _ := d.KnownOnScreen()
+
 	if d.askingFront.CompareAndSwap(false, true) {
 		answered := make(chan struct{})
 
@@ -168,8 +172,6 @@ func (d queryDesktop) FrontmostWindow() (Window, error) {
 	if err != nil {
 		return Window{}, err
 	}
-
-	windows, _, _ := d.KnownOnScreen()
 
 	slices.SortFunc(windows, func(left, right Window) int {
 		return cmp.Compare(left.Order, right.Order)
@@ -938,7 +940,8 @@ func (d *nativeDesktop) learn(onScreen []native.ListedWindow, learn learning) {
 
 	for pid := range pids {
 		go func(pid int) {
-			results <- native.ApplicationWindowElements(pid)
+			windows, _ := native.ApplicationWindowElements(pid)
+			results <- windows
 		}(pid)
 	}
 

@@ -84,10 +84,21 @@ int MimiAreElementsEqual(void *element1, void *element2) {
 	return CFEqual((AXUIElementRef)element1, (AXUIElementRef)element2) ? 1 : 0;
 }
 
-static bool axElementHasWindowRole(AXUIElementRef element) {
-	CFTypeRef roleRef = NULL;
+// axRead reads one attribute, or returns NULL. It sets answered to false when
+// the application did not answer in time.
+static CFTypeRef axRead(AXUIElementRef element, CFStringRef attribute, bool *answered) {
+	CFTypeRef value = NULL;
+	AXError error = AXUIElementCopyAttributeValue(element, attribute, &value);
+	if (error == kAXErrorCannotComplete)
+		*answered = false;
+
+	return error == kAXErrorSuccess ? value : NULL;
+}
+
+static bool axElementHasWindowRole(AXUIElementRef element, bool *answered) {
+	CFTypeRef roleRef = axRead(element, kAXRoleAttribute, answered);
 	bool isWindow = false;
-	if (AXUIElementCopyAttributeValue(element, kAXRoleAttribute, &roleRef) == kAXErrorSuccess && roleRef) {
+	if (roleRef) {
 		if (CFGetTypeID(roleRef) == CFStringGetTypeID() &&
 		    CFStringCompare((CFStringRef)roleRef, CFSTR("AXWindow"), 0) == kCFCompareEqualTo) {
 			isWindow = true;
@@ -110,13 +121,17 @@ static bool axElementHasWindowRole(AXUIElementRef element) {
 // attributes are unreadable at destroy time (see knownRealWindows in
 // axobserver.m).
 bool MimiAXIsRealWindow(AXUIElementRef element, AXUIElementRef appElement) {
-	if (!axElementHasWindowRole(element)) {
+	bool answered = true;
+	return MimiAXReadRealWindow(element, appElement, &answered);
+}
+
+bool MimiAXReadRealWindow(AXUIElementRef element, AXUIElementRef appElement, bool *answered) {
+	if (!axElementHasWindowRole(element, answered)) {
 		return false;
 	}
 
-	CFTypeRef parentRef = NULL;
-	AXError parentErr = AXUIElementCopyAttributeValue(element, kAXParentAttribute, &parentRef);
-	if (parentErr != kAXErrorSuccess || !parentRef) {
+	CFTypeRef parentRef = axRead(element, kAXParentAttribute, answered);
+	if (!parentRef) {
 		return false;
 	}
 	bool parentIsApp = CFEqual(parentRef, appElement);
@@ -125,9 +140,8 @@ bool MimiAXIsRealWindow(AXUIElementRef element, AXUIElementRef appElement) {
 		return false;
 	}
 
-	CFTypeRef closeButtonRef = NULL;
-	AXError closeErr = AXUIElementCopyAttributeValue(element, kAXCloseButtonAttribute, &closeButtonRef);
-	bool hasCloseButton = (closeErr == kAXErrorSuccess && closeButtonRef != NULL);
+	CFTypeRef closeButtonRef = axRead(element, kAXCloseButtonAttribute, answered);
+	bool hasCloseButton = closeButtonRef != NULL;
 	if (closeButtonRef) {
 		CFRelease(closeButtonRef);
 	}
