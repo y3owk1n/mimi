@@ -264,20 +264,35 @@ func (e *Engine) placeInFrontLocked() (place, error) {
 			return err
 		}
 
-		display := displays[0]
-
-		if windows.Focused >= 0 && windows.Focused < len(windows.Windows) {
-			if found, ok := action.DisplayOf(windows.Windows[windows.Focused].Frame, displays); ok {
-				display = found
-			}
-		}
-
-		front = place{display.Index, spaces[display.ID], ids[display.ID], display.ID}
+		front = placeOf(displays, spaces, ids, windows)
 
 		return nil
 	})
 
 	return front, err
+}
+
+// placeOf is the space in front on the display with the focused window, or on
+// the main display.
+func placeOf(
+	displays []action.DisplayEntry,
+	spaces map[uint32]int,
+	ids map[uint32]uint64,
+	windows action.WindowsInfo,
+) place {
+	if len(displays) == 0 {
+		return place{}
+	}
+
+	display := displays[0]
+
+	if windows.Focused >= 0 && windows.Focused < len(windows.Windows) {
+		if found, ok := action.DisplayOf(windows.Windows[windows.Focused].Frame, displays); ok {
+			display = found
+		}
+	}
+
+	return place{display.Index, spaces[display.ID], ids[display.ID], display.ID}
 }
 
 func (e *Engine) choicesLocked(at place) Choices {
