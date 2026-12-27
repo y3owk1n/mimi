@@ -124,6 +124,8 @@ var interruptAudit = []auditEntry{
 	audited("action apply_frames", interruptRunsOn,
 		"as resize_window, once per frame: the payload is read from stdin or "+
 			"a file first, then each Accessibility frame write runs to completion"),
+	audited("config", interruptRunsOn,
+		"prints help and exits"),
 	audited("config dump", interruptRunsOn,
 		"reads and parses one local file and prints it"),
 	audited("config init", interruptRunsOn,
@@ -192,6 +194,8 @@ var interruptAudit = []auditEntry{
 		"as tiling pause or tiling resume"),
 	audited("tiling tab", interruptRunsOn,
 		"as tiling pause; the daemon focuses, moves or closes the windows"),
+	audited("services", interruptRunsOn,
+		"prints help and exits"),
 	audited("services install", interruptStopsTheWork,
 		"Service.Install threads the context through every launchctl call "+
 			"and checks it again before the plist is written, so a canceled "+

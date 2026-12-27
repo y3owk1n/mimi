@@ -89,6 +89,9 @@ Use "mimi start" to run the background daemon and react to window/space events v
 	root.PersistentFlags().BoolVarP(&state.verbose, "verbose", "v", false,
 		"print debug logs on stderr, and run actions here rather than in the daemon so theirs show")
 
+	answerGroup(root, "")
+	root.SetFlagErrorFunc(flagError)
+
 	root.AddCommand(newStartCmd(state))
 	root.AddCommand(newStopCmd(state))
 	root.AddCommand(newStatusCmd(state))
