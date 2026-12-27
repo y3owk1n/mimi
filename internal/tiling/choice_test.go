@@ -270,3 +270,54 @@ func TestEngine_Choices_ListTheCommandsOfTheCurrentLayout(t *testing.T) {
 		t.Fatalf("Choices() = %+v, %v, want the commands grow and ratio", got, err)
 	}
 }
+
+// TestEngine_ChooseLayout_EndsTheTabsOfASpaceThatGoesBackToNone pins that going
+// back to no layout takes the tab bar with it.
+func TestEngine_ChooseLayout_EndsTheTabsOfASpaceThatGoesBackToNone(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	told := &heard{}
+	cfg := enabled("")
+	cfg.Layouts = []config.LayoutTarget{{Space: 1, Layout: stacking}}
+
+	engine := tiling.New(twoWindowDesktop(), nil, nil)
+	engine.SetStacks(told)
+	engine.Update(cfg, shell)
+
+	choices, err := engine.Choices()
+	if err != nil || len(choices.Layouts) != 1 {
+		t.Fatalf("Choices() = %+v, %v, want one layout", choices, err)
+	}
+
+	_, err = engine.ChooseLayout(ctx, choices.Layouts[0])
+	if err != nil || len(told.last()) != 1 {
+		t.Fatalf("a layout with a stack: %v, with %d tab bars, want 1", err, len(told.last()))
+	}
+
+	_, err = engine.ChooseLayout(ctx, "default")
+	if err != nil || len(told.last()) != 0 {
+		t.Fatalf("back to no layout: %v, with %d tab bars, want none", err, len(told.last()))
+	}
+}
+
+// TestEngine_Choices_KeepTheCommandWordsFree pins that a script named as a word
+// ChooseLayout takes is listed under a name that chooses it.
+func TestEngine_Choices_KeepTheCommandWordsFree(t *testing.T) {
+	t.Parallel()
+
+	dir := layoutDir(t)
+
+	err := os.Rename(filepath.Join(dir, wideLayout+".sh"), filepath.Join(dir, "next.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	engine := tiling.New(newDesktop(), nil, nil)
+	engine.Update(enabled(filepath.Join(dir, rowsLayout+".sh")), shell)
+
+	got, err := engine.ChooseLayout(context.Background(), "next-2")
+	if err != nil || got.Current != "next-2" {
+		t.Fatalf("ChooseLayout(next-2) = %+v, %v, want the script named next", got, err)
+	}
+}

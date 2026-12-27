@@ -128,6 +128,11 @@ func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error)
 		return now, nil
 	}
 
+	// The pass leaves out a space with no layout, so its tabs end here.
+	if e.layoutAtLocked(front) == "" {
+		delete(e.stacks, front.displayID)
+	}
+
 	e.setProgramsLocked()
 	e.setFailureLocked(nil)
 
@@ -193,9 +198,10 @@ func (e *Engine) setProgramsLocked() {
 
 // place is a space, and where it is now.
 type place struct {
-	display int
-	space   int
-	spaceID uint64
+	display   int
+	space     int
+	spaceID   uint64
+	displayID uint32
 }
 
 // layoutAtLocked is the layout that runs at a place, or "". The caller holds the
@@ -210,7 +216,9 @@ func (e *Engine) layoutAtLocked(at place) string {
 
 // layoutOfLocked is the layout that runs for input. The caller holds the lock.
 func (e *Engine) layoutOfLocked(input Input) string {
-	return e.layoutAtLocked(place{input.Display.Index, input.Space, input.spaceID})
+	return e.layoutAtLocked(
+		place{input.Display.Index, input.Space, input.spaceID, input.Display.ID},
+	)
 }
 
 // resolve is the layout that name stands for.
@@ -264,7 +272,7 @@ func (e *Engine) placeInFrontLocked() (place, error) {
 			}
 		}
 
-		front = place{display.Index, spaces[display.ID], ids[display.ID]}
+		front = place{display.Index, spaces[display.ID], ids[display.ID], display.ID}
 
 		return nil
 	})
@@ -298,7 +306,8 @@ func (e *Engine) nameOf(command string) string {
 }
 
 // choicesOf is the layouts cfg names, and the other scripts beside them that
-// can be run, by name. A second layout of the same name gets a number.
+// can be run, by name. A second layout of the same name gets a number, and so
+// does one named as a word that ChooseLayout takes.
 func choicesOf(cfg config.TilingConfig) []choice {
 	var (
 		choices []choice
@@ -307,8 +316,14 @@ func choicesOf(cfg config.TilingConfig) []choice {
 
 	add := func(command string) {
 		name := layoutName(command)
+		words := []string{action.LayoutNext, action.LayoutPrev, action.LayoutDefault}
 
-		for number := 2; slices.ContainsFunc(choices, func(c choice) bool { return c.name == name }); number++ {
+		taken := func() bool {
+			return slices.Contains(words, name) ||
+				slices.ContainsFunc(choices, func(c choice) bool { return c.name == name })
+		}
+
+		for number := 2; taken(); number++ {
 			name = fmt.Sprintf("%s-%d", layoutName(command), number)
 		}
 
