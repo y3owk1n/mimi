@@ -107,8 +107,8 @@ window event ---> daemon settles the burst (debounce_ms, default 100)
   quit. A space change, which entering or leaving full screen also fires.
   The daemon's Accessibility observer reaching an application it could not
   see at launch. The daemon starting with tiling on, and a reload that
-  switches it on or names another layout. A display plugged in, unplugged,
-  or rearranged, as `display_changed`. With `relayout_on_drag = true`, a
+  switches it on, names another layout, or changes a rule. A display plugged
+  in, unplugged, or rearranged, as `display_changed`. With `relayout_on_drag = true`, a
   window you moved or resized. A burst of events settles into one run.
 - **New windows.** A run for a new window waits up to half a second for the
   window server to list it, because Accessibility reports the window a little
