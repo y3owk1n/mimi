@@ -7,44 +7,42 @@ description: "Get a mimi user tiling, or change how they tile: put the example l
 
 mimi does not tile. It runs the program named in `[tiling].layout` on every
 window event, hands it the windows as JSON on stdin, and applies the frames
-the program prints. The guide is `docs/TILING.md` and the programs are
-`examples/tiling/` in the repo. Neither ships with a Homebrew install.
+the program prints. The guide is `docs/TILING.md`, which does not ship with a
+Homebrew install.
 
 ## Get the examples onto the machine
 
-Resolve in this order and stop at the first hit:
+```bash
+mimi tiling init
+```
 
-1. **A checkout in the working directory.** `examples/tiling/rules.py`
-   exists. Copy the directory, do not point config at the checkout.
-2. **A Nix install.** The package ships the directory at
-   `share/mimi/examples/tiling` beside the binary. Find it with
-   `dirname "$(dirname "$(readlink -f "$(command -v mimi)")")"`. The user
-   can run layouts from the store or keep a copy, see the Tiling on Nix
-   section of `docs/INSTALLATION.md`.
-3. **Homebrew or a bare binary.** Fetch the files at the installed version:
+It copies the layouts of the installed version to `~/.config/mimi/tiling` and
+prints the config lines. When files are already there it refuses, since the
+user may have edited them. Do not pass `--force` without asking. See Refreshing
+the examples below.
 
-   ```bash
-   tag=$(mimi --version | sed -n '1s/^Mimi version //p')
-   case $tag in v*-*) tag=main ;; v*) ;; *) tag=main ;; esac
-   dest=~/.config/mimi/tiling
-   mkdir -p "$dest"
-   for f in rules.py monocle.py columns.py master-stack.py bsp.py stacked.py strip.py README.md; do
-     curl -fsSL -o "$dest/$f" "https://raw.githubusercontent.com/y3owk1n/mimi/$tag/examples/tiling/$f"
-   done
-   chmod +x "$dest"/*.py
-   ```
+On an older mimi without the command, fetch the files at the installed version:
 
-   Fetch at the tag, not `main`. A newer `rules.py` may read input fields
-   the installed daemon does not send. When `$dest` already exists, the
-   user may have edited what is in it. Fetch into a new directory instead
-   and see Refreshing the examples below.
+```bash
+tag=$(mimi --version | sed -n '1s/^Mimi version //p')
+case $tag in v*-*) tag=main ;; v*) ;; *) tag=main ;; esac
+dest=~/.config/mimi/tiling
+mkdir -p "$dest"
+for f in rules.py monocle.py columns.py master-stack.py bsp.py stacked.py strip.py README.md; do
+  curl -fsSL -o "$dest/$f" "https://raw.githubusercontent.com/y3owk1n/mimi/$tag/examples/tiling/$f"
+done
+chmod +x "$dest"/*.py
+```
 
-Whichever way, copy the whole directory. Every layout imports `rules.py`
+On Nix the user can also run the layouts from the store, see the Tiling on Nix
+section of `docs/INSTALLATION.md`.
+
+Every layout imports `rules.py`
 from its own directory. The shipped layouts need only `python3`, which the
 Xcode Command Line Tools provide. Check `python3 --version` runs. A layout
 of the user's own can be in any language, see Writing a custom layout.
 
-Fetch `docs/TILING.md` the same way for anything `man mimi-tiling` does
+Fetch `docs/TILING.md` at the installed tag for anything `man mimi-tiling` does
 not answer. The man page covers the commands but not the contract.
 
 ## Pick a layout
@@ -144,10 +142,11 @@ the change on its next run.
 
 **Refreshing the examples.** After a mimi upgrade, the examples at the new
 tag may read input fields the old ones did not. Never overwrite the user's copy,
-since they may have edited `rules.py` or a layout. Fetch the new set into
-a fresh directory with the recipe above, changing `dest`, then diff:
+since they may have edited `rules.py` or a layout. Write the new set to
+a fresh directory, then diff:
 
 ```bash
+mimi tiling init --dir /path/to/fresh/tiling
 diff -r ~/.config/mimi/tiling /path/to/fresh/tiling
 ```
 

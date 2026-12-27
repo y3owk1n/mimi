@@ -225,6 +225,55 @@ func TestConfigInit_KeepsAnExistingConfig(t *testing.T) {
 	}
 }
 
+// TestTilingInit_KeepsEditedLayouts pins that tiling init writes the layouts
+// beside the config, refuses to touch a copy that is there, and with --force
+// replaces only the files it ships.
+func TestTilingInit_KeepsEditedLayouts(t *testing.T) {
+	dir := filepath.Join(isolateConfigHome(t), "mimi", "tiling")
+	layout, own := filepath.Join(dir, "bsp.py"), filepath.Join(dir, "own.py")
+
+	out, err := runCommand(t, "tiling", "init")
+	if err != nil || !strings.Contains(out, layout) {
+		t.Fatalf("tiling init = %v, output %q, want the path of a layout", err, out)
+	}
+
+	shipped, err := os.ReadFile(layout) //nolint:gosec // test-controlled path
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{layout, own} {
+		err = os.WriteFile(path, []byte("mine"), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	holds := func(path, want string) {
+		t.Helper()
+
+		data, err := os.ReadFile(path) //nolint:gosec // test-controlled path
+		if err != nil || string(data) != want {
+			t.Fatalf("%s holds %.20q, %v, want %.20q", filepath.Base(path), data, err, want)
+		}
+	}
+
+	_, err = runCommand(t, "tiling", "init")
+	if err == nil {
+		t.Fatal("tiling init over a copy = nil, want a refusal")
+	}
+
+	holds(layout, "mine")
+
+	_, err = runCommand(t, "tiling", "init", "--force")
+	if err != nil {
+		t.Fatalf("tiling init --force: %v", err)
+	}
+
+	holds(layout, string(shipped))
+	holds(own, "mine")
+}
+
 func TestConfigReload_WithoutConfigFlag_GetsPastTheConfigPath(t *testing.T) {
 	xdg := isolateConfigHome(t)
 	writeConfig(t, filepath.Join(xdg, "mimi", "config.toml"), "/marker/default.log")

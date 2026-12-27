@@ -75,8 +75,8 @@ show_workspace_number = true
 # to the front, a display is plugged in, unplugged or rearranged, or (with
 # relayout_on_drag) a window is dragged. The program gets every window on one
 # display as JSON on stdin and prints the frames to apply on stdout; the daemon
-# keeps whatever state it returns, per display and space. Guide: docs/TILING.md. Layouts to copy: examples/tiling/ (on Nix,
-# share/mimi/examples/tiling in the package). Every key here is reloadable.
+# keeps whatever state it returns, per display and space. Guide: docs/TILING.md. mimi tiling init copies some to
+# start from (on Nix, also share/mimi/examples/tiling in the package). Every key here is reloadable.
 # =============================================================================
 
 [tiling]

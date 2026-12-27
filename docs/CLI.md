@@ -457,7 +457,7 @@ reaches another display late does not make that display the active one.
 
 A tiling script needs only this action, `mimi query windows` and
 `mimi query displays`. It lists the windows, decides where each goes, and
-applies the frames. `examples/tiling/` holds scripts to copy.
+applies the frames. `mimi tiling init` copies some that do.
 
 ```bash
 mimi action apply_frames < frames.json
@@ -591,11 +591,27 @@ $ mimi query margins
 The daemon runs the layout program named in `[tiling]` on window events. See
 [TILING.md](TILING.md) for the guide and
 [CONFIGURATION.md](CONFIGURATION.md#tiling) for the settings. mimi ships no
-layout. `examples/tiling/` holds programs to copy.
+layout. `mimi tiling init` copies some to start from.
 
 Tiling needs Accessibility permission. Animating the moves
 (`[tiling.animation]`) needs no further permission. See
 [CONFIGURATION.md](CONFIGURATION.md#animation).
+
+### `mimi tiling init [--dir <path>] [--force]`
+
+Copy the example layouts of this mimi version to `tiling` beside the config,
+which is `~/.config/mimi/tiling` by default, and print the config lines that
+turn one on. The copies are yours to change.
+
+mimi refuses when one of the files is already there, and writes nothing.
+`--force` replaces those files and leaves any other file in the directory alone.
+`--dir` writes them somewhere else, for example to compare a newer version with
+your copy.
+
+```bash
+mimi tiling init
+mimi tiling init --dir /tmp/mimi-layouts && diff -r ~/.config/mimi/tiling /tmp/mimi-layouts
+```
 
 ### `mimi tiling preview [--input]`
 

@@ -31,7 +31,7 @@ action fails naming each window it could not place. A window that is not on
 the active space cannot be placed.
 
 This is the primitive a layout script is built on: list the windows, decide
-where each goes, apply. See examples/tiling in the mimi repository.
+where each goes, apply. mimi tiling init copies some that do.
 
 Examples:
   mimi action apply_frames < frames.json
