@@ -84,25 +84,41 @@ func ShowAccessibilityStartupAlert(granted func() bool) AccessibilityStartupChoi
 	closed := make(chan struct{})
 	defer close(closed)
 
-	go func() {
-		ticker := time.NewTicker(grantPoll)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-closed:
-				return
-			case <-ticker.C:
-				if Check().Accessibility || granted() {
-					C.MimiAccessibilityWasGranted()
-
-					return
-				}
-			}
-		}
-	}()
+	go watchGrant(
+		closed,
+		grantPoll,
+		func() bool { return Check().Accessibility || granted() },
+		func() { C.MimiAccessibilityWasGranted() },
+	)
 
 	return AccessibilityStartupChoice(C.MimiShowAccessibilityPermissionStartupAlert())
+}
+
+// watchGrant looks for the permission until it finds it, and tells once. It
+// stops without telling when closed closes, even in the middle of a look.
+func watchGrant(closed <-chan struct{}, every time.Duration, granted func() bool, tell func()) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-closed:
+			return
+		case <-ticker.C:
+		}
+
+		if !granted() {
+			continue
+		}
+
+		select {
+		case <-closed:
+		default:
+			tell()
+		}
+
+		return
+	}
 }
 
 // FriendlyError returns an error if accessibility permission is denied.

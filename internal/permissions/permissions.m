@@ -70,27 +70,38 @@ static int MimiResetPermissionDecision(NSString *service) {
 }
 
 // MimiPresentAlert runs alert as a modal, restores the accessory activation
-// policy, and returns the button pressed. inFront floats it above every window
-// and activates mimi.
+// policy, and returns the button pressed. inFront activates mimi and floats the
+// alert until the user goes to another app.
 static NSModalResponse MimiPresentAlert(NSAlert *alert, BOOL inFront) {
+	NSWindow *window = [alert window];
+
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
-	[[alert window] center];
+	[window center];
 	if (inFront) {
-		[[alert window] setLevel:NSFloatingWindowLevel];
-		[[alert window] makeKeyAndOrderFront:nil];
+		[window setLevel:NSFloatingWindowLevel];
+		[window makeKeyAndOrderFront:nil];
 		[NSApp activateIgnoringOtherApps:YES];
 	} else {
 		// Showing a modal raises it above other apps, so lower it after that.
 		NSTimer *lower = [NSTimer timerWithTimeInterval:0.3
 		                                        repeats:NO
 		                                          block:^(NSTimer *timer) {
-			                                          [[alert window] setLevel:NSNormalWindowLevel];
+			                                          [window setLevel:NSNormalWindowLevel];
 		                                          }];
 		[[NSRunLoop currentRunLoop] addTimer:lower forMode:NSModalPanelRunLoopMode];
 	}
 
+	id resigned = [[NSNotificationCenter defaultCenter] addObserverForName:NSApplicationDidResignActiveNotification
+	                                                                object:nil
+	                                                                 queue:nil
+	                                                            usingBlock:^(NSNotification *note) {
+		                                                            [window setLevel:NSNormalWindowLevel];
+	                                                            }];
+
 	NSModalResponse response = [alert runModal];
-	[[alert window] orderOut:nil];
+
+	[[NSNotificationCenter defaultCenter] removeObserver:resigned];
+	[window orderOut:nil];
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 	return response;
 }
