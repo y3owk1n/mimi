@@ -76,14 +76,15 @@ the largest any window of the application has shown, which a new window of
 that application is handed before it has refused anything. Both are absent
 when it has learned none.
 
-  {"spaces":[{"display":1,"spaceId":5,"space":2,"state":{...}}],"unmanaged":[],
+  {"spaces":[{"display":1,"displayId":7,"spaceId":5,"space":2,"state":{...}}],"unmanaged":[],
    "minSizes":{"4242":{"width":800,"height":0}},
    "appMinSizes":{"com.example.app":{"width":800,"height":0}}}
 
-Each space is named twice. spaceId is the window server's own identifier for
-it, which is what the engine files the state under and what never changes.
-space is where that space sits in Mission Control right now, or 0 when it is
-not the space in front on any display.
+The display and the space are each named twice. displayId and spaceId are the
+window server's own identifiers, which the engine files the state under.
+display is the display as every command counts it, or 0 when it is not
+connected. space is where that space sits in Mission Control right now, or 0
+when it is not in front on any display.
 
 This is a read of the daemon's memory, not of the desktop, so it needs a
 running daemon. Without one it reports nothing, because a layout run from the
@@ -373,7 +374,7 @@ func previewLayout(cobraCmd *cobra.Command, cfg *config.Config, inputOnly bool) 
 		}
 
 		previews[index] = previewOutput{
-			Display:   inputs[index].Display.ID,
+			Display:   inputs[index].Display.Index,
 			Space:     inputs[index].Space,
 			Frames:    frames,
 			State:     state,
@@ -407,7 +408,7 @@ func inputOnlyLayout(cfg config.TilingConfig) config.TilingConfig {
 // it, with the display and space it was for, and an absent state shown as
 // null rather than left out.
 type previewOutput struct {
-	Display uint32               `json:"display"`
+	Display int                  `json:"display"`
 	Space   int                  `json:"space"`
 	Frames  []action.WindowFrame `json:"frames"`
 	State   json.RawMessage      `json:"state"`

@@ -31,8 +31,12 @@ func TestEngine_State_ReportsWhatEachSpaceIsHolding(t *testing.T) {
 	}
 
 	space := held.Spaces[0]
-	if space.Display != 7 || space.SpaceID != 5000 {
-		t.Fatalf("State() named display %d space %d, want 7 and 5000", space.Display, space.SpaceID)
+	if space.DisplayID != 7 || space.SpaceID != 5000 {
+		t.Fatalf("State() filed %d and %d, want 7 and 5000", space.DisplayID, space.SpaceID)
+	}
+
+	if space.Display != 1 {
+		t.Fatalf("State() reported display %d, want 1 as the commands count it", space.Display)
 	}
 
 	// The space is in front, so it is also reported by the number the user

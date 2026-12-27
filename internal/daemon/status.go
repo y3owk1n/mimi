@@ -44,10 +44,13 @@ type Reload struct {
 // Features is what the running config turns on, as far as the permission
 // the daemon started with lets it.
 type Features struct {
-	Hooks   int  `json:"hooks"`
-	Tiling  bool `json:"tiling"`
-	Borders bool `json:"borders"`
-	Systray bool `json:"systray"`
+	Hooks             int  `json:"hooks"`
+	Tiling            bool `json:"tiling"`
+	Dropzone          bool `json:"dropzone"`
+	Stackbar          bool `json:"stackbar"`
+	Borders           bool `json:"borders"`
+	FocusFollowsMouse bool `json:"focusFollowsMouse"`
+	Systray           bool `json:"systray"`
 }
 
 // statusAnswer is the status request's answer, read from the config the
@@ -62,16 +65,21 @@ func statusAnswer(
 	lastReload func() *Reload,
 ) (json.RawMessage, error) {
 	cfg := current()
+	inEffect := usableConfig(cfg, startedWith)
 
 	return json.Marshal(Status{
 		Version:    version,
 		UptimeSecs: int(time.Since(started).Seconds()),
 		ConfigPath: configPath,
 		Features: Features{
-			Hooks:   cfg.Hooks.Count(),
-			Tiling:  cfg.Tiling.Enabled && startedWith,
-			Borders: cfg.Border.Enabled && startedWith,
-			Systray: cfg.Systray.Enabled,
+			Hooks:  cfg.Hooks.Count(),
+			Tiling: inEffect.Tiling.Enabled,
+			// The zone needs relayout_on_drag.
+			Dropzone:          inEffect.Tiling.Dropzone.Enabled && inEffect.Tiling.RelayoutOnDrag,
+			Stackbar:          inEffect.Tiling.Stackbar.Enabled,
+			Borders:           inEffect.Border.Enabled,
+			FocusFollowsMouse: inEffect.Mouse.FocusFollowsMouse,
+			Systray:           cfg.Systray.Enabled,
 		},
 		Accessibility: &holdsNow,
 		LastReload:    lastReload(),

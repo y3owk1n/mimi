@@ -187,6 +187,51 @@ func NewFocusWindowCommand(
 	return Command{Name: NameFocusWindow, FocusWindow: args}, nil
 }
 
+// WithFocusWord applies focus_window's optional word to a command built from
+// its flags: a direction, "next" or "prev". An empty word is none, so a hotkey
+// that passes one still cycles. The word says which way to go, so it takes no
+// flag that says the same.
+func WithFocusWord(cmd Command, args []string) (Command, error) {
+	if len(args) > 1 {
+		return Command{}, derrors.New(
+			derrors.CodeInvalidInput,
+			"focus_window takes one word: left, right, up, down, next or prev",
+		)
+	}
+
+	if len(args) == 0 || strings.TrimSpace(args[0]) == "" {
+		return cmd, nil
+	}
+
+	focus := &cmd.FocusWindow
+	if focus.Direction != "" || focus.Backward || focus.Number != 0 {
+		return Command{}, derrors.Newf(
+			derrors.CodeInvalidInput,
+			"focus_window takes %q or a flag that says which window, not both",
+			args[0],
+		)
+	}
+
+	switch word := strings.TrimSpace(args[0]); word {
+	case "next":
+	case "prev", "previous":
+		focus.Backward = true
+	default:
+		_, err := parseFocusDirection(word)
+		if err != nil {
+			return Command{}, derrors.Newf(
+				derrors.CodeInvalidInput,
+				"unknown focus_window word %q (supported: left, right, up, down, next, prev)",
+				word,
+			)
+		}
+
+		focus.Direction = word
+	}
+
+	return cmd, nil
+}
+
 // NewSpaceCommand builds space's command from the one positional argument the
 // action takes, rejecting an argument that names no space. The rule is
 // ParseSpaceArg's, called rather than restated.

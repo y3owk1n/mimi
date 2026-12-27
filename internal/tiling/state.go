@@ -17,13 +17,16 @@ import (
 // state the layout last returned there, and enough about the space to say
 // which one it is.
 //
-// Display and SpaceID name the space the way the engine files it. Space is
-// the same space's place in Mission Control at the time of the read, which is
-// what the user counts and what the layout was told. Both are reported
-// because only the first is an identity and only the second is recognizable.
+// DisplayID and SpaceID name the space the way the engine files it. Display and
+// Space are the same two as the user counts them at the time of the read, which
+// is what the layout was told. Both are reported because only the first pair is
+// an identity and only the second is recognizable.
 type SpaceState struct {
-	Display uint32 `json:"display"`
-	SpaceID uint64 `json:"spaceId"`
+	// Display is the display as every command counts it, or 0 when it is not
+	// connected now. DisplayID is the window server's own identifier for it.
+	Display   int    `json:"display"`
+	DisplayID uint32 `json:"displayId"`
+	SpaceID   uint64 `json:"spaceId"`
 	// Space is 0 when that space is not in front on any display now, which
 	// is every space but the ones the user is looking at.
 	Space int `json:"space"`
@@ -66,6 +69,7 @@ func (e *Engine) State() State {
 	}
 
 	inFront := e.spacesInFront()
+	indexes := e.displayIndexes()
 
 	for key, state := range e.states {
 		display, sid, command, ok := splitStateKey(key)
@@ -74,17 +78,18 @@ func (e *Engine) State() State {
 		}
 
 		held.Spaces = append(held.Spaces, SpaceState{
-			Display: display,
-			SpaceID: sid,
-			Space:   inFront[sid],
-			Layout:  command,
-			State:   state,
+			Display:   indexes[display],
+			DisplayID: display,
+			SpaceID:   sid,
+			Space:     inFront[sid],
+			Layout:    command,
+			State:     state,
 		})
 	}
 
 	slices.SortFunc(held.Spaces, func(left, right SpaceState) int {
-		if left.Display != right.Display {
-			return cmp.Compare(left.Display, right.Display)
+		if left.DisplayID != right.DisplayID {
+			return cmp.Compare(left.DisplayID, right.DisplayID)
 		}
 
 		if left.SpaceID != right.SpaceID {
@@ -188,6 +193,22 @@ func (e *Engine) spacesInFront() map[uint64]int {
 	}
 
 	return inFront
+}
+
+// displayIndexes is each connected display's place as the commands count them,
+// by identifier. It is empty when the displays cannot be read.
+func (e *Engine) displayIndexes() map[uint32]int {
+	displays, err := e.desktop.Displays()
+	if err != nil {
+		return nil
+	}
+
+	indexes := make(map[uint32]int, len(displays))
+	for _, display := range displays {
+		indexes[display.ID] = display.Index
+	}
+
+	return indexes
 }
 
 // stateKeyParts is how many parts a state key has: display, space, program.

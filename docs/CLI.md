@@ -85,8 +85,8 @@ faster than starting the action from scratch. Accessibility permission is requir
 ```bash
 mimi action focus_window
 mimi action focus_window --backward
-mimi action focus_window --left
-mimi action focus_window --right
+mimi action focus_window left
+mimi action focus_window right
 mimi action focus_window --up
 mimi action focus_window --down
 mimi action focus_window --same-app
@@ -112,25 +112,29 @@ mimi action apply_frames < frames.json
 Cycle keyboard focus through the focusable windows on the current space, or
 move focus spatially.
 
-| Flag         | Description                                                      |
-| ------------ | ---------------------------------------------------------------- |
-| `--backward` | Cycle to the previous window instead of the next                 |
-| `--up`       | Move focus to the nearest window above the current one           |
-| `--down`     | Move focus to the nearest window below the current one           |
-| `--left`     | Move focus to the nearest window to the left of the current one  |
-| `--right`    | Move focus to the nearest window to the right of the current one |
+```bash
+mimi action focus_window              # the next window
+mimi action focus_window prev
+mimi action focus_window left
+```
+
+| Word | Description |
+| --- | --- |
+| `next`, or no word | Cycle to the next window |
+| `prev` | Cycle to the previous window |
+| `left`, `right`, `up`, `down` | Focus the nearest window on that side |
+
+| Flag | Description |
+| --- | --- |
 | `--same-app` | Stay within the focused window's application, cycling or directional |
 | `--number <n>` | Focus the window with that window-server number |
+| `--backward`, `--left`, `--right`, `--up`, `--down` | The same as the words. Give a word or one of these, not both |
 
-Give at most one direction flag, and do not combine `--backward` with a
-direction flag.
-
-`--same-app` works like the keyboard's Cmd-backtick. It combines with
-`--backward` or a direction flag, and needs a focused window to take the
-application from.
+`--same-app` works like the keyboard's Cmd-backtick. It combines with any of the
+words, and needs a focused window to take the application from.
 
 `--number` names one window instead of saying which way to move from the
-focused one, so it combines with none of the other flags. The number is the
+focused one, so it combines with no word and no other flag. The number is the
 one `mimi query windows` reports. It stays the same for the window's lifetime,
 and `mimi action apply_frames` and a layout's `frames` take the same number:
 
@@ -616,13 +620,14 @@ restart in `minsizes.json` beside the socket file.
 
 ```
 $ mimi tiling state | jq -c
-{"spaces":[{"display":1,"spaceId":5,"space":2,"state":{"ratio":0.6}}],"unmanaged":[4243],"minSizes":{"4242":{"width":800,"height":0}}}
+{"spaces":[{"display":1,"displayId":7,"spaceId":5,"space":2,"state":{"ratio":0.6}}],"unmanaged":[4243],"minSizes":{"4242":{"width":800,"height":0}}}
 ```
 
-Each space is named twice. `spaceId` is the window server's own identifier for
-the space. The engine files state under it, and it never changes. `space` is
-the space's current position in Mission Control, or `0` when it is not in
-front on any display.
+The display and the space are each named twice. `displayId` and `spaceId` are
+the window server's own identifiers. The engine files state under them.
+`display` is the display as every command counts it, or `0` when it is not
+connected. `space` is the space's current position in Mission Control, or `0`
+when it is not in front on any display.
 
 This reads the daemon's memory, not the desktop, so it needs a running daemon.
 With none, it prints an empty state and says so on stderr, because a layout
@@ -683,7 +688,7 @@ mimi: running (pid 4774)
 accessibility (this CLI): granted
 ipc: socket available at /Users/me/.local/share/mimi/mimi.sock
 daemon: v0.20.0, up 2h3m0s, config /Users/me/.config/mimi/config.toml
-features: 3 hook(s), tiling on, borders on, systray off
+features: 3 hook(s), tiling on, drop zone on, tab bar off, borders on, focus follows mouse off, systray off
 accessibility (daemon): granted
 last reload: applied 5m0s ago (fsnotify)
 ```
