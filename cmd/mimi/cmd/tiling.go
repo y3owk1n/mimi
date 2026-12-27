@@ -34,6 +34,10 @@ Available subcommands:
   cmd       send a named command to the layout, for it to give meaning to
   state     print the state the running daemon is holding for each space
   reset     forget that state, so the next pass starts the layout over
+  pause     leave every window where it is, and place none
+  resume    end a pause and lay the windows out again
+  toggle    pause, or resume when paused
+  tab       show, move or close tabs of the stack the window in front is in
 
 Examples:
   mimi tiling preview
@@ -43,7 +47,9 @@ Examples:
   mimi tiling cmd ratio +0.05
   mimi tiling state
   mimi tiling reset
-  mimi tiling reset --all`,
+  mimi tiling reset --all
+  mimi tiling toggle
+  mimi tiling tab next`,
 		RunE: func(cobraCmd *cobra.Command, _ []string) error {
 			cobraCmd.SilenceUsage = false
 
@@ -59,6 +65,22 @@ Examples:
 	cmd.AddCommand(buildTilingCmdCommand(state))
 	cmd.AddCommand(buildTilingStateCommand(state))
 	cmd.AddCommand(buildTilingResetCommand(state))
+	cmd.AddCommand(buildTilingPauseCommand(state, action.TilingPause,
+		"Leave every window alone until resume",
+		`Stop placing windows until mimi tiling resume. Every window stays where it is,
+the tab bars and the drop zone go away, and move_window, maximize_window and
+focus_window treat every window as untiled.
+
+mimi keeps what the layout remembers. Reloading the config does not end a
+pause, and restarting the daemon does. mimi status shows it.`))
+	cmd.AddCommand(buildTilingPauseCommand(state, action.TilingResume,
+		"End a pause and lay the windows out again",
+		`End a pause and run the layout, which puts the windows back where it had them.
+It does nothing when tiling is not paused.`))
+	cmd.AddCommand(buildTilingPauseCommand(state, action.TilingToggle,
+		"Pause tiling, or resume it when paused",
+		`Pause tiling, or resume it when it is paused, so one hotkey does both.`))
+	cmd.AddCommand(buildTilingTabCommand(state))
 
 	return cmd
 }
@@ -200,6 +222,71 @@ Examples:
 	cmd.Flags().SetInterspersed(false)
 
 	return cmd
+}
+
+// buildTilingPauseCommand builds one of the commands that pause tiling or end
+// the pause.
+func buildTilingPauseCommand(state *cliState, kind, short, long string) *cobra.Command {
+	return &cobra.Command{
+		Use:   kind,
+		Short: short,
+		Long:  long + "\n\nIt needs a running daemon, which is what does the tiling.",
+		Args:  cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			tilingCmd, err := action.NewTilingCommand(kind, "", nil)
+			if err != nil {
+				return err
+			}
+
+			return state.askDaemon(tilingCmd)
+		},
+	}
+}
+
+func buildTilingTabCommand(state *cliState) *cobra.Command {
+	return &cobra.Command{
+		Use:   "tab <next|prev|out|close-others>",
+		Short: "Show, move or close tabs of the stack the window in front is in",
+		Long: `Do with the keyboard what the tab bar does with the mouse, for the stack the
+window in front is in:
+
+  next          show the next tab, and the first after the last
+  prev          show the previous tab
+  out           take the window in front out of the stack
+  close-others  close every other window in the stack
+
+The commands work with any layout that names its stacks, and with the tab bar
+off. They need a running daemon. Accessibility permission is required.
+
+Examples:
+  mimi tiling tab next
+  mimi tiling tab out`,
+		Args: cobra.ExactArgs(1),
+		ValidArgs: []string{
+			action.TabNext, action.TabPrev, action.TabOut, action.TabCloseOthers,
+		},
+		RunE: func(_ *cobra.Command, args []string) error {
+			tilingCmd, err := action.NewTilingCommand(action.TilingTab, args[0], nil)
+			if err != nil {
+				return err
+			}
+
+			return state.askDaemon(tilingCmd)
+		},
+	}
+}
+
+// askDaemon sends a tiling command that only a daemon can do.
+func (s *cliState) askDaemon(cmd action.Command) error {
+	err := ipc.TryExecute(ipc.ResolveSocketPath(s.configPath), cmd)
+	if derrors.IsCode(err, derrors.CodeDaemonUnavailable) {
+		return derrors.New(
+			derrors.CodeDaemonUnavailable,
+			"no daemon is running, and this command needs one (mimi start)",
+		)
+	}
+
+	return err
 }
 
 // printTiling sends a tiling command that answers with something, and prints

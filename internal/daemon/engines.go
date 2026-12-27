@@ -26,6 +26,7 @@ type engines struct {
 	borders *border.Engine
 	zone    *dropzone.Tracker
 	bars    *stackbar.Tracker
+	tabs    tabDesktop
 	follow  *mousefocus.Engine
 	placer  *place.Engine
 }
@@ -59,11 +60,13 @@ func newEngines(
 		logger.Named("dropzone"),
 	)
 
+	tabs := tabDesktop{tiler: tiler, zone: zone, serialize: serialize}
+
 	// The tiling engine tells the bars which stacks a pass ended with. From
 	// the bus they take only title changes.
 	bars := stackbar.New(
 		stackbar.NativeDrawer(),
-		tabDesktop{tiler: tiler, zone: zone, serialize: serialize},
+		tabs,
 		logger.Named("stackbar"),
 	)
 	tiler.SetStacks(bars)
@@ -73,6 +76,7 @@ func newEngines(
 		borders: border.New(border.NativeDrawer()),
 		zone:    zone,
 		bars:    bars,
+		tabs:    tabs,
 		follow:  mousefocus.New(mousefocus.NativeDesktop(), serialize, logger.Named("mousefocus")),
 		placer:  place.New(place.NativeDesktop(serialize), logger.Named("place")),
 	}

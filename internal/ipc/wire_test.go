@@ -165,7 +165,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewFocusWindowCommand(true, false, false, false, false, false, 0)
 			},
-			want: `{"version":10,"command":{"name":"focus_window",` +
+			want: `{"version":11,"command":{"name":"focus_window",` +
 				`"focusWindow":{"backward":true,"direction":"","sameApp":false,"number":0}}}`,
 		},
 		{
@@ -173,14 +173,14 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewFocusWindowCommand(false, false, false, false, false, false, 0)
 			},
-			want: `{"version":10,"command":{"name":"focus_window"}}`,
+			want: `{"version":11,"command":{"name":"focus_window"}}`,
 		},
 		{
 			name: "mimi action focus_window --number 4242",
 			build: func() (action.Command, error) {
 				return action.NewFocusWindowCommand(false, false, false, false, false, false, 4242)
 			},
-			want: `{"version":10,"command":{"name":"focus_window",` +
+			want: `{"version":11,"command":{"name":"focus_window",` +
 				`"focusWindow":{"backward":false,"direction":"","sameApp":false,"number":4242}}}`,
 		},
 		{
@@ -188,7 +188,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewSpaceCommand([]string{"3"})
 			},
-			want: `{"version":10,"command":{"name":"space",` +
+			want: `{"version":11,"command":{"name":"space",` +
 				`"space":{"index":3,"direction":0}}}`,
 		},
 		{
@@ -196,7 +196,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewSpaceCommand([]string{"recent"})
 			},
-			want: `{"version":10,"command":{"name":"space",` +
+			want: `{"version":11,"command":{"name":"space",` +
 				`"space":{"index":0,"direction":0,"recent":true}}}`,
 		},
 		{
@@ -204,7 +204,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewMoveWindowToSpaceCommand([]string{"next"}, true)
 			},
-			want: `{"version":10,"command":{"name":"move_window_to_space",` +
+			want: `{"version":11,"command":{"name":"move_window_to_space",` +
 				`"moveWindowToSpace":{"space":{"index":0,"direction":1},"follow":true}}}`,
 		},
 		{
@@ -215,7 +215,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 
 				return cmd, err
 			},
-			want: `{"version":10,"command":{"name":"move_window_to_space",` +
+			want: `{"version":11,"command":{"name":"move_window_to_space",` +
 				`"moveWindowToSpace":{"space":{"index":3,"direction":0},"follow":false,"wholeApp":true}}}`,
 		},
 		{
@@ -223,7 +223,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewMoveWindowToDisplayCommand([]string{"prev"})
 			},
-			want: `{"version":10,"command":{"name":"move_window_to_display",` +
+			want: `{"version":11,"command":{"name":"move_window_to_display",` +
 				`"moveWindowToDisplay":{"index":0,"direction":-1}}}`,
 		},
 		{
@@ -231,7 +231,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewFocusAppCommand([]string{"Safari"})
 			},
-			want: `{"version":10,"command":{"name":"focus_app",` +
+			want: `{"version":11,"command":{"name":"focus_app",` +
 				`"focusApp":{"app":"Safari"}}}`,
 		},
 		{
@@ -241,7 +241,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 					{Number: 42, Frame: action.Frame{X: 0, Y: 25, Width: 960, Height: 1055}},
 				})
 			},
-			want: `{"version":10,"command":{"name":"apply_frames",` +
+			want: `{"version":11,"command":{"name":"apply_frames",` +
 				`"applyFrames":{"frames":[{"number":42,` +
 				`"frame":{"x":0,"y":25,"width":960,"height":1055}}]}}}`,
 		},
@@ -250,14 +250,14 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 			build: func() (action.Command, error) {
 				return action.NewQueryCommand(action.QueryKindSpaces), nil
 			},
-			want: `{"version":10,"command":{"name":"query","query":{"kind":"spaces"}}}`,
+			want: `{"version":11,"command":{"name":"query","query":{"kind":"spaces"}}}`,
 		},
 		{
 			name: "mimi tiling cmd swap left",
 			build: func() (action.Command, error) {
 				return action.NewTilingCommand(action.TilingCommand, "swap", []string{"left"})
 			},
-			want: `{"version":10,"command":{"name":"tiling",` +
+			want: `{"version":11,"command":{"name":"tiling",` +
 				`"tiling":{"kind":"command","name":"swap","args":["left"],"all":false}}}`,
 		},
 		{
@@ -272,7 +272,7 @@ func TestRequest_EncodesTheGoldenBytes(t *testing.T) {
 					NoMargin:  true,
 				})
 			},
-			want: `{"version":10,"command":{"name":"resize_window",` +
+			want: `{"version":11,"command":{"name":"resize_window",` +
 				`"resizeWindow":{"preset":"left-half",` +
 				`"width":800,"widthSet":true,` +
 				`"height":0,"heightSet":false,` +

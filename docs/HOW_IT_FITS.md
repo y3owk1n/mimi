@@ -16,7 +16,7 @@ One thing places a window at a time.
 | Kept out by a rule with `manage = false` | You. The layout never sees it | A drag, `resize_window` |
 | Minimized, hidden or in full screen | macOS | The Dock, the application |
 
-With tiling off, you place every window.
+With tiling off or paused, you place every window.
 
 ## One command, tiled or not
 
@@ -43,3 +43,30 @@ With no daemon, or with `-v`, mimi does what the last column says.
 `relayout_on_drag` on, mimi then tells the layout, as it does after a drag, and
 the layout decides what to keep. With it off, the next layout run undoes the
 size of a tiled window.
+
+## Pausing
+
+`mimi tiling pause` stops mimi from placing windows until `mimi tiling resume`.
+
+| | Tiling on | Tiling paused or off |
+| --- | --- | --- |
+| Drag a window | The layout decides where it lands, and the drop zone shows it | It stays where you drop it |
+| `resize_window` | It sets the size, then tells the layout | The window keeps the size |
+| Tab bar | One over each stack | None. The windows stay in one place |
+| Borders | One around each window, under its tab bar | The same |
+| Focus follows mouse | Never focuses through a tab bar or a menu | The same |
+| `space` and `display` in a rule | Windows are placed as they open | The same. `manage` does nothing |
+
+A pause keeps everything the layout remembers, and a config reload does not end
+it. Resuming puts the windows back. Restarting the daemon ends a pause.
+
+## What needs what
+
+| Part | Needs |
+| --- | --- |
+| Drop zone | Tiling, `relayout_on_drag` |
+| Tab bar | Tiling, and a layout that names stacks |
+| `mimi tiling tab` | Tiling, and a layout that names stacks. The tab bar can be off |
+| `space recent`, `resize_window restore`, the second `maximize_window` | The daemon, which remembers what was there before |
+| `focus_window recent` | Nothing else |
+| Everything that focuses or moves a window | Accessibility |

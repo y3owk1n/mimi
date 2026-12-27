@@ -158,6 +158,8 @@ type FocusWindowArgs struct {
 	// which way to move from the focused window, and this says which window
 	// to land on. 0 names none, which is the cycling action.
 	Number uint32 `json:"number"`
+	// Recent goes back to the window that was in front before this one.
+	Recent bool `json:"recent,omitempty"`
 }
 
 // NewFocusWindowCommand builds focus_window's command directly from the CLI's
@@ -189,14 +191,14 @@ func NewFocusWindowCommand(
 }
 
 // WithFocusWord applies focus_window's optional word to a command built from
-// its flags: a direction, "next" or "prev". An empty word is none, so a hotkey
-// that passes one still cycles. The word says which way to go, so it takes no
+// its flags: a direction, "next", "prev" or "recent". An empty word is none, so a
+// hotkey that passes one still cycles. The word says which way to go, so it takes no
 // flag that says the same.
 func WithFocusWord(cmd Command, args []string) (Command, error) {
 	if len(args) > 1 {
 		return Command{}, derrors.New(
 			derrors.CodeInvalidInput,
-			"focus_window takes one word: left, right, up, down, next or prev",
+			"focus_window takes one word: left, right, up, down, next, prev or recent",
 		)
 	}
 
@@ -217,12 +219,14 @@ func WithFocusWord(cmd Command, args []string) (Command, error) {
 	case "next":
 	case "prev", "previous":
 		focus.Backward = true
+	case "recent":
+		focus.Recent = true
 	default:
 		_, err := parseFocusDirection(word)
 		if err != nil {
 			return Command{}, derrors.Newf(
 				derrors.CodeInvalidInput,
-				"unknown focus_window word %q (supported: left, right, up, down, next, prev)",
+				"unknown focus_window word %q (supported: left, right, up, down, next, prev, recent)",
 				word,
 			)
 		}
@@ -334,6 +338,10 @@ func NewMoveWindowToDisplayCommand(args []string) (Command, error) {
 // what the socket carries and the request is not something that survives the
 // trip.
 func NewResizeWindowCommand(args ResizeWindowArgs) (Command, error) {
+	if args.restores() {
+		return Command{Name: NameResizeWindow, ResizeWindow: args}, validateRestore(args)
+	}
+
 	_, err := ResizeRequestFromArgs(args)
 	if err != nil {
 		return Command{}, err
@@ -378,7 +386,7 @@ func validateFocusWindowArgs(args FocusWindowArgs) error {
 	if args.Number != 0 {
 		// A named window is a destination, not a place to move from, so
 		// nothing that says how to move means anything beside it.
-		if args.Direction != "" || args.Backward || args.SameApp {
+		if args.Direction != "" || args.Backward || args.SameApp || args.Recent {
 			return derrors.New(
 				derrors.CodeInvalidInput,
 				"--number names the window to focus, so it cannot be combined "+
@@ -481,6 +489,27 @@ type ResizeWindowArgs struct {
 	DWSet bool `json:"dwSet"`
 	DH    int  `json:"dh"`
 	DHSet bool `json:"dhSet"`
+}
+
+// RestoreSize is the word resize_window takes in place of a preset to go back
+// to the size a window had.
+const RestoreSize = "restore"
+
+// restores reports whether the size asked for is the one the window had.
+func (args ResizeWindowArgs) restores() bool {
+	return strings.TrimSpace(args.Preset) == RestoreSize
+}
+
+// validateRestore rejects a restore that also says what size to take.
+func validateRestore(args ResizeWindowArgs) error {
+	if args != (ResizeWindowArgs{Preset: args.Preset}) {
+		return derrors.New(
+			derrors.CodeInvalidInput,
+			"resize_window restore takes no flag but --number",
+		)
+	}
+
+	return nil
 }
 
 // nudges reports whether any relative flag was given.
@@ -767,6 +796,15 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 
 		return e.FocusApp(cmd.FocusApp.App)
 	case NameResizeWindow:
+		if cmd.ResizeWindow.restores() {
+			err := validateRestore(cmd.ResizeWindow)
+			if err != nil {
+				return err
+			}
+
+			return e.RestoreWindow(cmd.Window)
+		}
+
 		req, err := ResizeRequestFromArgs(cmd.ResizeWindow)
 		if err != nil {
 			return err

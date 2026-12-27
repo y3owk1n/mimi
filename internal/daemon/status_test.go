@@ -32,6 +32,7 @@ func TestStatusAnswer_ReportsTheBuildAndTheConfigInEffect(t *testing.T) {
 		time.Now().Add(-90*time.Second),
 		false,
 		true,
+		false,
 		func() *config.Config { return cfg },
 		func() *Reload { return nil },
 	)
@@ -98,7 +99,7 @@ func TestStatusAnswer_ReportsHowTheLastReloadWent(t *testing.T) {
 		reloadConfig(path, cfgReloader, reloadTriggerSighup, func(systray.ReloadOutcome) {},
 			zap.NewNop().Sugar())
 
-		data, err := statusAnswer("v", path, time.Now(), true, true, cfgReloader.Current,
+		data, err := statusAnswer("v", path, time.Now(), true, true, false, cfgReloader.Current,
 			cfgReloader.LastReload)
 		if err != nil {
 			t.Fatal(err)

@@ -87,6 +87,26 @@ func TestExecutor_MaximizeWindow_GoesBackTheSecondTime(t *testing.T) {
 			desktop.windows[0].frame, had)
 	}
 
+	run(action.Command{
+		Name:       action.NameMoveWindow,
+		MoveWindow: action.MoveWindowArgs{Direction: directionLeft},
+	})
+
+	restore, err := action.NewResizeWindowCommand(
+		action.ResizeWindowArgs{Preset: action.RestoreSize},
+	)
+	if err != nil {
+		t.Fatalf("NewResizeWindowCommand(restore) error = %v", err)
+	}
+
+	if got := run(restore); got != had {
+		t.Fatalf("resize_window restore = %+v, want %+v", got, had)
+	}
+
+	if executor.ExecuteCommand(restore) == nil {
+		t.Fatal("resize_window restore a second time = nil, want an error")
+	}
+
 	run(maximize)
 
 	desktop.windows[0].frame.X += 50

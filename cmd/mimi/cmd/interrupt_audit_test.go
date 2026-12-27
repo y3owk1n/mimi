@@ -180,6 +180,14 @@ var interruptAudit = []auditEntry{
 	audited("tiling reset", interruptRunsOn,
 		"as tiling state; the daemon clears what it holds either way, since the "+
 			"interrupt reaches this process and not that one"),
+	audited("tiling pause", interruptRunsOn,
+		"as tiling reset; one request written and one reply awaited"),
+	audited("tiling resume", interruptRunsOn,
+		"as tiling relayout, which the daemon runs"),
+	audited("tiling toggle", interruptRunsOn,
+		"as tiling pause or tiling resume"),
+	audited("tiling tab", interruptRunsOn,
+		"as tiling pause; the daemon focuses, moves or closes the windows"),
 	audited("services install", interruptStopsTheWork,
 		"Service.Install threads the context through every launchctl call "+
 			"and checks it again before the plist is written, so a canceled "+

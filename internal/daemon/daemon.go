@@ -172,7 +172,7 @@ func runCore(
 	ipcServer.HandleDirect(
 		action.NameTiling,
 		func(cmd action.Command) (json.RawMessage, error) {
-			return tilingAnswer(ctx, pipeline.engines.tiler, cmd.Tiling)
+			return tilingAnswer(ctx, pipeline.engines.tiler, pipeline.engines.tabs, cmd.Tiling)
 		},
 	)
 
@@ -214,6 +214,7 @@ func runCore(
 				started,
 				accessibilityGranted,
 				permissions.Check().Accessibility,
+				pipeline.engines.tiler.Paused(),
 				cfgReloader.Current,
 				cfgReloader.LastReload,
 			)
@@ -770,32 +771,5 @@ func getObserverConfig(cfg *config.Config) native.ObserverConfig {
 		// does.
 		SystemState: cfg.Hooks.HasGroup(config.GroupSystem) || cfg.Tiling.Enabled,
 		Appearance:  len(cfg.Hooks.AppearanceChanged) > 0,
-	}
-}
-
-// tilingAnswer runs one tiling command against the engine and returns what it
-// answered with, which is nothing for the kinds that only do something.
-//
-// The reads live here rather than in internal/action because the state they
-// report is the daemon's own. An engine in a CLI process holds none, so there
-// is nothing for a direct path to answer with (see
-// docs/adr/0005-engine-state-is-read-over-the-socket.md).
-func tilingAnswer(
-	ctx context.Context,
-	tiler *tiling.Engine,
-	args action.TilingArgs,
-) (json.RawMessage, error) {
-	switch args.Kind {
-	case action.TilingState:
-		return json.Marshal(tiler.State())
-	case action.TilingReset:
-		dropped, err := tiler.Reset(args.All)
-		if err != nil {
-			return nil, err
-		}
-
-		return json.Marshal(map[string]int{"dropped": dropped})
-	default:
-		return nil, tiler.Command(ctx, tiling.EventFromArgs(args))
 	}
 }

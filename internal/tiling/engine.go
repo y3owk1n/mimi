@@ -73,6 +73,10 @@ type Engine struct {
 	// enabled and onDrag are atomic so the bus filter reads them without
 	// waiting for a pass to release mu.
 	enabled atomic.Bool
+	// configuredOn is tiling.enabled. enabled is that, less a pause.
+	configuredOn bool
+	// paused is whether the user paused tiling. A reload keeps it.
+	paused atomic.Bool
 	// gap is tiling.gap when set; nil follows the macOS margin.
 	gap *int
 	// rules is tiling.rules compiled: which windows the layout never sees.
@@ -277,10 +281,15 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	wasEnabled, hadLayouts, hadConfig := e.enabled.Load(), layoutSignature(e.layouts), e.configured
+	wasEnabled, hadLayouts, hadConfig := e.configuredOn, layoutSignature(e.layouts), e.configured
 	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
 
-	e.enabled.Store(cfg.Enabled)
+	e.configuredOn = cfg.Enabled
+	if !cfg.Enabled {
+		e.paused.Store(false)
+	}
+
+	e.enabled.Store(cfg.Enabled && !e.paused.Load())
 	e.layouts = cfg
 	e.gap = cfg.Gap
 
@@ -355,8 +364,9 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	}
 
 	// The tab bar's height comes off the windows, and a rule may take one in or
-	// out, so a change to either lays them out again.
-	if !cfg.Enabled ||
+	// out, so a change to either lays them out again. A pause ends with a pass of
+	// its own.
+	if !cfg.Enabled || e.paused.Load() ||
 		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar &&
 			reflect.DeepEqual(hadRules, cfg.Rules)) {
 		return
@@ -670,14 +680,12 @@ func (e *Engine) Command(ctx context.Context, event Event) error {
 	delete(e.pending, key)
 	e.pendingMu.Unlock()
 
-	if !e.enabled.Load() {
-		return derrors.New(
-			derrors.CodeActionFailed,
-			"tiling is disabled (set tiling.enabled = true, and grant Accessibility)",
-		)
+	err := e.refusalLocked()
+	if err != nil {
+		return err
 	}
 
-	err := e.passLocked(ctx, event)
+	err = e.passLocked(ctx, event)
 	if err != nil {
 		return err
 	}

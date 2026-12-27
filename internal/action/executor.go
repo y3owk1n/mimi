@@ -83,6 +83,10 @@ func (e *Executor) FocusWindow(args FocusWindowArgs) error {
 		}
 	}
 
+	if args.Recent {
+		return e.focusRecent(windows, focusedIndex)
+	}
+
 	if args.Direction != "" {
 		dir, err := parseFocusDirection(args.Direction)
 		if err != nil {
@@ -390,6 +394,29 @@ func (e *Executor) focusDirectional(
 	}
 
 	return e.activateWindow(windows[target])
+}
+
+// focusRecent focuses the window nearest the front after the focused one. The
+// window server keeps windows in the order they were last in front.
+func (e *Executor) focusRecent(windows []Window, focusedIndex int) error {
+	recent := -1
+
+	for index, win := range windows {
+		if index != focusedIndex && (recent < 0 || win.Order < windows[recent].Order) {
+			recent = index
+		}
+	}
+
+	if recent < 0 {
+		return derrors.New(derrors.CodeActionFailed, "no other window to go back to on this space")
+	}
+
+	err := e.activateWindow(windows[recent])
+	if err != nil {
+		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to activate window")
+	}
+
+	return nil
 }
 
 // cycleTarget is the index focus moves to when cycling through count windows

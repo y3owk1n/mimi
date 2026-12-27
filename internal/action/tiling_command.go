@@ -8,12 +8,25 @@ import (
 
 // The kinds of tiling command a user sends: a plain relayout, a named command
 // the layout program gives meaning to, a read of the state the engine holds,
-// and a clearing of it.
+// a clearing of it, a pause and its end, and a command for the stack the window
+// in front is in.
 const (
 	TilingRelayout = "relayout"
 	TilingCommand  = "command"
 	TilingState    = "state"
 	TilingReset    = "reset"
+	TilingPause    = "pause"
+	TilingResume   = "resume"
+	TilingToggle   = "toggle"
+	TilingTab      = "tab"
+)
+
+// What a TilingTab command does, as its Name.
+const (
+	TabNext        = "next"
+	TabPrev        = "prev"
+	TabOut         = "out"
+	TabCloseOthers = "close-others"
 )
 
 // TilingArgs is the tiling action's typed payload: what kind of command it
@@ -55,7 +68,7 @@ func newTilingCommand(payload TilingArgs) (Command, error) {
 // paths.
 func validateTilingArgs(args TilingArgs) error {
 	switch args.Kind {
-	case TilingRelayout, TilingState, TilingReset:
+	case TilingRelayout, TilingState, TilingReset, TilingPause, TilingResume, TilingToggle:
 		if args.Name != "" || len(args.Args) > 0 {
 			return derrors.Newf(
 				derrors.CodeInvalidInput,
@@ -75,10 +88,27 @@ func validateTilingArgs(args TilingArgs) error {
 		if args.All {
 			return derrors.New(derrors.CodeInvalidInput, "a command is never for all spaces")
 		}
+	case TilingTab:
+		switch args.Name {
+		case TabNext, TabPrev, TabOut, TabCloseOthers:
+		default:
+			return derrors.Newf(
+				derrors.CodeInvalidInput,
+				"unknown tab command %q (supported: next, prev, out, close-others)",
+				args.Name,
+			)
+		}
+
+		if len(args.Args) > 0 || args.All {
+			return derrors.New(
+				derrors.CodeInvalidInput,
+				"a tab command takes nothing after its name",
+			)
+		}
 	default:
 		return derrors.Newf(
 			derrors.CodeInvalidInput,
-			"unknown tiling command kind %q (supported: relayout, command, state, reset)",
+			"unknown tiling command kind %q (supported: relayout, command, state, reset, pause, resume, toggle, tab)",
 			args.Kind,
 		)
 	}
