@@ -57,9 +57,9 @@ sharing a column, dropped on empty strip or in the outer quarter of its own
 column, gets a column of its own on that side. Dropped higher or lower in a
 column of rows, it takes that row. A tabbed column has no rows, so it stays
 where it is. A tab dragged out of the bar counts as its window dropped there,
-and one dropped among tabs goes to that place in that column. Use the focus
-command rather than mimi action focus_window --left/--right: the
-parked columns all sit at the edge, so spatial focus cannot tell them apart.
+and one dropped among tabs goes to that place in that column. The parked
+columns all sit at the edge, so mimi action focus_window left and right run
+the focus command here, which knows their order.
 
 A layout program: reads the tiling input on stdin, prints the output on
 stdout. Copy, edit, own. Standard library only.
