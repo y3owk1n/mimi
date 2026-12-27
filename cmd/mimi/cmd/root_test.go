@@ -294,6 +294,36 @@ func TestTilingInit_KeepsEditedLayouts(t *testing.T) {
 	holds(own, "mine")
 }
 
+// TestTilingInit_FitsTheConfigThereIs pins the lines it prints. The default
+// config has a [tiling] section, and TOML refuses a second one.
+func TestTilingInit_FitsTheConfigThereIs(t *testing.T) {
+	t.Parallel()
+
+	const header = "\n  [tiling]\n"
+
+	configPath := filepath.Join(t.TempDir(), "config.toml")
+
+	out, err := runCommand(t, "tiling", "init", "--config", configPath)
+	if err != nil || !strings.Contains(out, header) {
+		t.Fatalf("with no config: %v, output %q, want a whole section to add", err, out)
+	}
+
+	_, err = runCommand(t, "config", "init", "--config", configPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, err = runCommand(t, "tiling", "init", "--force", "--config", configPath)
+	if err != nil || strings.Contains(out, header) ||
+		!strings.Contains(out, "under [tiling]") || !strings.Contains(out, "  enabled = true\n") {
+		t.Fatalf(
+			"with the default config: %v, output %q, want lines to set in its section",
+			err,
+			out,
+		)
+	}
+}
+
 // TestTilingInit_KeepsLayoutsInALinkedDirectory pins that --force does not
 // replace layouts when the directory itself is a symlink into a dotfiles repo.
 func TestTilingInit_KeepsLayoutsInALinkedDirectory(t *testing.T) {

@@ -224,7 +224,8 @@ active_color = "accent"      # the system accent colour, or #rrggbb, or #aarrggb
 inactive_color = "#414141"
 ```
 
-**Tiling.** Copy the example layouts and set `layout` to one of them.
+**Tiling.** Copy the example layouts and set `layout` to one of them. The default
+config has a `[tiling]` section already, so change the lines there.
 
 ```bash
 mimi tiling init     # writes them to ~/.config/mimi/tiling

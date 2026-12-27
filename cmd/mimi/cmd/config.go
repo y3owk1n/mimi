@@ -195,7 +195,9 @@ It refuses when a config is already there, unless --force replaces it.`,
 			}
 
 			cmd.Printf("Default config written to %s\n", state.configPath)
-			cmd.Println("Edit it to customize hooks, then run 'mimi start'.")
+			cmd.Println(
+				`Edit it, then run "mimi start". "mimi tiling init" helps you set up tiling.`,
+			)
 
 			return nil
 		},

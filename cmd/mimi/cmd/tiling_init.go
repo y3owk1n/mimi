@@ -60,8 +60,15 @@ Examples:
 			}
 
 			cobraCmd.Printf("Wrote %d files to %s\n\n", len(names), target)
-			cobraCmd.Printf("To tile, put this in %s:\n\n", state.configPath)
-			cobraCmd.Printf("  [tiling]\n  enabled = true\n  layout = %q\n\n",
+
+			// TOML refuses a second [tiling], and the default config has one.
+			if hasTilingSection(state.configPath) {
+				cobraCmd.Printf("To tile, set these under [tiling] in %s:\n\n", state.configPath)
+			} else {
+				cobraCmd.Printf("To tile, put this in %s:\n\n  [tiling]\n", state.configPath)
+			}
+
+			cobraCmd.Printf("  enabled = true\n  layout = %q\n\n",
 				shellexec.Quote(filepath.Join(target, "bsp.py")))
 			cobraCmd.Printf("Layouts to choose from: %s\n", strings.Join(layoutsIn(names), ", "))
 			cobraCmd.Printf("%s says what each does.\n", filepath.Join(target, "README.md"))
@@ -77,6 +84,22 @@ Examples:
 	cmd.Flags().BoolVar(&force, "force", false, "Replace the layouts that are already there")
 
 	return cmd
+}
+
+// hasTilingSection reports whether the config at path has a [tiling] section.
+func hasTilingSection(path string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+
+	for line := range strings.Lines(string(data)) {
+		if strings.HasPrefix(strings.ReplaceAll(line, " ", ""), "[tiling]") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // copyLayouts writes the example layouts to dir and returns their names.
