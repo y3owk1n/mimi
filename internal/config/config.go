@@ -22,6 +22,8 @@ type Config struct {
 	Border   BorderConfig   `json:"border"   reload:"reloadable" toml:"border"`
 	Mouse    MouseConfig    `json:"mouse"    reload:"reloadable" toml:"mouse"`
 
+	Appearance AppearanceConfig `json:"appearance" reload:"reloadable" toml:"appearance"`
+
 	// UnknownHookKeys lists the keys found under [hooks] that name no hook
 	// kind, sorted. Loading records them rather than reporting them so each
 	// caller can decide: the daemon warns and carries on with the hooks it did
@@ -314,6 +316,16 @@ type rawConfig struct {
 	Tiling   TilingConfig     `json:"tiling"   toml:"tiling"`
 	Border   BorderConfig     `json:"border"   toml:"border"`
 	Mouse    MouseConfig      `json:"mouse"    toml:"mouse"`
+
+	Appearance AppearanceConfig `json:"appearance" toml:"appearance"`
+}
+
+// AppearanceConfig holds the [appearance] section: what everything mimi draws
+// has in common.
+type AppearanceConfig struct {
+	// Accent is the color the word accent stands for in every other color, or
+	// "" for the accent color in System Settings.
+	Accent string `json:"accent" toml:"accent"`
 }
 
 type rawSystrayConfig struct {

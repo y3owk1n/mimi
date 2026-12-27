@@ -72,3 +72,38 @@ func ParseColor(text string) (Color, error) {
 		Alpha: values[0], Red: values[1], Green: values[2], Blue: values[3], Accent: accent,
 	}, nil
 }
+
+// WithAccent is c with appearance.accent in place of the word accent in every
+// color. Without one, the word stays and is the accent color in System
+// Settings.
+func (c Config) WithAccent() Config {
+	accent := strings.TrimPrefix(strings.TrimSpace(c.Appearance.Accent), "#")
+	if accent == "" {
+		return c
+	}
+
+	for _, color := range []*string{
+		&c.Border.ActiveColor,
+		&c.Border.InactiveColor,
+		&c.Tiling.Dropzone.Color,
+		&c.Tiling.Dropzone.OutlineColor,
+		&c.Tiling.Dropzone.TargetColor,
+		&c.Tiling.Dropzone.TargetOutlineColor,
+	} {
+		alpha, found := strings.CutSuffix(strings.TrimSpace(*color), accentWord)
+		if found {
+			*color = alpha + accent
+		}
+	}
+
+	return c
+}
+
+// validAccent reports whether text can be appearance.accent: a color with no
+// alpha, since each color that says accent brings its own.
+func validAccent(text string) bool {
+	color, err := ParseColor(text)
+
+	return err == nil && !color.Accent &&
+		len(strings.TrimPrefix(strings.TrimSpace(text), "#")) == rgbChannels*2
+}

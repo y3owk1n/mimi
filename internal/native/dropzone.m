@@ -32,6 +32,9 @@ static const NSTimeInterval kMimiDropzoneSlide = 0.2;
 // The corner radius when the window's own cannot be read.
 static const double kMimiDropzoneFallbackRadius = 12;
 
+// The outline is at least this wide with Increase Contrast on.
+static const double kMimiDropzoneContrastWidth = 4;
+
 static NSWindow *mimiDropzoneWindow(void) {
 	if (gZone) {
 		return gZone;
@@ -98,8 +101,10 @@ static void mimiDropzoneStyleLayer(
 	layer.frame = mimiDropzoneLocal(frame);
 	layer.cornerRadius = radius;
 	layer.borderWidth = style->width;
+	if (style->width > 0 && MimiIncreaseContrast())
+		layer.borderWidth = MAX(style->width, kMimiDropzoneContrastWidth);
 	CGColorRef fill = MimiCreateColor(style->fill);
-	CGColorRef outline = MimiCreateColor(style->outline);
+	CGColorRef outline = MimiCreateLineColor(style->outline);
 	layer.backgroundColor = fill;
 	layer.borderColor = outline;
 	CGColorRelease(fill);

@@ -285,7 +285,7 @@ static void mimiCancelTabDrag(MimiTabBarView *home);
 - (void)updateLayer {
 	double grey = mimiIsDark(self) ? kMimiTabTrackDark : kMimiTabTrackLight;
 	self.layer.cornerRadius = self.bounds.size.height / 2;
-	BOOL solid = [NSWorkspace sharedWorkspace].accessibilityDisplayShouldIncreaseContrast;
+	BOOL solid = MimiIncreaseContrast();
 	self.layer.backgroundColor = [NSColor colorWithWhite:grey alpha:solid ? 1 : kMimiTabTrackAlpha].CGColor;
 }
 

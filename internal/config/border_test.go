@@ -129,6 +129,41 @@ func TestLoad_ChecksADisabledBorderToo(t *testing.T) {
 	}
 }
 
+// TestConfig_WithAccent_ReplacesTheWordAndKeepsTheAlpha pins what
+// appearance.accent changes: every color that says accent, at that color's own
+// alpha, and no color the user wrote out.
+func TestConfig_WithAccent_ReplacesTheWordAndKeepsTheAlpha(t *testing.T) {
+	t.Parallel()
+
+	cfg, err := Load(writeConfig(t,
+		"[appearance]\naccent = \"#112233\"\n[border]\ninactive_color = \"#445566\"\n"))
+	if err != nil {
+		t.Fatalf("Load() error = %v, want nil", err)
+	}
+
+	got := cfg.WithAccent()
+
+	for _, test := range []struct{ color, want string }{
+		{got.Border.ActiveColor, "#112233"},
+		{got.Border.InactiveColor, "#445566"},
+		{got.Tiling.Dropzone.Color, "#30112233"},
+	} {
+		color, _ := ParseColor(test.color)
+		if want, _ := ParseColor(test.want); color != want {
+			t.Errorf("color = %q, want %q", test.color, test.want)
+		}
+	}
+
+	if cfg.Border.ActiveColor != accentWord {
+		t.Errorf("the loaded config says %q, want it as written", cfg.Border.ActiveColor)
+	}
+
+	_, err = Load(writeConfig(t, "[appearance]\naccent = \"#30112233\"\n"))
+	if err == nil {
+		t.Error("Load() with an accent that has an alpha = nil, want an error")
+	}
+}
+
 func TestParseColor(t *testing.T) {
 	t.Parallel()
 

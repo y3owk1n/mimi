@@ -67,6 +67,14 @@ enabled = true
 show_workspace_number = true
 
 # =============================================================================
+# Appearance
+# =============================================================================
+[appearance]
+# The colour that accent stands for in every colour below, as #rrggbb. Leave
+# unset for the accent colour from System Settings.
+# accent = "#7a9e7e"
+
+# =============================================================================
 # Tiling
 # =============================================================================
 # mimi ships no layout. With enabled = true the daemon runs the program named

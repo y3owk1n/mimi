@@ -38,6 +38,7 @@ failure is logged. `mimi config reload` prints how the reload went, and
 - `[tiling]` (every field)
 - `[border]` (every field)
 - `[mouse]` (every field)
+- `[appearance]` (every field)
 
 **Restart-only**. The daemon reads these once at startup. Restart it to apply
 them, with `mimi stop && mimi start`, or `mimi services restart` for the
@@ -180,6 +181,31 @@ bold. macOS draws the same title on every display's menu bar, which is why it
 carries all of them. The numbers are the ones `mimi action space` takes. With
 one display, or with displays sharing one set of spaces, the title is a
 single number.
+
+---
+
+## Appearance
+
+```toml
+[appearance]
+accent = "#7a9e7e"   # unset for the accent colour from System Settings
+```
+
+Write `accent` in place of `rrggbb` in any border or drop zone colour. `accent`
+is the solid colour, and `#30accent` has an alpha of `30`. The defaults use it,
+so `appearance.accent` alone recolours the border of the focused window and the
+drop zone. It takes `#rrggbb` with no alpha, since each colour sets its own.
+Unset, `accent` is the accent colour from System Settings, and the borders
+change when you change it there.
+
+`accent` does not change the inactive border or the mark over the window a drop
+would act on, unless you write `accent` in those colours too. The tab bar has the
+greys of a macOS tab bar and no accent colour.
+
+With Increase Contrast on in System Settings, mimi draws borders, drop zone
+outlines and tab bars with no transparency, and the outlines at least 4 points
+wide. A colour that is fully transparent stays so. With Reduce Transparency on,
+the drop zone does not blur.
 
 ---
 
@@ -495,10 +521,8 @@ neighbour or the screen edge keeps its whole border. The ring covers that
 much of the window's own edge, and clicks pass through it. A colour with an
 alpha channel draws a translucent border.
 
-Every colour in the config can be the accent colour from System Settings.
-Write `accent` in place of `rrggbb`. `accent` is the solid colour, and
-`#30accent` has an alpha of `30`. mimi repaints the borders when you
-change the accent colour.
+Every colour in the config can be the accent colour. See
+[Appearance](#appearance).
 
 With `hide_when_single = true`, a window that is the only one on its space
 gets no border. The border appears when a second window opens on the space

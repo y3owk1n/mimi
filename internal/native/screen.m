@@ -40,6 +40,12 @@ bool MimiReduceMotion(void) {
 	}
 }
 
+bool MimiIncreaseContrast(void) {
+	@autoreleasepool {
+		return [NSWorkspace sharedWorkspace].accessibilityDisplayShouldIncreaseContrast;
+	}
+}
+
 double *MimiCopyScreenFrames(int *count) {
 	@autoreleasepool {
 		NSArray<NSScreen *> *screens = [NSScreen screens];

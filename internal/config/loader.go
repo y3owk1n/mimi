@@ -126,6 +126,7 @@ func Load(path string) (*Config, error) {
 		Tiling:          raw.Tiling,
 		Border:          raw.Border,
 		Mouse:           raw.Mouse,
+		Appearance:      raw.Appearance,
 		UnknownHookKeys: unknownHookKeys,
 		UnknownKeys:     unknownKeys(meta, raw.Hooks, unknownHookKeys),
 	}
@@ -314,6 +315,10 @@ func validate(cfg *Config) error {
 	if cfg.Tiling.Enabled && strings.TrimSpace(cfg.Tiling.Layout) == "" &&
 		len(cfg.Tiling.Layouts) == 0 {
 		errs = append(errs, "tiling.layout is required when tiling.enabled is true")
+	}
+
+	if cfg.Appearance.Accent != "" && !validAccent(cfg.Appearance.Accent) {
+		errs = append(errs, "appearance.accent must be #rrggbb")
 	}
 
 	for index, target := range cfg.Tiling.Layouts {
