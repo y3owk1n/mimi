@@ -109,9 +109,10 @@ difference. It matters in these cases:
 To check which path an action will take, run `mimi status` with the same
 `-c`/`--config` as the action. It loads the same config. `ipc: socket available
 at <path>` means a socket file exists where the action looks, and
-`ipc: socket not available` means actions run directly. To see where a daemon
-listens, run `mimi config dump` against the config the daemon started with and
-read `socketFile`.
+`ipc: socket not available` means actions run directly. A daemon that shows an
+alert asking for Accessibility has no socket until you allow it. To see where a
+daemon listens, run `mimi config dump` against the config the daemon started
+with and read `socketFile`.
 
 ## Window hooks not firing
 
@@ -293,4 +294,4 @@ Notes:
 
 ## Permission prompt keeps appearing
 
-Remove and re-add mimi in System Settings > Privacy & Security > Accessibility. On macOS 27.3 the list is System & App Protection Override. Click Override System Protections there. mimi treats a Choose Apps grant as not granted. Grant the binary you actually run (the Homebrew cask's `Mimi.app` or a local `bin/mimi`). Request Permission removes the old entry of `Mimi.app`. It cannot remove the entry of a local `bin/mimi`, so remove that one yourself after a rebuild.
+Remove and re-add mimi in System Settings > Privacy & Security > Accessibility. On macOS 27.3 the list is System & App Protection Override. Click Override System Protections there. mimi treats a Choose Apps grant as not granted. Grant the binary you actually run (the Homebrew cask's `Mimi.app` or a local `bin/mimi`). The button in mimi's alert removes the old entry of `Mimi.app`. It cannot remove the entry of a local `bin/mimi`, so remove that one yourself after a rebuild.

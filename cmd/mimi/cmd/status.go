@@ -55,6 +55,12 @@ line of JSON.`,
 				cmd.Println("ipc: socket not available (actions run directly until daemon starts)")
 			}
 
+			if running && statErr != nil {
+				cmd.Println(
+					"daemon: still starting, or waiting for Accessibility in an alert on screen",
+				)
+			}
+
 			printProbe(cmd, socketPath)
 
 			return nil

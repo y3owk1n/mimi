@@ -9,6 +9,7 @@ package permissions
 import "C"
 
 import (
+	"time"
 	"unsafe"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -32,7 +33,7 @@ const (
 	AccessibilityStartupGranted AccessibilityStartupChoice = 1
 	// AccessibilityStartupQuit indicates the user chose to quit.
 	AccessibilityStartupQuit AccessibilityStartupChoice = 2
-	// AccessibilityStartupRestartRequired indicates user needs to restart the app after granting permission.
+	// AccessibilityStartupRestartRequired indicates mimi has the permission, and has to start again to use it.
 	AccessibilityStartupRestartRequired AccessibilityStartupChoice = 3
 )
 
@@ -73,8 +74,34 @@ func ShowConfigOnboardingAlert(configPath string) ConfigOnboardingChoice {
 	return ConfigOnboardingChoice(C.MimiShowConfigOnboardingAlert(cPath))
 }
 
-// ShowAccessibilityStartupAlert displays startup guidance for granting accessibility permission.
-func ShowAccessibilityStartupAlert() AccessibilityStartupChoice {
+// grantPoll is how often the startup alert looks for the permission.
+const grantPoll = time.Second
+
+// ShowAccessibilityStartupAlert asks for the accessibility permission. It
+// closes by itself once mimi has it. macOS may not tell a running process of a
+// new permission, so granted asks in a process of its own.
+func ShowAccessibilityStartupAlert(granted func() bool) AccessibilityStartupChoice {
+	closed := make(chan struct{})
+	defer close(closed)
+
+	go func() {
+		ticker := time.NewTicker(grantPoll)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-closed:
+				return
+			case <-ticker.C:
+				if Check().Accessibility || granted() {
+					C.MimiAccessibilityWasGranted()
+
+					return
+				}
+			}
+		}
+	}()
+
 	return AccessibilityStartupChoice(C.MimiShowAccessibilityPermissionStartupAlert())
 }
 

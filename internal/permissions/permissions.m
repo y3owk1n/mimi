@@ -5,6 +5,7 @@
 #import <ApplicationServices/ApplicationServices.h>
 #import <Cocoa/Cocoa.h>
 #import <dlfcn.h>
+#import <stdatomic.h>
 
 static int MimiRunOnMainThreadSync(int (^block)(void)) {
 	if ([NSThread isMainThread]) {
@@ -68,33 +69,30 @@ static int MimiResetPermissionDecision(NSString *service) {
 	return 1;
 }
 
-// MimiPresentAlert runs alert as a floating modal, restores the accessory
-// activation policy, and returns the button pressed.
-static NSModalResponse MimiPresentAlert(NSAlert *alert) {
-	[[alert window] setLevel:NSFloatingWindowLevel];
+// MimiPresentAlert runs alert as a modal, restores the accessory activation
+// policy, and returns the button pressed. inFront floats it above every window
+// and activates mimi.
+static NSModalResponse MimiPresentAlert(NSAlert *alert, BOOL inFront) {
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
 	[[alert window] center];
-	[[alert window] makeKeyAndOrderFront:nil];
-	[NSApp activateIgnoringOtherApps:YES];
+	if (inFront) {
+		[[alert window] setLevel:NSFloatingWindowLevel];
+		[[alert window] makeKeyAndOrderFront:nil];
+		[NSApp activateIgnoringOtherApps:YES];
+	} else {
+		// Showing a modal raises it above other apps, so lower it after that.
+		NSTimer *lower = [NSTimer timerWithTimeInterval:0.3
+		                                        repeats:NO
+		                                          block:^(NSTimer *timer) {
+			                                          [[alert window] setLevel:NSNormalWindowLevel];
+		                                          }];
+		[[NSRunLoop currentRunLoop] addTimer:lower forMode:NSModalPanelRunLoopMode];
+	}
 
 	NSModalResponse response = [alert runModal];
 	[[alert window] orderOut:nil];
 	[NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
 	return response;
-}
-
-// MimiShowRestartRequiredAlert tells the user the grant for permission takes
-// effect on the next start, and that mimi is quitting.
-static void MimiShowRestartRequiredAlert(NSString *permission) {
-	NSAlert *alert = [[NSAlert alloc] init];
-	alert.messageText = @"Mimi Restart Required";
-	alert.informativeText =
-	    [NSString stringWithFormat:@"macOS requires restarting Mimi for %@ permissions to take effect.\n\n"
-	                                "Mimi will now quit. Please relaunch the application.",
-	                               permission];
-	alert.alertStyle = NSAlertStyleInformational;
-	[alert addButtonWithTitle:@"Quit Mimi"];
-	MimiPresentAlert(alert);
 }
 
 // MimiCheckAccessibilityPermissions reports whether mimi may control every
@@ -143,46 +141,66 @@ static void MimiRequestAccessibilityPermissions(void) {
 	}
 }
 
+// accessibilityGranted is set once the user allows mimi, and
+// accessibilityAlertUp is whether the alert asking for it is on screen. Only
+// the main thread uses the second.
+static atomic_bool accessibilityGranted;
+static BOOL accessibilityAlertUp;
+
+// MimiAccessibilityWasGranted closes the startup alert. The alert runs inside a
+// block on the main queue, so another block there would wait for it. The alert's
+// run loop takes this one.
+void MimiAccessibilityWasGranted(void) {
+	atomic_store(&accessibilityGranted, true);
+	CFRunLoopPerformBlock(CFRunLoopGetMain(), (__bridge CFStringRef)NSModalPanelRunLoopMode, ^{
+		if (accessibilityAlertUp) {
+			[NSApp abortModal];
+		}
+	});
+	CFRunLoopWakeUp(CFRunLoopGetMain());
+}
+
+// MimiShowAccessibilityPermissionStartupAlert asks for Accessibility until the
+// user allows it or quits. It returns 1 when mimi can go on, 2 to quit, and 3
+// when mimi has the permission but this process does not see it yet.
 int MimiShowAccessibilityPermissionStartupAlert(void) {
 	return MimiRunOnMainThreadSync(^int {
 		@autoreleasepool {
 			[NSApplication sharedApplication];
 
-			NSString *steps = MimiPermissionPromptRemoved()
-			                      ? @"Click Request Permission to open System Settings. Click +, pick Mimi under "
-			                        @"Recently Requested, then click Override System Protections, not Choose Apps. "
-			                        @"Return here and click Granted, Start Mimi."
-			                      : @"Click Request Permission to open the macOS permission flow, grant access in "
-			                        @"System Settings, then return here and click Granted, Start Mimi.";
+			BOOL inSettings = MimiPermissionPromptRemoved();
+			NSString *steps =
+			    inSettings
+			        ? @"In System Settings, click +, pick Mimi under Recently Requested, then click Override System "
+			          @"Protections, not Choose Apps."
+			        : @"Click Request Permission, then turn on Mimi in System Settings.";
+			BOOL asked = NO;
 
-			while (MimiCheckAccessibilityPermissions() != 1) {
+			while (!atomic_load(&accessibilityGranted) && MimiCheckAccessibilityPermissions() != 1) {
 				NSAlert *alert = [[NSAlert alloc] init];
 				alert.messageText = @"Accessibility Permission Needed";
 				alert.informativeText = [@"Mimi needs Accessibility permission to move, resize and focus windows, "
-				                         @"and to know when they change.\n\n" stringByAppendingString:steps];
+				                         @"and to know when they change.\n\n"
+				    stringByAppendingFormat:@"%@ Mimi then starts by itself.", steps];
 				alert.alertStyle = NSAlertStyleWarning;
 
-				[alert addButtonWithTitle:@"Request Permission"];
-				[alert addButtonWithTitle:@"Granted, Start Mimi"];
+				[alert addButtonWithTitle:inSettings ? @"Open System Settings" : @"Request Permission"];
 				[alert addButtonWithTitle:@"Quit"];
 
-				NSModalResponse response = MimiPresentAlert(alert);
+				// After the first request, the alert stays behind System Settings.
+				accessibilityAlertUp = YES;
+				NSModalResponse response = MimiPresentAlert(alert, !asked);
+				accessibilityAlertUp = NO;
 
 				if (response == NSAlertFirstButtonReturn) {
 					MimiRequestAccessibilityPermissions();
+					asked = YES;
 				} else if (response == NSAlertSecondButtonReturn) {
-					if (MimiCheckAccessibilityPermissions() == 1) {
-						return 1;
-					}
-
-					MimiShowRestartRequiredAlert(@"Accessibility");
-					return 3;
-				} else if (response == NSAlertThirdButtonReturn) {
 					return 2;
 				}
 			}
 
-			return 1;
+			return MimiCheckAccessibilityPermissions() == 1 ? 1 : 3;
 		}
 	});
 }
@@ -203,7 +221,7 @@ int MimiShowConfigOnboardingAlert(const char *configPath) {
 			[alert addButtonWithTitle:@"Create Config"];
 			[alert addButtonWithTitle:@"Quit"];
 
-			NSModalResponse response = MimiPresentAlert(alert);
+			NSModalResponse response = MimiPresentAlert(alert, YES);
 
 			if (response == NSAlertFirstButtonReturn) {
 				return 1;
