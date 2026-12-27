@@ -127,7 +127,7 @@ func newServicesStopCmd(state *cliState) *cobra.Command {
 		Short: "Stop the system service",
 		Long:  "Stop the Mimi launchd service and keep it stopped, across logins too, until `mimi services start`. mimi unloads and disables the service and leaves its plist installed.\n\nlaunchd keeps the service alive, so `mimi stop` only ends the daemon until launchd starts it again a moment later.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			err := state.refuseOtherJob(
+			err := state.refuseWithoutOwn(
 				cmd.Context(),
 				"To stop it until the next login: launchctl bootout gui/$(id -u)/LABEL",
 			)
@@ -153,7 +153,7 @@ func newServicesRestartCmd(state *cliState) *cobra.Command {
 		Short: "Restart the system service",
 		Long:  "Restart the Mimi launchd service in one launchctl call: launchd kills the running daemon and spawns it again. Useful after configuration changes or to recover from an unresponsive state.\n\nThere has to be a loaded service to restart. When there is none, this says so and points at `mimi services install`, rather than reporting a failure to start whatever was not there. When launchctl cannot be run at all, that is reported as itself — nothing here knows whether a service is installed, so nothing here recommends installing one.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			err := state.refuseOtherJob(
+			err := state.refuseWithoutOwn(
 				cmd.Context(),
 				"To restart it: launchctl kickstart -k gui/$(id -u)/LABEL",
 			)
@@ -200,7 +200,12 @@ func (s *cliState) otherJob(ctx context.Context) string {
 		return ""
 	}
 
-	label := service.AgentForPID(ctx, pid)
+	find := s.agentForPID
+	if find == nil {
+		find = service.AgentForPID
+	}
+
+	label := find(ctx, pid)
 	if label == service.Label {
 		return ""
 	}
@@ -208,21 +213,26 @@ func (s *cliState) otherJob(ctx context.Context) string {
 	return label
 }
 
-// refuseOtherJob is an error when another installer's job runs the daemon and
-// mimi's own service is not installed. The command would then not reach the
-// daemon, or would add a second job that starts mimi again and again. advice is
-// what to do about the other job, whose label takes the place of LABEL.
+// refuseOtherJob is an error when another installer's job runs the daemon.
+// Starting mimi's own service beside it would start mimi again and again. advice
+// is what to do about the other job, whose label takes the place of LABEL.
 func (s *cliState) refuseOtherJob(ctx context.Context, advice string) error {
-	if defaultService.Status(ctx).Installed {
-		return nil
-	}
-
 	label := s.otherJob(ctx)
 	if label == "" {
 		return nil
 	}
 
 	return otherJobError(label, advice)
+}
+
+// refuseWithoutOwn is refuseOtherJob for a command that only acts on mimi's own
+// service, so it goes ahead when that is installed.
+func (s *cliState) refuseWithoutOwn(ctx context.Context, advice string) error {
+	if defaultService.Status(ctx).Installed {
+		return nil
+	}
+
+	return s.refuseOtherJob(ctx, advice)
 }
 
 func otherJobError(label, advice string) error {
