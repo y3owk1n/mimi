@@ -115,14 +115,15 @@ func buildFocusWindowCommand(state *cliState) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "focus_window",
+		Use:   "focus_window [left|right|up|down|next|prev]",
 		Short: "Cycle or navigate focus through windows on the active space",
 		Long: `Cycle keyboard focus through all focusable windows on the current space,
-or move focus spatially with direction flags.
+or move focus to the nearest window on one side.
 
-Cycles forward (or backward with --backward), wrapping at the end. Use
---up, --down, --left, or --right to move focus to the nearest window
-in that direction based on screen position.
+With no word, or with next, it cycles forward, wrapping at the end. prev
+cycles backward. left, right, up and down move focus to the nearest window
+that way based on screen position. The flags --backward, --left, --right,
+--up and --down do the same as the words.
 
 Only windows that are focusable (not minimized, not hidden) and on the
 current space are included. With --same-app, only the windows of the
@@ -134,8 +135,15 @@ window server's number as mimi query windows reports it. This is the one way
 to focus a window without saying where it is on screen. A layout's before and
 after command lines need that, and so does a hotkey bound to a window you
 noted earlier. For a window on another space, mimi switches to that space
-first, as "mimi action space" does, then focuses the window there.`,
-		RunE: func(cobraCmd *cobra.Command, _ []string) error {
+first, as "mimi action space" does, then focuses the window there.
+
+Examples:
+  mimi action focus_window left
+  mimi action focus_window next
+  mimi action focus_window --same-app
+  mimi action focus_window --number 4242`,
+		ValidArgs: []string{"left", "right", "up", "down", "next", "prev"},
+		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			focusCmd, err := action.NewFocusWindowCommand(
 				backward,
 				focusUp,
@@ -145,6 +153,11 @@ first, as "mimi action space" does, then focuses the window there.`,
 				sameApp,
 				number,
 			)
+			if err != nil {
+				return err
+			}
+
+			focusCmd, err = action.WithFocusWord(focusCmd, args)
 			if err != nil {
 				return err
 			}

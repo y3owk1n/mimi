@@ -20,7 +20,11 @@ func TestStatusAnswer_ReportsTheBuildAndTheConfigInEffect(t *testing.T) {
 	cfg := &config.Config{}
 	cfg.Hooks.AppActivate = []config.HookEntry{{Run: "true"}, {Run: "true"}}
 	cfg.Tiling.Enabled = true
+	cfg.Tiling.RelayoutOnDrag = true
+	cfg.Tiling.Dropzone.Enabled = true
+	cfg.Tiling.Stackbar.Enabled = true
 	cfg.Border.Enabled = true
+	cfg.Mouse.FocusFollowsMouse = true
 
 	data, err := statusAnswer(
 		"v9.9.9",
@@ -58,9 +62,10 @@ func TestStatusAnswer_ReportsTheBuildAndTheConfigInEffect(t *testing.T) {
 		t.Fatalf("hooks %d, want 2", status.Features.Hooks)
 	}
 
-	// Tiling and borders are enabled in the config but not in effect without
-	// Accessibility, and the answer reports what is in effect.
-	if status.Features.Tiling || status.Features.Borders {
+	// Everything that reads or draws on windows is enabled in the config but
+	// not in effect without Accessibility, and the answer says what is.
+	want := Features{Hooks: 2}
+	if status.Features != want {
 		t.Fatalf("window features reported on without Accessibility: %+v", status.Features)
 	}
 }

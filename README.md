@@ -30,7 +30,7 @@ Every window and space move in mimi is a shell command, so you can bind it to a 
 mimi action space 2                              # jump to space 2
 mimi action move_window_to_space next --follow   # move the window and follow it
 mimi action resize_window left-half --cycle      # half, two thirds, a third
-mimi action focus_window --left                  # focus by direction
+mimi action focus_window left                    # focus by direction
 ```
 
 ## Why mimi
@@ -156,7 +156,7 @@ mimi action move_window_to_space <n|next|prev> [--follow] [--same-display] [--nu
 mimi action move_window_to_display <n|next|prev> [--number <id>]
 
 # Focus
-mimi action focus_window [--backward | --same-app | --left | --right | --up | --down | --number <id>]
+mimi action focus_window [left | right | up | down | next | prev] [--same-app | --number <id>]
 mimi action focus_app Safari                  # switches to the app's space first
 mimi action focus_display next                # the window in front on the next display
 
@@ -192,8 +192,8 @@ alt - p         : mimi action space prev
 shift + alt - n : mimi action move_window_to_space next --follow
 shift + alt - h : mimi action resize_window left-half --cycle
 shift + alt - l : mimi action resize_window right-half --cycle
-alt - h         : mimi action focus_window --left
-alt - l         : mimi action focus_window --right
+alt - h         : mimi action focus_window left
+alt - l         : mimi action focus_window right
 ```
 
 **Hooks.** Filter a hook by app name or bundle ID glob, window title regex, space number, or display number. A leading `!` negates a filter. mimi passes event details as environment variables, and a crafted window title cannot run as code.

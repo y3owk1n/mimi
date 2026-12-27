@@ -65,7 +65,7 @@ func TestExecutor_MoveWindowToDisplay_KeepsTheWindowsShareOfTheDisplay(t *testin
 		name string
 		arg  string
 	}{
-		{name: "next", arg: nextKeyword},
+		{name: nextKeyword, arg: nextKeyword},
 		{name: "prev wraps", arg: prevKeyword},
 		{name: "by number", arg: "2"},
 	}
