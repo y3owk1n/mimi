@@ -586,7 +586,8 @@ func reloadConfig(
 // it is not the default one, since the daemon may run with --config.
 func reloadHint(path string, line int) string {
 	// The terminal is likely in another directory than the daemon.
-	if full, err := filepath.Abs(path); err == nil {
+	full, err := filepath.Abs(path)
+	if err == nil {
 		path = full
 	}
 
