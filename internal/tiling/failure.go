@@ -2,6 +2,7 @@ package tiling
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"time"
 
@@ -69,25 +70,37 @@ func (e *Engine) setFailureLocked(failure *Failure) {
 	}
 }
 
-// failureReason is the last line of what the layout itself said. While a
-// resident layout waits to be started again, that is inside the error that says
-// so.
+// failureReason is the last line of what went wrong, without the codes.
 func failureReason(err error) string {
-	var inner *derrors.Error
-	for errors.As(errors.Unwrap(err), &inner) {
-		err = inner
+	if waiting, ok := errors.AsType[*restartWaitError](err); ok {
+		err = waiting.last
 	}
 
-	lines := strings.Split(derrors.Message(err), stderrLineSep)
+	reason := err.Error()
+
+	var coded *derrors.Error
+	for cause := err; errors.As(cause, &coded); cause = coded.Unwrap() {
+		reason = strings.ReplaceAll(reason, "["+string(coded.Code())+"] ", "")
+	}
+
+	lines := strings.Split(reason, stderrLineSep)
 
 	return strings.TrimSpace(lines[len(lines)-1])
 }
 
-// layoutFile is the script a layout's command line runs, or "".
+// layoutFile is the script a layout's command line runs, or "" when there is
+// none to be found.
 func layoutFile(command string) string {
 	for _, word := range shellWords(command) {
-		if isScript(word) {
-			return paths.ExpandHome(word)
+		if !isScript(word) {
+			continue
+		}
+
+		file := os.ExpandEnv(paths.ExpandHome(word))
+
+		_, err := os.Stat(file)
+		if err == nil {
+			return file
 		}
 	}
 

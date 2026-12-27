@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/y3owk1n/mimi/internal/config"
@@ -100,5 +101,65 @@ func TestEngine_Failure_EndsOnceTheLayoutAnswers(t *testing.T) {
 	err = engine.Pass(context.Background(), tiling.Event{Kind: created})
 	if err != nil || engine.Failure() != nil {
 		t.Fatalf("Pass() = %v, Failure() = %v, want neither", err, engine.Failure())
+	}
+}
+
+// TestEngine_Failure_KeepsWhatTheScriptSaid pins that the script's own words
+// survive a timeout and an answer mimi cannot read, on the first run and while
+// a resident layout waits to be started again.
+func TestEngine_Failure_KeepsWhatTheScriptSaid(t *testing.T) {
+	t.Parallel()
+
+	for name, script := range map[string]string{
+		"timeout":  "echo 'waiting for the lock' >&2; exec sleep 30",
+		"bad JSON": "echo 'waiting for the lock' >&2; read input; echo nonsense; exec sleep 30",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			engine := tiling.New(newDesktop(), nil, nil)
+			cfg := enabled(script)
+			cfg.LayoutMode = config.LayoutModeResident
+			cfg.TimeoutSecs = 1
+			engine.Update(cfg, shell)
+
+			for range 2 {
+				_ = engine.Pass(context.Background(), tiling.Event{Kind: created})
+
+				got := engine.Failure()
+				if got == nil || !strings.Contains(got.Reason, "waiting for the lock") ||
+					strings.Contains(got.Reason, "_FAILED]") {
+					t.Fatalf("Failure() = %+v, want what the script said, with no code", got)
+				}
+			}
+		})
+	}
+}
+
+// TestEngine_Failure_FindsAScriptNamedWithAVariable pins that the menu can open
+// a script the config names through $HOME, and names no file that is not there.
+func TestEngine_Failure_FindsAScriptNamedWithAVariable(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	script := filepath.Join(home, "grid.sh")
+
+	err := os.WriteFile(script, []byte("exit 1"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for command, want := range map[string]string{
+		`sh "$HOME/grid.sh"`:   script,
+		`sh "$HOME/absent.sh"`: "",
+	} {
+		engine := tiling.New(newDesktop(), nil, nil)
+		engine.Update(enabled(command), shell)
+
+		_ = engine.Pass(context.Background(), tiling.Event{Kind: created})
+
+		if got := engine.Failure(); got == nil || got.File != want {
+			t.Errorf("Failure() of %s = %+v, want the file %q", command, got, want)
+		}
 	}
 }

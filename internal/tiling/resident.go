@@ -182,6 +182,16 @@ var (
 	errLineTooLong  = errors.New("layout output line too long")
 )
 
+// restartWaitError says that the program waits to be started again. last is what
+// went wrong before that.
+type restartWaitError struct {
+	error
+
+	last error
+}
+
+func (e *restartWaitError) Unwrap() error { return e.error }
+
 // ensureLocked is the running program, started if need be, or the reason
 // it cannot be. The caller holds the lock.
 func (r *Resident) ensureLocked() (*residentProcess, error) {
@@ -192,13 +202,16 @@ func (r *Resident) ensureLocked() (*residentProcess, error) {
 	if r.failures > 0 {
 		backoff := min(residentBackoffFirst<<(r.failures-1), residentBackoffLast)
 		if wait := time.Until(r.failedAt.Add(backoff)); wait > 0 {
-			return nil, derrors.Wrapf(
-				r.lastErr,
-				derrors.CodeActionFailed,
-				"layout failed %d times in a row; restarting in %s",
-				r.failures,
-				wait.Round(time.Millisecond),
-			)
+			return nil, &restartWaitError{
+				error: derrors.Wrapf(
+					r.lastErr,
+					derrors.CodeActionFailed,
+					"layout failed %d times in a row; restarting in %s",
+					r.failures,
+					wait.Round(time.Millisecond),
+				),
+				last: r.lastErr,
+			}
 		}
 	}
 
