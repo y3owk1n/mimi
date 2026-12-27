@@ -108,8 +108,9 @@ window event ---> daemon settles the burst (debounce_ms, default 100)
   The daemon's Accessibility observer reaching an application it could not
   see at launch. The daemon starting with tiling on, and a reload that
   switches it on, names another layout, or changes a rule. A display plugged
-  in, unplugged, or rearranged, as `display_changed`. With `relayout_on_drag = true`, a
-  window you moved or resized. A burst of events settles into one run.
+  in, unplugged, or rearranged, as `display_changed`. Unless
+  `relayout_on_drag` is off, a window you moved or resized. A burst of events
+  settles into one run.
 - **New windows.** A run for a new window waits up to half a second for the
   window server to list it, because Accessibility reports the window a little
   before it is on screen.
@@ -522,17 +523,11 @@ alt - n      : mimi tiling cmd next
 
 ## Drags and the temporary maximise
 
-By default a window you drag stays where you dropped it until the next pass
-moves it back. To have a drag run your layout, turn on:
-
-```toml
-[tiling]
-relayout_on_drag = true
-```
-
-Now a drag runs your layout, with the event saying what happened and
-`event.windows` naming the windows that moved. mimi waits until you release
-the mouse button, however long you pause mid-drag.
+A window you drag runs your layout, with the event saying what happened and
+`event.windows` naming the windows that moved. Set `relayout_on_drag = false` in
+`[tiling]` to leave a dragged window where you dropped it until the next pass
+moves it back. mimi waits until you release the mouse button, however long you
+pause mid-drag.
 
 - `window_resize` when the size changed at least as much as the position,
   which includes any dragged edge. `bsp.py` resizes the split that edge
@@ -612,10 +607,7 @@ Your layout decides what a dragged tab does. `strip.py`, `bsp.py` and
 `stacked.py` handle all of it. `monocle.py` only reorders, since it has one
 place for every window. See [Event](LAYOUT_CONTRACT.md#event) for what your own layout receives.
 
-```toml
-[tiling.stackbar]
-enabled = true
-```
+Set `enabled = false` in `[tiling.stackbar]` to draw no bars.
 
 **The window seen is the one with keyboard focus.** mimi changes no z-order of
 its own, because macOS offers no way to raise one application's window above

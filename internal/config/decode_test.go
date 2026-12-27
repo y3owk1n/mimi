@@ -308,6 +308,38 @@ radius = 0
 	}
 }
 
+// TestLoad_TilingBringsDragsAndTheTabBar pins what turning tiling on brings
+// with it, that a written false wins, and that the drop zone is not included.
+func TestLoad_TilingBringsDragsAndTheTabBar(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name, config    string
+		drag, zone, bar bool
+	}{
+		{"nothing set", "", true, false, true},
+		{"drags off", "relayout_on_drag = false\n", false, false, true},
+		{
+			"zone on, bar off",
+			"[tiling.dropzone]\nenabled = true\n[tiling.stackbar]\nenabled = false\n",
+			true, true, false,
+		},
+	} {
+		cfg, err := Load(writeConfig(t, "[tiling]\nenabled = true\nlayout = \"x\"\n"+test.config))
+		if err != nil {
+			t.Fatalf("%s: Load() error = %v, want nil", test.name, err)
+		}
+
+		tiling := cfg.Tiling
+		if tiling.RelayoutOnDrag != test.drag || tiling.Dropzone.Enabled != test.zone ||
+			tiling.Stackbar.Enabled != test.bar {
+			t.Errorf("%s: drag %t, zone %t, bar %t, want %t, %t, %t", test.name,
+				tiling.RelayoutOnDrag, tiling.Dropzone.Enabled, tiling.Stackbar.Enabled,
+				test.drag, test.zone, test.bar)
+		}
+	}
+}
+
 func TestLoad_BlursTheDropzoneUnlessTurnedOff(t *testing.T) {
 	t.Parallel()
 

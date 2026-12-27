@@ -44,13 +44,25 @@ With no daemon, or with `-v`, mimi does what the last column says.
 the layout decides what to keep. With it off, the next layout run undoes the
 size of a tiled window.
 
+## What tiling turns on
+
+Turning tiling on turns on `relayout_on_drag` and the tab bar. Without the first,
+a window you drag stays where you drop it and jumps back at the next pass.
+Without the second, nothing on screen shows that a stack holds more than one
+window. Set either to `false` to leave it off. They do nothing with tiling off.
+
+The drop zone is off until you turn it on, because it runs your layout again and
+again through a drag. In a test drag with `bsp.py` that took about 20% of a CPU
+core with `layout_mode = "oneshot"` and 1% with `"resident"`, so use it with
+`"resident"`.
+
 ## Pausing
 
 `mimi tiling pause` stops mimi from placing windows until `mimi tiling resume`.
 
 | | Tiling on | Tiling paused or off |
 | --- | --- | --- |
-| Drag a window | The layout decides where it lands, and the drop zone shows it | It stays where you drop it |
+| Drag a window | The layout decides where it lands. The drop zone, when on, shows it | It stays where you drop it |
 | `resize_window` | It sets the size, then tells the layout | The window keeps the size |
 | Tab bar | One over each stack | None. The windows stay in one place |
 | Borders | One around each window, under its tab bar | The same |

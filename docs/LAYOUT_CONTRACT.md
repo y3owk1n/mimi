@@ -96,8 +96,8 @@ title in the input event.
 | `preview` | `mimi tiling preview` | none |
 | `relayout` | `mimi tiling relayout` | none |
 | `command` | `mimi tiling cmd <name> [args...]` | `name`, `args` |
-| `window_move` | With `relayout_on_drag`, the user released a drag that moved a window more than it resized it | `windows`, `modifiers` |
-| `window_resize` | With `relayout_on_drag`, the user released a drag that resized a window at least as much as it moved it | `windows`, `modifiers` |
+| `window_move` | Unless `relayout_on_drag` is off, the user released a drag that moved a window more than it resized it | `windows`, `modifiers` |
+| `window_resize` | Unless `relayout_on_drag` is off, the user released a drag that resized a window at least as much as it moved it | `windows`, `modifiers` |
 
 | `tab_move` | The user dropped a tab among the tabs of a stack, its own or another | `windows`, `into`, `index` |
 

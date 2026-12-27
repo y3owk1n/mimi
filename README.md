@@ -234,7 +234,6 @@ mimi tiling init     # writes them to ~/.config/mimi/tiling
 [tiling]
 enabled = true
 layout = "~/.config/mimi/tiling/bsp.py"
-relayout_on_drag = true          # drag an edge to resize a split, drop on a window to swap
 
 [tiling.animation]
 enabled = true
