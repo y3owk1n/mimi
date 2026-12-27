@@ -16,6 +16,7 @@
 #pragma mark - External Function Declarations
 
 extern void systray_menu_item_selected(int menuId);
+extern void systray_menu_opening(void);
 extern void systray_on_ready(void);
 extern void systray_on_exit(void);
 
@@ -197,6 +198,10 @@ static BOOL _exitCalled = NO;
 		_exitCalled = YES;
 		systray_on_exit();
 	}
+}
+
+- (void)menuNeedsUpdate:(__unused NSMenu *)menu {
+	systray_menu_opening();
 }
 
 - (void)itemClicked:(id)sender {
@@ -550,6 +555,26 @@ void MimiAddSeparator(int parentId) {
 		}
 
 		[[parent submenu] addItem:[NSMenuItem separatorItem]];
+	});
+}
+
+void MimiAddSeparatorItem(int menuId) {
+	runOnMainThread(^{
+		NSMenuItem *item = [NSMenuItem separatorItem];
+		[item setTag:menuId];
+		[appDelegate.menu addItem:item];
+	});
+}
+
+void MimiSetItemHidden(int menuId, bool hidden) {
+	runOnMainThread(^{
+		[findItemByTag(menuId) setHidden:hidden];
+	});
+}
+
+void MimiSetItemChecked(int menuId, bool checked) {
+	runOnMainThread(^{
+		[findItemByTag(menuId) setState:checked ? NSControlStateValueOn : NSControlStateValueOff];
 	});
 }
 

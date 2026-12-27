@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	// MimiLog, which systray.m calls, is defined in native.
@@ -25,6 +26,8 @@ var (
 	nextID  = 1
 	onReady func()
 	onExit  func()
+	// onMenuOpen holds the func() to run on the main thread as the menu opens.
+	onMenuOpen atomic.Value
 )
 
 // MenuItem represents a menu item in the system tray.
@@ -34,6 +37,8 @@ type MenuItem struct {
 	mu        sync.RWMutex
 	title     string
 	disabled  bool
+	hidden    bool
+	checked   bool
 }
 
 // Title returns the menu item title.
@@ -50,6 +55,22 @@ func (m *MenuItem) Disabled() bool {
 	defer m.mu.RUnlock()
 
 	return m.disabled
+}
+
+// Hidden returns whether the menu item is hidden.
+func (m *MenuItem) Hidden() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	return m.hidden
+}
+
+// Checked returns whether the menu item has a checkmark.
+func (m *MenuItem) Checked() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	return m.checked
 }
 
 // Run starts the system tray loop. It must be called from the main thread.
@@ -118,6 +139,16 @@ func (m *MenuItem) AddSeparator() {
 	C.MimiAddSeparator(C.int(m.id))
 }
 
+// AddSeparatorItem adds a separator to the main menu that can be hidden.
+func AddSeparatorItem() *MenuItem {
+	item := &MenuItem{ClickedCh: make(chan struct{}, 1)}
+	item.id = registerMenuItem(item)
+
+	C.MimiAddSeparatorItem(C.int(item.id))
+
+	return item
+}
+
 // AddMenuItem adds a menu item to the system tray menu.
 func AddMenuItem(title string) *MenuItem {
 	item := &MenuItem{
@@ -168,12 +199,37 @@ func (m *MenuItem) SetShortcut(key string) {
 	C.MimiSetItemShortcut(C.int(m.id), cKey)
 }
 
-// Disable disables the menu item.
-func (m *MenuItem) Disable() {
+// SetHidden shows or hides the menu item.
+func (m *MenuItem) SetHidden(hidden bool) {
 	m.mu.Lock()
-	m.disabled = true
+	m.hidden = hidden
 	m.mu.Unlock()
-	C.MimiSetItemDisabled(C.int(m.id), C.short(1))
+	C.MimiSetItemHidden(C.int(m.id), C.bool(hidden))
+}
+
+// SetChecked puts a checkmark beside the menu item, or removes it.
+func (m *MenuItem) SetChecked(checked bool) {
+	m.mu.Lock()
+	m.checked = checked
+	m.mu.Unlock()
+	C.MimiSetItemChecked(C.int(m.id), C.bool(checked))
+}
+
+// Disable disables the menu item.
+func (m *MenuItem) Disable() { m.SetDisabled(true) }
+
+// SetDisabled grays the menu item out, or makes it work again.
+func (m *MenuItem) SetDisabled(disabled bool) {
+	m.mu.Lock()
+	m.disabled = disabled
+	m.mu.Unlock()
+
+	flag := C.short(0)
+	if disabled {
+		flag = 1
+	}
+
+	C.MimiSetItemDisabled(C.int(m.id), flag)
 }
 
 //export systray_on_ready
@@ -187,6 +243,13 @@ func systray_on_ready() {
 func systray_on_exit() {
 	if onExit != nil {
 		onExit()
+	}
+}
+
+//export systray_menu_opening
+func systray_menu_opening() {
+	if refresh, ok := onMenuOpen.Load().(func()); ok {
+		refresh()
 	}
 }
 

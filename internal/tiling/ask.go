@@ -3,10 +3,13 @@ package tiling
 import (
 	"context"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 
+	"github.com/y3owk1n/mimi/internal/config"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 )
 
@@ -30,6 +33,9 @@ type asks struct {
 	mu       sync.Mutex
 	given    map[uint32]string
 	commands map[string][]string
+	// only is the layout every window gets, or "" when that depends on the
+	// display or space.
+	only string
 	// front is the window in front. SetFrontmost sets it before the engine
 	// runs.
 	front func() uint32
@@ -79,6 +85,24 @@ func (e *Engine) keepAsksLocked(inputs []Input, outputs []Output) {
 	e.asks.keep(e.listed, given, commands)
 }
 
+// named takes the layouts the config names now. A window that another layout had
+// is dropped, since that one no longer runs.
+func (a *asks) named(cfg config.TilingConfig) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	layouts := LayoutCommands(cfg)
+
+	maps.DeleteFunc(a.given, func(_ uint32, layout string) bool {
+		return !slices.Contains(layouts, layout)
+	})
+
+	a.only = ""
+	if len(cfg.Layouts) == 0 {
+		a.only = cfg.Layout
+	}
+}
+
 // layoutOf is the layout a window was given to and the commands it lists.
 func (a *asks) layoutOf(number uint32) (string, []string, bool) {
 	a.mu.Lock()
@@ -114,6 +138,93 @@ func (e *Engine) Ask(ctx context.Context, name string, args []string) (Answer, e
 	}
 
 	return Answered, e.Command(ctx, Event{Kind: EventCommand, Name: name, Args: args})
+}
+
+// LayoutInFront is the name of the layout that has the window in front, or ""
+// when that is not known. It does not wait for a running pass.
+func (e *Engine) LayoutInFront() string {
+	if e.asks.front == nil {
+		return ""
+	}
+
+	layout, _, given := e.asks.layoutOf(e.asks.front())
+	if !given {
+		e.asks.mu.Lock()
+		layout = e.asks.only
+		e.asks.mu.Unlock()
+	}
+
+	return layoutName(layout)
+}
+
+// layoutName is what to call a layout's command line: the program's file name,
+// or the script's when an interpreter runs one.
+func layoutName(command string) string {
+	words := shellWords(command)
+	if len(words) == 0 {
+		return ""
+	}
+
+	program := words[0]
+	if at := slices.IndexFunc(words, isScript); at >= 0 {
+		program = words[at]
+	}
+
+	name := filepath.Base(program)
+	if isScript(name) {
+		name = strings.TrimSuffix(name, filepath.Ext(name))
+	}
+
+	return name
+}
+
+// isScript reports whether a word ends in an extension. A number after a dot is
+// a version or an argument, as in python3.13 and 0.6.
+func isScript(word string) bool {
+	ext := filepath.Ext(word)
+
+	return len(ext) > 1 && unicode.IsLetter(rune(ext[1]))
+}
+
+// shellWords splits a command line at spaces, with quotes and backslashes read
+// as the shell does.
+func shellWords(command string) []string {
+	var (
+		words   []string
+		word    strings.Builder
+		quote   rune
+		escaped bool
+	)
+
+	flush := func() {
+		if word.Len() > 0 {
+			words = append(words, word.String())
+			word.Reset()
+		}
+	}
+
+	for _, char := range command {
+		switch {
+		case escaped:
+			word.WriteRune(char)
+
+			escaped = false
+		case char == '\\' && quote != '\'':
+			escaped = true
+		case char == quote:
+			quote = 0
+		case quote == 0 && (char == '\'' || char == '"'):
+			quote = char
+		case quote == 0 && unicode.IsSpace(char):
+			flush()
+		default:
+			word.WriteRune(char)
+		}
+	}
+
+	flush()
+
+	return words
 }
 
 // unknownCommand is the error for a command that no layout lists, so a

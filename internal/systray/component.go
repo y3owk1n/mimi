@@ -4,6 +4,7 @@ import (
 	"context"
 	"os/exec"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.uber.org/zap"
@@ -30,6 +31,14 @@ type Component struct {
 	// main thread, so both are written from either side.
 	reloadMu   sync.Mutex
 	lastReload *reloadStatus
+
+	// source is nil until the daemon has built what the menu asks about.
+	source atomic.Pointer[Source]
+
+	mAccessibility *MenuItem
+	mTileSeparator *MenuItem
+	mTile          *MenuItem
+	mLayout        *MenuItem
 
 	mAbout        *MenuItem
 	mOpenConfig   *MenuItem
@@ -74,6 +83,8 @@ func NewComponent(
 func (c *Component) OnReady() {
 	c.mAbout = AddMenuItem("About Mimi")
 
+	c.addTilingItems()
+
 	AddSeparator()
 
 	c.mOpenConfig = AddMenuItem("Open Config")
@@ -104,6 +115,8 @@ func (c *Component) OnReady() {
 
 	c.setTrayTitle()
 	SetTooltip("Mimi")
+
+	onMenuOpen.Store(c.refresh)
 
 	go c.handleEvents()
 
@@ -148,6 +161,13 @@ func (c *Component) handleEvents() {
 			)
 		case <-c.mCLI.ClickedCh:
 			c.openURL("https://github.com/y3owk1n/mimi/blob/main/docs/CLI.md", "CLI docs")
+		case <-c.mAccessibility.ClickedCh:
+			c.openURL(
+				"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
+				"accessibility settings",
+			)
+		case <-c.mTile.ClickedCh:
+			c.toggleTiling()
 		case <-c.mReloadConfig.ClickedCh:
 			c.handleReloadConfig()
 		case <-c.mQuit.ClickedCh:
