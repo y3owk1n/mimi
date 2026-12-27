@@ -318,6 +318,11 @@ func TestTilingInit_KeepsLayoutsInALinkedDirectory(t *testing.T) {
 	if err != nil || string(data) != "mine" {
 		t.Errorf("the layout holds %.20q, %v, want it untouched", data, err)
 	}
+
+	entries, err := os.ReadDir(repo)
+	if err != nil || len(entries) != 1 {
+		t.Errorf("the directory holds %d files, %v, want only the layout", len(entries), err)
+	}
 }
 
 // TestTilingInit_PrintsALayoutTheShellCanRun pins that the printed layout runs
