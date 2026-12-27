@@ -53,6 +53,7 @@ type Component struct {
 	mOpenConfig   *MenuItem
 	mHelp         *MenuItem
 	mSourceCode   *MenuItem
+	mTilingGuide  *MenuItem
 	mConfigDocs   *MenuItem
 	mCLI          *MenuItem
 	mReloadConfig *MenuItem
@@ -109,8 +110,9 @@ func (c *Component) OnReady() {
 	AddSeparator()
 
 	c.mHelp = AddMenuItem("Help")
-	c.mConfigDocs = c.mHelp.AddSubMenuItem("Config Docs")
-	c.mCLI = c.mHelp.AddSubMenuItem("CLI Docs")
+	c.mTilingGuide = c.mHelp.AddSubMenuItem("Tiling Guide")
+	c.mConfigDocs = c.mHelp.AddSubMenuItem("Config Reference")
+	c.mCLI = c.mHelp.AddSubMenuItem("Command Reference")
 	c.mHelp.AddSeparator()
 	c.mSourceCode = c.mHelp.AddSubMenuItem("Source Code")
 
@@ -162,6 +164,8 @@ func (c *Component) handleEvents() {
 			c.openConfig()
 		case <-c.mSourceCode.ClickedCh:
 			c.openURL("https://github.com/y3owk1n/mimi", "source code")
+		case <-c.mTilingGuide.ClickedCh:
+			c.openURL("https://github.com/y3owk1n/mimi/blob/main/docs/TILING.md", "tiling guide")
 		case <-c.mConfigDocs.ClickedCh:
 			c.openURL(
 				"https://github.com/y3owk1n/mimi/blob/main/docs/CONFIGURATION.md",
