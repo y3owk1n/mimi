@@ -3,6 +3,7 @@ package tiling
 import (
 	"context"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,8 @@ type asks struct {
 	mu       sync.Mutex
 	given    map[uint32]string
 	commands map[string][]string
+	// only is the layout the config names, or "" when it names several.
+	only string
 	// front is the window in front. SetFrontmost sets it before the engine
 	// runs.
 	front func() uint32
@@ -79,6 +82,22 @@ func (e *Engine) keepAsksLocked(inputs []Input, outputs []Output) {
 	e.asks.keep(e.listed, given, commands)
 }
 
+// named takes the layouts the config names now. A window that another layout had
+// is dropped, since that one no longer runs.
+func (a *asks) named(layouts []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	maps.DeleteFunc(a.given, func(_ uint32, layout string) bool {
+		return !slices.Contains(layouts, layout)
+	})
+
+	a.only = ""
+	if len(layouts) == 1 {
+		a.only = layouts[0]
+	}
+}
+
 // layoutOf is the layout a window was given to and the commands it lists.
 func (a *asks) layoutOf(number uint32) (string, []string, bool) {
 	a.mu.Lock()
@@ -114,6 +133,46 @@ func (e *Engine) Ask(ctx context.Context, name string, args []string) (Answer, e
 	}
 
 	return Answered, e.Command(ctx, Event{Kind: EventCommand, Name: name, Args: args})
+}
+
+// LayoutInFront is the name of the layout that has the window in front, or ""
+// when that is not known. It does not wait for a running pass.
+func (e *Engine) LayoutInFront() string {
+	if e.asks.front == nil {
+		return ""
+	}
+
+	layout, _, given := e.asks.layoutOf(e.asks.front())
+	if !given {
+		e.asks.mu.Lock()
+		layout = e.asks.only
+		e.asks.mu.Unlock()
+	}
+
+	return layoutName(layout)
+}
+
+// layoutName is what to call a layout's command line: the program's file name,
+// or the script's when an interpreter runs one.
+func layoutName(command string) string {
+	fields := strings.Fields(command)
+	if len(fields) == 0 {
+		return ""
+	}
+
+	program := fields[0]
+
+	for _, field := range fields {
+		if filepath.Ext(strings.Trim(field, `"'`)) != "" {
+			program = field
+
+			break
+		}
+	}
+
+	name := filepath.Base(strings.Trim(program, `"'`))
+
+	return strings.TrimSuffix(name, filepath.Ext(name))
 }
 
 // unknownCommand is the error for a command that no layout lists, so a

@@ -302,6 +302,8 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	e.rules = rules
 
+	e.asks.named(LayoutCommands(cfg))
+
 	e.configuredAnimation = nil
 	if cfg.Animation.Enabled {
 		e.configuredAnimation = &action.Animation{

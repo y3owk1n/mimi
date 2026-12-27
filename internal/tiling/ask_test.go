@@ -115,3 +115,24 @@ func TestEngine_Command_RefusesANameNoLayoutLists(t *testing.T) {
 		}
 	}
 }
+
+// TestEngine_LayoutInFront_NamesTheLayout pins the name the menu shows for a
+// layout's command line.
+func TestEngine_LayoutInFront_NamesTheLayout(t *testing.T) {
+	t.Parallel()
+
+	for command, want := range map[string]string{
+		"~/.config/mimi/tiling/bsp.py":             "bsp",
+		"~/tiling/master-stack.py 0.6":             "master-stack",
+		"/usr/bin/python3 '/opt/my tiling/own.py'": "own",
+		"my-layout --gap 8":                        "my-layout",
+	} {
+		engine := tiling.New(twoWindowDesktop(), nil, nil)
+		engine.SetFrontmost(func() uint32 { return 1 })
+		engine.Update(enabled(command), shell)
+
+		if got := engine.LayoutInFront(); got != want {
+			t.Errorf("LayoutInFront() with %q = %q, want %q", command, got, want)
+		}
+	}
+}

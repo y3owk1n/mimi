@@ -105,8 +105,13 @@ func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, versi
 	// somewhere to be recorded.
 	reportReload := reloadReporter(component)
 
+	showInMenu := func(*engines) {}
+	if component != nil {
+		showInMenu = func(built *engines) { component.SetSource(menuSource(built)) }
+	}
+
 	go func() {
-		err := runCore(cfg, logger, configPath, version, quitCh, reportReload)
+		err := runCore(cfg, logger, configPath, version, quitCh, reportReload, showInMenu)
 
 		systray.Quit()
 
@@ -130,6 +135,7 @@ func runCore(
 	version string,
 	quitCh <-chan struct{},
 	reportReload func(systray.ReloadOutcome),
+	showInMenu func(*engines),
 ) error {
 	started := time.Now()
 
@@ -166,6 +172,8 @@ func runCore(
 	if !accessibilityGranted {
 		warnAccessibilityGated(cfg, logger)
 	}
+
+	showInMenu(pipeline.engines)
 
 	// A tiling command from the CLI reaches the engine here, off the action
 	// worker: the engine puts its own desktop work on that worker.
@@ -538,6 +546,23 @@ func reloadReporter(component *systray.Component) func(systray.ReloadOutcome) {
 	}
 
 	return component.ReportReload
+}
+
+// menuSource is what the menu shows of the engines, and does to them.
+func menuSource(built *engines) systray.Source {
+	return systray.Source{
+		State: func() systray.MenuState {
+			paused := built.tiler.Paused()
+
+			return systray.MenuState{
+				Accessible: permissions.Check().Accessibility,
+				Tiling:     paused || built.tiler.Enabled(),
+				Paused:     paused,
+				Layout:     built.tiler.LayoutInFront(),
+			}
+		},
+		ToggleTiling: built.tiler.TogglePause,
+	}
 }
 
 // warnUnknownKeys notes that the config sets keys mimi does not recognize, and

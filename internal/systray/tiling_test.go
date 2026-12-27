@@ -1,0 +1,59 @@
+//nolint:testpackage // reads the items the component built, which are unexported
+package systray
+
+import (
+	"context"
+	"testing"
+)
+
+// TestComponent_Refresh_ShowsTheDaemonsState pins what the menu says each time
+// it opens: a checkmark while tiling runs, none while it is paused, nothing
+// about tiling when the config has it off, and the item that opens the
+// Accessibility setting when mimi lacks the permission.
+func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
+	t.Parallel()
+
+	state := MenuState{Accessible: true, Tiling: true, Layout: "bsp"}
+
+	component := NewComponent("v0", "", nil, func() {}, false, nil)
+	defer component.Close()
+
+	component.addTilingItems()
+
+	if !component.mTile.Hidden() || !component.mAccessibility.Hidden() {
+		t.Fatal("the menu shows a state before the daemon has one")
+	}
+
+	component.SetSource(Source{
+		State:        func() MenuState { return state },
+		ToggleTiling: func(context.Context) error { return nil },
+	})
+	component.refresh()
+
+	if component.mTile.Hidden() || !component.mTile.Checked() ||
+		component.mLayout.Hidden() || component.mLayout.Title() != "Layout: bsp" {
+		t.Fatalf("tiling: hidden %t, checked %t, layout %q", component.mTile.Hidden(),
+			component.mTile.Checked(), component.mLayout.Title())
+	}
+
+	state.Paused, state.Layout = true, ""
+
+	component.refresh()
+
+	if component.mTile.Hidden() || component.mTile.Checked() || !component.mLayout.Hidden() {
+		t.Fatalf(
+			"paused: hidden %t, checked %t",
+			component.mTile.Hidden(),
+			component.mTile.Checked(),
+		)
+	}
+
+	state = MenuState{}
+
+	component.refresh()
+
+	if !component.mTile.Hidden() || !component.mTileSeparator.Hidden() ||
+		component.mAccessibility.Hidden() {
+		t.Fatal("no tiling, no Accessibility: want only the way to the permission")
+	}
+}
