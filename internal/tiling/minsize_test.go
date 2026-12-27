@@ -17,6 +17,9 @@ import (
 	"github.com/y3owk1n/mimi/internal/events"
 )
 
+// easeOut is the easing the tests animate with.
+const easeOut = "ease-out"
+
 // clampingDesktop is a desktop of two windows, the second of which refuses
 // any width under its minimum the way a window with a minimum size does.
 type clampingDesktop struct {
@@ -824,7 +827,7 @@ func TestEngine_Run_RewritesARefusedFrameThroughTheSerializer(t *testing.T) {
 		Enabled:     true,
 		DebounceMS:  10,
 		TimeoutSecs: 5,
-		Animation:   config.AnimationConfig{Enabled: true, DurationMS: 10, Easing: "ease-out"},
+		Animation:   config.AnimationConfig{Enabled: true, DurationMS: 10, Easing: easeOut},
 		Layout: `jq -c '{frames: [` +
 			`{number: 1, frame: {x: 0, y: 0, width: 500, height: 1000}}, ` +
 			`{number: 2, frame: {x: 500, y: 0, width: 500, height: 1000}}], state: null}'`,
@@ -850,4 +853,41 @@ func TestEngine_Run_RewritesARefusedFrameThroughTheSerializer(t *testing.T) {
 
 	cancel()
 	<-done
+}
+
+// TestEngine_Pause_StopsTheRewriteOfARefusedFrame pins that a pause also stops
+// the frame the engine would write again a moment after an animated apply.
+func TestEngine_Pause_StopsTheRewriteOfARefusedFrame(t *testing.T) {
+	t.Parallel()
+
+	desktop := &clampingDesktop{
+		frames: map[uint32]action.Frame{
+			1: {Width: 500, Height: 500},
+			2: {X: 500, Width: 500, Height: 500},
+		},
+		minWidth: 600,
+	}
+
+	engine := New(desktop, nil, nil)
+	engine.Update(config.TilingConfig{
+		Enabled:     true,
+		TimeoutSecs: 5,
+		Animation:   config.AnimationConfig{Enabled: true, DurationMS: 10, Easing: easeOut},
+		Layout: `jq -c '{frames: [` +
+			`{number: 1, frame: {x: 0, y: 0, width: 500, height: 1000}}, ` +
+			`{number: 2, frame: {x: 500, y: 0, width: 500, height: 1000}}], state: null}'`,
+	}, "/bin/sh")
+
+	err := engine.Pass(context.Background(), Event{Kind: EventStartup})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	err = engine.Pause()
+	if err != nil {
+		t.Fatalf("Pause() error = %v", err)
+	}
+
+	engine.background.Wait()
+	desktop.waitForApplies(t, 1, "the pass, and nothing after the pause")
 }

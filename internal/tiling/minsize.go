@@ -179,7 +179,8 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 		if animated && len(suspect) > 0 {
 			err := e.run(func() error {
 				suspect = e.withoutChanged(suspect, readAt)
-				if len(suspect) == 0 {
+				// The user may have paused tiling since.
+				if len(suspect) == 0 || !e.enabled.Load() {
 					return nil
 				}
 

@@ -13,7 +13,8 @@ func (e *Engine) Paused() bool {
 }
 
 // Pause stops the engine from placing windows until Resume. It keeps the
-// layout's state and leaves every window where it is.
+// layout's state and leaves every window where it is. A window already on its
+// way still lands, since stopping it would leave it between two places.
 func (e *Engine) Pause() error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
