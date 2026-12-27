@@ -147,3 +147,107 @@ func TestEngine_ChooseLayout_GivesWayToTheConfig(t *testing.T) {
 		}
 	}
 }
+
+// TestEngine_ChooseLayout_StaysWithItsSpace pins that a switch belongs to the
+// space it was made on. Removing a space before it changes its number, and the
+// space that has that number now keeps its own layout.
+func TestEngine_ChooseLayout_StaysWithItsSpace(t *testing.T) {
+	t.Parallel()
+
+	desktop := newDesktop()
+	engine := tiling.New(desktop, nil, nil)
+	engine.Update(enabled(filepath.Join(layoutDir(t), rowsLayout+".sh")), shell)
+
+	inFront := func(number int, id uint64) {
+		desktop.mu.Lock()
+		defer desktop.mu.Unlock()
+
+		desktop.space = number
+		desktop.spaceIDs = map[uint32]uint64{7: id}
+	}
+
+	inFront(2, 102)
+
+	_, err := engine.ChooseLayout(context.Background(), wideLayout)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, step := range []struct {
+		number int
+		id     uint64
+		want   string
+	}{{1, 102, wideLayout}, {2, 103, rowsLayout}} {
+		inFront(step.number, step.id)
+
+		got, err := engine.Choices()
+		if err != nil || got.Current != step.want {
+			t.Errorf("space %d, now number %d: Choices() = %+v, %v, want %s",
+				step.id, step.number, got, err, step.want)
+		}
+	}
+}
+
+// TestEngine_ChooseLayout_DefaultLeavesAnUntiledSpaceAlone pins default on a
+// space the config names no layout for, which is to run none there again.
+func TestEngine_ChooseLayout_DefaultLeavesAnUntiledSpaceAlone(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	desktop := newDesktop()
+	cfg := enabled("")
+	cfg.Layouts = []config.LayoutTarget{
+		{Space: 1, Layout: filepath.Join(layoutDir(t), rowsLayout+".sh")},
+	}
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.SetFrontmost(func() uint32 { return 1 })
+	engine.Update(cfg, shell)
+
+	got, err := engine.ChooseLayout(ctx, rowsLayout)
+	if err != nil || got.Current != rowsLayout || engine.LayoutInFront() != rowsLayout {
+		t.Fatalf("ChooseLayout(rows) = %+v, %v, with %q in front", got, err, engine.LayoutInFront())
+	}
+
+	ran := desktop.appliedCount()
+
+	got, err = engine.ChooseLayout(ctx, "default")
+	if err != nil || got.Current != "" || engine.LayoutInFront() != "" {
+		t.Fatalf("ChooseLayout(default) = %+v, %v, with %q in front, want no layout",
+			got, err, engine.LayoutInFront())
+	}
+
+	err = engine.Pass(ctx, tiling.Event{Kind: tiling.EventReload})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if desktop.appliedCount() != ran {
+		t.Fatal("the layout still places windows on a space that went back to none")
+	}
+}
+
+// TestEngine_Choices_TellLayoutsOfOneNameApart pins that two scripts of the same
+// name can both be chosen.
+func TestEngine_Choices_TellLayoutsOfOneNameApart(t *testing.T) {
+	t.Parallel()
+
+	first := filepath.Join(layoutDir(t), rowsLayout+".sh")
+	second := filepath.Join(layoutDir(t), rowsLayout+".sh")
+
+	cfg := enabled(first)
+	cfg.Layouts = []config.LayoutTarget{{Space: 2, Layout: second}}
+
+	engine := tiling.New(newDesktop(), nil, nil)
+	engine.Update(cfg, shell)
+
+	got, err := engine.Choices()
+	if err != nil || got.Current != "rows-2" || got.Default != "rows-2" {
+		t.Fatalf("Choices() = %+v, %v, want rows-2 on the space with the second one", got, err)
+	}
+
+	got, err = engine.ChooseLayout(context.Background(), rowsLayout)
+	if err != nil || got.Current != rowsLayout {
+		t.Fatalf("ChooseLayout(rows) = %+v, %v, want the first one", got, err)
+	}
+}

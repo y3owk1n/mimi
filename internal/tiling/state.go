@@ -256,7 +256,7 @@ func (e *Engine) stateKey(input Input) (string, bool) {
 	return stateKeyOf(
 		input.Display.ID,
 		input.spaceID,
-		e.layouts.LayoutFor(input.Display.Index, input.Space),
+		e.layoutOfLocked(input),
 	), true
 }
 

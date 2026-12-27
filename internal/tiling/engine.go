@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -227,10 +228,11 @@ type Engine struct {
 	// one they heard.
 	modeListeners []func(Mode)
 	toldMode      Mode
-	// base is the config as it was loaded, and chosen is the layouts the user
-	// switched spaces to since. layouts is both.
-	base   atomic.Pointer[config.TilingConfig]
-	chosen []config.LayoutTarget
+	// configLayouts is the config, for the menu to list its layouts from without
+	// the lock. chosen is the layouts the user switched spaces to since, by the
+	// window server's identifier for the space.
+	configLayouts atomic.Pointer[config.TilingConfig]
+	chosen        map[uint64]string
 	// failure is the layout that failed on its last run, or nil, and
 	// failureListeners hear when that starts and ends.
 	failure          atomic.Pointer[Failure]
@@ -298,14 +300,78 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	// A layout the user switched to gives way to a change of the layouts in the
 	// config, which would otherwise seem to do nothing.
-	if base := e.base.Load(); base == nil || !cfg.Enabled ||
-		layoutSignature(*base) != layoutSignature(cfg) {
+	if !cfg.Enabled || layoutSignature(e.layouts) != layoutSignature(cfg) {
 		e.chosen = nil
 	}
 
-	kind := e.applyConfigLocked(cfg, shell)
-	if kind == "" {
+	e.configLayouts.Store(&cfg)
+
+	wasEnabled, hadLayouts, hadConfig := e.configuredOn, layoutSignature(e.layouts), e.configured
+	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
+
+	e.configuredOn = cfg.Enabled
+	if !cfg.Enabled {
+		e.paused.Store(false)
+	}
+
+	e.enabled.Store(cfg.Enabled && !e.paused.Load())
+	e.tellModeLocked()
+	e.layouts = cfg
+	e.gap = cfg.Gap
+
+	rules, err := config.CompileRules(cfg.Rules)
+	if err != nil {
+		// Load validated every rule, so a bad one reached the engine some
+		// other way. The layout then sees every window.
+		e.logger.Warnw("rules rejected", "err", err)
+	}
+
+	e.rules = rules
+
+	e.configuredAnimation = nil
+	if cfg.Animation.Enabled {
+		e.configuredAnimation = &action.Animation{
+			DurationMS: cfg.Animation.DurationMS,
+			Easing:     cfg.Animation.Easing,
+		}
+	}
+
+	e.configured = true
+	e.shell = shell
+	e.commandTimeout = time.Duration(cfg.CommandTimeoutSecs) * time.Second
+	e.onDrag.Store(cfg.RelayoutOnDrag)
+	e.settle = time.Duration(cfg.DebounceMS) * time.Millisecond
+
+	e.setProgramsLocked()
+
+	switch {
+	case cfg.Enabled && (!wasEnabled || hadLayouts != layoutSignature(cfg)):
+		e.logger.Infow("enabled",
+			"mode", cfg.LayoutMode,
+			"layouts", len(LayoutCommands(cfg)),
+			"on_drag", cfg.RelayoutOnDrag,
+			"animated", cfg.Animation.Enabled,
+		)
+	case !cfg.Enabled && wasEnabled:
+		e.logger.Info("disabled")
+	}
+
+	if hadLayouts != layoutSignature(cfg) {
+		e.setFailureLocked(nil)
+	}
+
+	// The tab bar's height comes off the windows, and a rule may take one in or
+	// out, so a change to either lays them out again. A pause ends with a pass of
+	// its own.
+	if !cfg.Enabled || e.paused.Load() ||
+		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar &&
+			reflect.DeepEqual(hadRules, cfg.Rules)) {
 		return
+	}
+
+	kind := EventReload
+	if !hadConfig {
+		kind = EventStartup
 	}
 
 	select {
@@ -692,7 +758,7 @@ func (e *Engine) reduceAll(ctx context.Context, inputs []Input) ([]Output, error
 	)
 
 	for index, input := range inputs {
-		layout := e.programs[e.layouts.LayoutFor(input.Display.Index, input.Space)]
+		layout := e.programs[e.layoutOfLocked(input)]
 
 		runs.Go(func() {
 			var err error
@@ -759,7 +825,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		// A pass the daemon or the CLI gave up on says nothing of the layout.
 		if ctx.Err() == nil {
 			input := inputs[len(outputs)]
-			e.failedLocked(e.layouts.LayoutFor(input.Display.Index, input.Space), err)
+			e.failedLocked(e.layoutOfLocked(input), err)
 		}
 
 		return err

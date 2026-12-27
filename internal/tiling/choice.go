@@ -2,9 +2,9 @@ package tiling
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
-	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -40,7 +40,7 @@ type choice struct {
 // LayoutNames is the layouts the user can switch to, in order. It does not wait
 // for a running pass.
 func (e *Engine) LayoutNames() []string {
-	cfg := e.base.Load()
+	cfg := e.configLayouts.Load()
 	if cfg == nil {
 		return nil
 	}
@@ -60,16 +60,16 @@ func (e *Engine) Choices() (Choices, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	if e.base.Load() == nil {
+	if !e.configured {
 		return NoChoices(), nil
 	}
 
-	place, err := e.placeInFrontLocked()
+	front, err := e.placeInFrontLocked()
 	if err != nil {
 		return Choices{}, err
 	}
 
-	return e.choicesLocked(place), nil
+	return e.choicesLocked(front), nil
 }
 
 // ChooseLayout switches the space in front to the layout name, or to the next,
@@ -84,91 +84,73 @@ func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error)
 		return Choices{}, err
 	}
 
-	place, err := e.placeInFrontLocked()
+	front, err := e.placeInFrontLocked()
 	if err != nil {
 		return Choices{}, err
 	}
 
-	now := e.choicesLocked(place)
-	name = now.resolve(name)
-
-	base := *e.base.Load()
-	choices := choicesOf(base)
-
-	wanted := slices.IndexFunc(choices, func(c choice) bool { return c.name == name })
-	if wanted < 0 {
-		return Choices{}, derrors.Newf(
-			derrors.CodeInvalidInput,
-			"there is no layout %q (there is: %s)",
-			name,
-			strings.Join(now.Layouts, ", "),
+	if front.spaceID == 0 {
+		return Choices{}, derrors.New(
+			derrors.CodeActionFailed,
+			"cannot tell which space is in front",
 		)
 	}
 
-	if name == now.Current {
+	now, before := e.choicesLocked(front), e.layoutAtLocked(front)
+
+	if name == action.LayoutDefault {
+		delete(e.chosen, front.spaceID)
+	} else {
+		name = now.resolve(name)
+		choices := choicesOf(e.layouts)
+
+		wanted := slices.IndexFunc(choices, func(c choice) bool { return c.name == name })
+		if wanted < 0 {
+			return Choices{}, derrors.Newf(
+				derrors.CodeInvalidInput,
+				"there is no layout %q (there is: %s)",
+				name,
+				strings.Join(now.Layouts, ", "),
+			)
+		}
+
+		if e.chosen == nil {
+			e.chosen = map[uint64]string{}
+		}
+
+		e.chosen[front.spaceID] = choices[wanted].command
+	}
+
+	if e.layoutAtLocked(front) == before {
 		return now, nil
 	}
 
-	e.chosen = slices.DeleteFunc(e.chosen, func(target config.LayoutTarget) bool {
-		return target.Matches(place.Display, place.Space)
-	})
+	e.setProgramsLocked()
+	e.setFailureLocked(nil)
 
-	if choices[wanted].command != base.LayoutFor(place.Display, place.Space) {
-		place.Layout = choices[wanted].command
-		e.chosen = append(e.chosen, place)
-	}
+	err = e.passLocked(ctx, Event{Kind: EventReload})
 
-	e.applyConfigLocked(base, e.shell)
-
-	return e.choicesLocked(place), e.passLocked(ctx, Event{Kind: EventReload})
+	return e.choicesLocked(front), err
 }
 
-// applyConfigLocked makes the engine run base, with the layouts the user chose
-// over it. It returns the kind of the pass this calls for, or "" for none. The
-// caller holds the lock.
-func (e *Engine) applyConfigLocked(base config.TilingConfig, shell string) string {
-	e.base.Store(&base)
+// setProgramsLocked makes the programs the config and the user's choices name,
+// and stops any other. The caller holds the lock.
+func (e *Engine) setProgramsLocked() {
+	cfg, shell := e.layouts, e.shell
 
-	cfg := base
-	cfg.Layouts = slices.Concat(base.Layouts, e.chosen)
-
-	wasEnabled, hadLayouts, hadConfig := e.configuredOn, layoutSignature(e.layouts), e.configured
-	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
-
-	e.configuredOn = cfg.Enabled
-	if !cfg.Enabled {
-		e.paused.Store(false)
-	}
-
-	e.enabled.Store(cfg.Enabled && !e.paused.Load())
-	e.tellModeLocked()
-	e.layouts = cfg
-	e.gap = cfg.Gap
-
-	rules, err := config.CompileRules(cfg.Rules)
-	if err != nil {
-		// Load validated every rule, so a bad one reached the engine some
-		// other way. The layout then sees every window.
-		e.logger.Warnw("rules rejected", "err", err)
-	}
-
-	e.rules = rules
-
-	e.asks.named(cfg)
-
-	e.configuredAnimation = nil
-	if cfg.Animation.Enabled {
-		e.configuredAnimation = &action.Animation{
-			DurationMS: cfg.Animation.DurationMS,
-			Easing:     cfg.Animation.Easing,
+	commands := LayoutCommands(cfg)
+	for _, command := range e.chosen {
+		if !slices.Contains(commands, command) {
+			commands = append(commands, command)
 		}
 	}
 
-	e.configured = true
-	e.shell = shell
-	e.commandTimeout = time.Duration(cfg.CommandTimeoutSecs) * time.Second
-	e.onDrag.Store(cfg.RelayoutOnDrag)
-	e.settle = time.Duration(cfg.DebounceMS) * time.Millisecond
+	only := ""
+	if len(cfg.Layouts) == 0 && len(e.chosen) == 0 {
+		only = cfg.Layout
+	}
+
+	e.asks.named(commands, only)
 
 	// A resident layout survives a reload that leaves it as it was: what it
 	// runs, and how. Anything else stops it, and the next pass starts what
@@ -178,7 +160,7 @@ func (e *Engine) applyConfigLocked(base config.TilingConfig, shell string) strin
 
 	e.programs = make(map[string]Layout)
 
-	for _, command := range LayoutCommands(cfg) {
+	for _, command := range commands {
 		if !resident {
 			e.programs[command] = Program{Shell: shell, Command: command, Timeout: timeout}
 
@@ -204,65 +186,51 @@ func (e *Engine) applyConfigLocked(base config.TilingConfig, shell string) strin
 			delete(e.residents, command)
 		}
 	}
+}
 
-	switch {
-	case cfg.Enabled && (!wasEnabled || hadLayouts != layoutSignature(cfg)):
-		e.logger.Infow("enabled",
-			"mode", cfg.LayoutMode,
-			"layouts", len(LayoutCommands(cfg)),
-			"on_drag", cfg.RelayoutOnDrag,
-			"animated", cfg.Animation.Enabled,
-		)
-	case !cfg.Enabled && wasEnabled:
-		e.logger.Info("disabled")
+// place is a space, and where it is now.
+type place struct {
+	display int
+	space   int
+	spaceID uint64
+}
+
+// layoutAtLocked is the layout that runs at a place, or "". The caller holds the
+// lock.
+func (e *Engine) layoutAtLocked(at place) string {
+	if chosen, ok := e.chosen[at.spaceID]; ok && at.spaceID != 0 {
+		return chosen
 	}
 
-	if hadLayouts != layoutSignature(cfg) {
-		e.setFailureLocked(nil)
-	}
+	return e.layouts.LayoutFor(at.display, at.space)
+}
 
-	// The tab bar's height comes off the windows, and a rule may take one in or
-	// out, so a change to either lays them out again. A pause ends with a pass of
-	// its own.
-	if !cfg.Enabled || e.paused.Load() ||
-		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar &&
-			reflect.DeepEqual(hadRules, cfg.Rules)) {
-		return ""
-	}
-
-	if !hadConfig {
-		return EventStartup
-	}
-
-	return EventReload
+// layoutOfLocked is the layout that runs for input. The caller holds the lock.
+func (e *Engine) layoutOfLocked(input Input) string {
+	return e.layoutAtLocked(place{input.Display.Index, input.Space, input.spaceID})
 }
 
 // resolve is the layout that name stands for.
 func (c Choices) resolve(name string) string {
-	var step int
+	count := len(c.Layouts)
+	current := slices.Index(c.Layouts, c.Current)
 
-	switch name {
-	case action.LayoutDefault:
-		return c.Default
-	case action.LayoutNext:
-		step = 1
-	case action.LayoutPrev:
-		step = len(c.Layouts) - 1
+	switch {
+	case count == 0:
+		return name
+	case name == action.LayoutNext:
+		return c.Layouts[(current+1)%count]
+	case name == action.LayoutPrev:
+		return c.Layouts[(max(current, 0)+count-1)%count]
 	default:
 		return name
 	}
-
-	if len(c.Layouts) == 0 {
-		return ""
-	}
-
-	return c.Layouts[(max(slices.Index(c.Layouts, c.Current), 0)+step)%len(c.Layouts)]
 }
 
 // placeInFrontLocked is the space in front on the display with the window in
 // front, or on the main display when no window is. The caller holds the lock.
-func (e *Engine) placeInFrontLocked() (config.LayoutTarget, error) {
-	var place config.LayoutTarget
+func (e *Engine) placeInFrontLocked() (place, error) {
+	var front place
 
 	err := e.run(func() error {
 		displays, err := e.desktop.Displays()
@@ -271,6 +239,11 @@ func (e *Engine) placeInFrontLocked() (config.LayoutTarget, error) {
 		}
 
 		spaces, err := e.desktop.ActiveSpaces()
+		if err != nil {
+			return err
+		}
+
+		ids, err := e.desktop.ActiveSpaceIDs()
 		if err != nil {
 			return err
 		}
@@ -288,56 +261,58 @@ func (e *Engine) placeInFrontLocked() (config.LayoutTarget, error) {
 			}
 		}
 
-		place = config.LayoutTarget{Display: display.Index, Space: spaces[display.ID]}
+		front = place{display.Index, spaces[display.ID], ids[display.ID]}
 
 		return nil
 	})
 
-	return place, err
+	return front, err
 }
 
-func (e *Engine) choicesLocked(place config.LayoutTarget) Choices {
-	base := *e.base.Load()
-	choices := choicesOf(base)
+func (e *Engine) choicesLocked(at place) Choices {
+	return Choices{
+		Current: e.nameOf(e.layoutAtLocked(at)),
+		Default: e.nameOf(e.layouts.LayoutFor(at.display, at.space)),
+		Layouts: e.LayoutNames(),
+	}
+}
 
-	nameOf := func(command string) string {
-		for _, choice := range choices {
-			if choice.command == command {
-				return choice.name
-			}
-		}
-
+// nameOf is the name the user has for the layout command runs, or "".
+func (e *Engine) nameOf(command string) string {
+	cfg := e.configLayouts.Load()
+	if cfg == nil || command == "" {
 		return ""
 	}
 
-	found := Choices{
-		Current: nameOf(e.layouts.LayoutFor(place.Display, place.Space)),
-		Default: nameOf(base.LayoutFor(place.Display, place.Space)),
-		Layouts: make([]string, 0, len(choices)),
-	}
-	for _, choice := range choices {
-		found.Layouts = append(found.Layouts, choice.name)
+	for _, choice := range choicesOf(*cfg) {
+		if choice.command == command {
+			return choice.name
+		}
 	}
 
-	return found
+	return layoutName(command)
 }
 
 // choicesOf is the layouts cfg names, and the other scripts beside them that
-// can be run, by name.
+// can be run, by name. A second layout of the same name gets a number.
 func choicesOf(cfg config.TilingConfig) []choice {
 	var (
 		choices []choice
 		files   []string
 	)
 
-	add := func(name, command string) {
-		if !slices.ContainsFunc(choices, func(c choice) bool { return c.name == name }) {
-			choices = append(choices, choice{name: name, command: command})
+	add := func(command string) {
+		name := layoutName(command)
+
+		for number := 2; slices.ContainsFunc(choices, func(c choice) bool { return c.name == name }); number++ {
+			name = fmt.Sprintf("%s-%d", layoutName(command), number)
 		}
+
+		choices = append(choices, choice{name: name, command: command})
 	}
 
 	for _, command := range LayoutCommands(cfg) {
-		add(layoutName(command), command)
+		add(command)
 
 		if file := layoutFile(command); file != "" {
 			files = append(files, file)
@@ -357,7 +332,7 @@ func choicesOf(cfg config.TilingConfig) []choice {
 			}
 
 			files = append(files, beside)
-			add(layoutName(shellexec.Quote(beside)), shellexec.Quote(beside))
+			add(shellexec.Quote(beside))
 		}
 	}
 

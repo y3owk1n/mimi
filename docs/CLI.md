@@ -690,10 +690,12 @@ mimi tiling layout default    # back to the one the config names
 
 The layouts are the ones the config names and the other scripts beside them that
 you can run, less `rules.py`, which the example layouts share. **Layout** in the
-menu bar menu lists the same ones.
+menu bar menu lists the same ones. When two have the same name, the second is
+`bsp-2`.
 
-mimi does not change the config. The switch lasts until the daemon restarts or
-the config names other layouts. To keep it, set `layout`, or a
+mimi does not change the config. The switch stays with the space when you add or
+remove others, and lasts until the daemon restarts or the config names other
+layouts. To keep it, set `layout`, or a
 `[[tiling.layouts]]` entry for the space.
 
 With no name, it prints the layouts as one line of JSON:
