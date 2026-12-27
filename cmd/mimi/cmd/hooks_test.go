@@ -135,6 +135,11 @@ func TestHooksFire_RejectsAnUnknownKind(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unknown hook kind") {
 		t.Fatalf("got %v", err)
 	}
+
+	_, err = runCommand(t, "hooks", "fire", "")
+	if err == nil {
+		t.Fatal("hooks fire with an empty kind = nil, want an error")
+	}
 }
 
 func TestHooksTail_SaysSoWithoutADaemon(t *testing.T) {

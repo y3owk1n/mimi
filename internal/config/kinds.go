@@ -45,6 +45,15 @@ type HookKind struct {
 	Entries func(*HooksConfig) *[]HookEntry
 }
 
+// Keys is every key the kind takes under [hooks], the current one first.
+func (k HookKind) Keys() []string {
+	if k.OldKey == "" {
+		return []string{k.TOMLKey}
+	}
+
+	return []string{k.TOMLKey, k.OldKey}
+}
+
 // HookKinds is the single source of truth for the hookable event kinds on the
 // config side. Decoding, validation, the hook registry's kind map and the
 // daemon's observer wiring are all folds over this slice, so adding a kind is

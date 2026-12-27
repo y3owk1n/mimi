@@ -405,17 +405,15 @@ func decodeHooks(raw rawHooksConfig) (HooksConfig, []string, error) {
 
 	recognized := make(map[string]struct{}, len(HookKinds))
 	for _, kind := range HookKinds {
-		recognized[kind.TOMLKey] = struct{}{}
-
-		if kind.OldKey != "" {
-			recognized[kind.OldKey] = struct{}{}
+		for _, key := range kind.Keys() {
+			recognized[key] = struct{}{}
 		}
 	}
 
 	for _, kind := range HookKinds {
 		entries := kind.Entries(&hooksCfg)
 
-		for _, key := range []string{kind.TOMLKey, kind.OldKey} {
+		for _, key := range kind.Keys() {
 			items, isList := rawHookItems(raw[key])
 			if !isList {
 				errs = append(

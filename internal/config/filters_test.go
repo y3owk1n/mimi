@@ -97,7 +97,7 @@ func TestLoad_RejectsFiltersThatCannotMean(t *testing.T) {
 	}{
 		"space on a window hook": {
 			src:  "[hooks]\non_window_focus = [{ run = \"true\", space = 2 }]\n",
-			want: "hooks.on_window_focus[0]: space applies to workspace hooks only",
+			want: "hooks.on_window_focus[0]: space applies to space hooks only",
 		},
 		"space zero": {
 			src:  "[hooks]\non_space_changed = [{ run = \"true\", space = 0 }]\n",
@@ -113,7 +113,7 @@ func TestLoad_RejectsFiltersThatCannotMean(t *testing.T) {
 		},
 		"display on an app hook": {
 			src:  "[hooks]\non_app_activate = [{ run = \"true\", display = 1 }]\n",
-			want: "hooks.on_app_activate[0]: display applies to window and workspace hooks only",
+			want: "hooks.on_app_activate[0]: display applies to window and space hooks only",
 		},
 		"display zero": {
 			src:  "[hooks]\non_window_focus = [{ run = \"true\", display = 0 }]\n",

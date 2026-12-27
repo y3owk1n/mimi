@@ -225,6 +225,16 @@ func TestLoad_RecordsUnknownHookKeysWithoutFailing(t *testing.T) {
 			len(cfg.Hooks.AppActivate),
 		)
 	}
+
+	cfg, err = Load(writeConfig(t, "[hooks]\n\"\" = [\"true\"]\n"))
+	if err != nil {
+		t.Fatalf("Load() with an empty hook key error = %v, want nil", err)
+	}
+
+	if len(cfg.UnknownHookKeys) != 1 || cfg.Hooks.Count() != 0 {
+		t.Errorf("an empty hook key: %d unknown and %d hooks, want 1 and 0",
+			len(cfg.UnknownHookKeys), cfg.Hooks.Count())
+	}
 }
 
 func TestLoad_RecordsUnknownKeysWithoutFailing(t *testing.T) {

@@ -293,7 +293,7 @@ func eventName(key string) string { return strings.TrimPrefix(key, "on_") }
 func hookKindNamed(name string) (events.EventKind, bool) {
 	for _, kind := range config.HookKinds {
 		if slices.Contains(
-			[]string{kind.TOMLKey, kind.OldKey, string(kind.Kind), eventName(kind.TOMLKey)},
+			append(kind.Keys(), string(kind.Kind), eventName(kind.TOMLKey)),
 			name,
 		) {
 			return kind.Kind, true
