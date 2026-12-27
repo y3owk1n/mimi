@@ -67,6 +67,8 @@ const (
 	ScreenLocked EventKind = "screen_locked"
 	// ScreenUnlocked fires when the user unlocks the screen.
 	ScreenUnlocked EventKind = "screen_unlocked"
+	// TilingChanged fires when tiling is paused, resumed, turned on or off.
+	TilingChanged EventKind = "tiling_changed"
 )
 
 // AllKinds lists every hookable event kind.
@@ -92,6 +94,7 @@ var AllKinds = []EventKind{
 	AppearanceChanged,
 	ScreenLocked,
 	ScreenUnlocked,
+	TilingChanged,
 }
 
 // Event carries information about a system event through the bus.

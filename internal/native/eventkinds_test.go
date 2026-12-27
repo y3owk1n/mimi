@@ -131,14 +131,16 @@ func TestEventKindsHeader_EveryHookableKindHasAConstant(t *testing.T) {
 	// wired through kindFromInt -- a Go-side addition with no MIMI_KIND_*
 	// counterpart would otherwise never be reachable from a real event.
 	//
-	// The two deliberate exceptions are events.WindowResize and
-	// events.WindowMove: neither is produced by kindFromInt.
+	// The deliberate exceptions are events.TilingChanged, which the daemon
+	// makes itself, and events.WindowResize and events.WindowMove: none is
+	// produced by kindFromInt.
 	// internal/observe/router.go debounces the raw MIMI_KIND_WINDOW_RESIZING
 	// and MIMI_KIND_WINDOW_MOVING streams (-> events.WindowResizing and
 	// events.WindowMoving) and synthesizes the settled kinds itself, so they
 	// have no C-side constant to agree with.
 	for _, kind := range events.AllKinds {
-		if kind == events.WindowResize || kind == events.WindowMove {
+		if kind == events.WindowResize || kind == events.WindowMove ||
+			kind == events.TilingChanged {
 			continue
 		}
 

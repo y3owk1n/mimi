@@ -24,7 +24,8 @@
 # Space hooks also receive mimi_WINDOWS_COUNT, mimi_INFO, mimi_SPACE_INDEX
 # and mimi_SPACE_COUNT. Window and space hooks receive mimi_DISPLAY_INDEX.
 # on_display_changed receives mimi_DISPLAYS_COUNT and mimi_DISPLAYS, and
-# on_appearance_changed receives mimi_APPEARANCE. See docs/CONFIGURATION.md.
+# on_appearance_changed receives mimi_APPEARANCE. on_tiling_changed receives
+# mimi_TILING. See docs/CONFIGURATION.md.
 # =============================================================================
 
 [settings]
@@ -371,4 +372,13 @@ focus_follows_mouse = false
 # ]
 # on_screen_unlocked = [
 #     "echo 'unlocked'"
+# ]
+
+# ── Tiling Events ──────────────────────────────────────────────────────────────
+
+# Tiling was paused, resumed, or turned on or off by a config reload. Also runs
+# once when mimi starts. mimi_TILING is the mode now in effect, "on", "paused" or
+# "off".
+# on_tiling_changed = [
+#     "echo tiling is $mimi_TILING"
 # ]

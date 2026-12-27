@@ -331,3 +331,40 @@ func TestSetupEventPipeline_BuildsEveryEngineTheDaemonRuns(t *testing.T) {
 		t.Fatalf("engines = %+v, want every engine built", built)
 	}
 }
+
+// TestSetupEventPipeline_HooksHearWhetherMimiTiles pins what on_tiling_changed
+// gets: the mode as mimi starts, then each change.
+func TestSetupEventPipeline_HooksHearWhetherMimiTiles(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.Config{Settings: baseSettings()}
+	cfg.Hooks.TilingChanged = []config.HookEntry{{Run: pipelineHookRun}}
+
+	pipeline, _, cancel, err := setupEventPipeline(cfg, zap.NewNop().Sugar(), true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer cancel()
+
+	pipeline.engines.tiler.Update(
+		config.TilingConfig{Enabled: true, Layout: "cat", TimeoutSecs: 1},
+		"/bin/sh",
+	)
+
+	err = pipeline.engines.tiler.Pause()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, want := range []string{"off", "on", "paused"} {
+		select {
+		case evt := <-pipeline.hookSub:
+			if evt.Kind != events.TilingChanged || evt.Extra["tiling"] != want {
+				t.Fatalf("the hook heard %s %v, want tiling %s", evt.Kind, evt.Extra, want)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("the hook did not hear that tiling is %s", want)
+		}
+	}
+}

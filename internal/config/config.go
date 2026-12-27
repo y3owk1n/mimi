@@ -279,6 +279,7 @@ type HooksConfig struct {
 	AppearanceChanged []HookEntry `json:"onAppearanceChanged" toml:"on_appearance_changed"`
 	ScreenLocked      []HookEntry `json:"onScreenLocked"      toml:"on_screen_locked"`
 	ScreenUnlocked    []HookEntry `json:"onScreenUnlocked"    toml:"on_screen_unlocked"`
+	TilingChanged     []HookEntry `json:"onTilingChanged"     toml:"on_tiling_changed"`
 }
 
 // HookEntry defines a single hook command and its optional filters.

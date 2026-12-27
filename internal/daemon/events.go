@@ -2,11 +2,26 @@ package daemon
 
 import (
 	"context"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/y3owk1n/mimi/internal/action"
 	"github.com/y3owk1n/mimi/internal/events"
 	"github.com/y3owk1n/mimi/internal/ipc"
+	"github.com/y3owk1n/mimi/internal/tiling"
 )
+
+// tilingEvent is the event for a change of whether mimi tiles, carrying the
+// mode now in effect as mimi_TILING.
+func tilingEvent(mode tiling.Mode) events.Event {
+	return events.Event{
+		ID:    uuid.NewString(),
+		Kind:  events.TilingChanged,
+		At:    time.Now(),
+		Extra: map[string]string{"tiling": string(mode)},
+	}
+}
 
 // eventStreamBufSize is how many events a slow client may fall behind by
 // before the bus drops the rest for it.
