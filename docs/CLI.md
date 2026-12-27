@@ -84,11 +84,11 @@ faster than starting the action from scratch. Accessibility permission is requir
 
 ```bash
 mimi action focus_window
-mimi action focus_window --backward
+mimi action focus_window prev
 mimi action focus_window left
 mimi action focus_window right
-mimi action focus_window --up
-mimi action focus_window --down
+mimi action focus_window up
+mimi action focus_window down
 mimi action focus_window --same-app
 mimi action focus_window --number 4242
 mimi action focus_app Safari
@@ -129,7 +129,10 @@ mimi action focus_window left
 | --- | --- |
 | `--same-app` | Stay within the focused window's application, cycling or directional |
 | `--number <n>` | Focus the window with that window-server number |
-| `--backward`, `--left`, `--right`, `--up`, `--down` | The same as the words. Give a word or one of these, not both |
+
+`--left`, `--right`, `--up` and `--down` are the old names of the words, and
+`--backward` is the old name of `prev`. They still work, and `--help` no longer
+lists them. Give a word or one of these, not both.
 
 `--same-app` works like the keyboard's Cmd-backtick. It combines with any of the
 words, and needs a focused window to take the application from.

@@ -130,6 +130,11 @@ Examples:
 	return cmd
 }
 
+// sides are the words that name a side of the display.
+func sides() []string {
+	return []string{"left", "right", "up", "down"}
+}
+
 func buildFocusWindowCommand(state *cliState) *cobra.Command {
 	var (
 		backward   bool
@@ -150,8 +155,7 @@ or move focus to the nearest window on one side.
 With no word, or with next, it cycles forward, wrapping at the end. prev
 cycles backward. left, right, up and down move focus to the nearest window
 that way based on screen position. recent goes back to the window that was in
-front before this one, so running it again returns. The flags --backward,
---left, --right, --up and --down do the same as the words.
+front before this one, so running it again returns.
 
 Only windows that are focusable (not minimized, not hidden) and on the
 current space are included. With --same-app, only the windows of the
@@ -174,7 +178,7 @@ Examples:
   mimi action focus_window recent
   mimi action focus_window --same-app
   mimi action focus_window --number 4242`,
-		ValidArgs: []string{"left", "right", "up", "down", "next", "prev", "recent"},
+		ValidArgs: append(sides(), "next", "prev", "recent"),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			focusCmd, err := action.NewFocusWindowCommand(
 				backward,
@@ -213,6 +217,11 @@ Examples:
 	cmd.Flags().
 		Uint32Var(&number, "number", 0, "Focus the window with this window-server number")
 
+	// The words replaced these. They still work, for the hotkeys that use them.
+	for _, old := range append(sides(), "backward") {
+		_ = cmd.Flags().MarkHidden(old)
+	}
+
 	return cmd
 }
 
@@ -232,7 +241,7 @@ One hotkey then moves a window whether or not it is tiled.
 Examples:
   mimi action move_window left
   mimi action move_window up`,
-		ValidArgs: []string{"left", "right", "up", "down"},
+		ValidArgs: sides(),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			moveCmd, err := action.NewMoveWindowCommand(args)
 			if err != nil {

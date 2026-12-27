@@ -928,6 +928,41 @@ func TestFocusWindow_WordReachesTheCommand(t *testing.T) {
 	}
 }
 
+// TestFocusWindow_OldFlagsWorkUnlisted pins that the flags the words replaced
+// still work in a hotkey, print no warning, and are not in the help.
+func TestFocusWindow_OldFlagsWorkUnlisted(t *testing.T) {
+	t.Parallel()
+
+	help, err := runCommand(t, "action", focusWindowCommandName, "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	olds := map[string]action.FocusWindowArgs{"--backward": {Backward: true}}
+	for _, side := range sides() {
+		olds["--"+side] = action.FocusWindowArgs{Direction: side}
+	}
+
+	for flag, want := range olds {
+		if strings.Contains(help, flag) {
+			t.Errorf("the help lists %s beside the word that replaced it", flag)
+		}
+
+		socket := filepath.Join(shortSocketDir(t), "mimi.sock")
+		requests := recordingDaemon(t, socket)
+		argv := []string{focusWindowCommandName, flag}
+
+		out, err := runCommand(t, actionArgv(configWithSocket(t, socket), argv)...)
+		if err != nil || out != "" {
+			t.Fatalf("focus_window %s = %v, printed %q", flag, err, out)
+		}
+
+		if got := (<-requests).Command.FocusWindow; got != want {
+			t.Errorf("focus_window %s sent %+v, want %+v", flag, got, want)
+		}
+	}
+}
+
 // TestFocusWindow_RefusesAWordItCannotFollow pins that an unknown word, or one
 // that disagrees with a flag, is an error and is not ignored.
 func TestFocusWindow_RefusesAWordItCannotFollow(t *testing.T) {
