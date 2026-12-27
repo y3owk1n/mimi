@@ -491,7 +491,7 @@ Required: grant Mimi Accessibility. The list is under System Settings > Privacy 
 
 - macOS 26 and earlier: Accessibility.
 - macOS 27.0 to 27.2: Device Control and Data Access.
-- macOS 27.3 and later: System & App Protection Override. macOS no longer shows a prompt, so Request Permission in Mimi's alert opens this list. Click +, pick Mimi under Recently Requested, then click Override System Protections and allow it. Choose Apps, the default button, limits Mimi to the apps you pick. Mimi treats that as not granted.
+- macOS 27.3 and later: System & App Protection Override. macOS no longer shows a prompt, so Open System Settings in Mimi's alert opens this list. Click +, pick Mimi under Recently Requested, then click Override System Protections and allow it. Choose Apps, the default button, limits Mimi to the apps you pick. Mimi treats that as not granted.
 
 If you only use the CLI, you are done. To run the daemon, continue with the steps below.
 
@@ -579,7 +579,7 @@ mimi completion fish > ~/.config/fish/completions/mimi.fish
 
 ### "Accessibility Permission Needed" alert
 
-`mimi start` shows this alert while Mimi lacks Accessibility permission. Click Request Permission to open the macOS prompt, grant access in System Settings, then click Granted, Start Mimi. On macOS 27.3 there is no prompt. Request Permission opens the list instead, and you add Mimi as [Grant permissions](#1-grant-permissions) describes. If macOS has not applied the grant to the running process yet, Mimi shows "Mimi Restart Required" and quits. Run `mimi start` again.
+`mimi start` shows this alert while Mimi lacks Accessibility permission. Click Request Permission to open the macOS prompt, then turn on Mimi in System Settings. On macOS 27.3 there is no prompt. Open System Settings opens the list instead, and you add Mimi as [Grant permissions](#1-grant-permissions) describes. The alert closes and Mimi starts by itself once you allow it, which can take a few seconds. Until then `mimi status` says that the daemon is waiting.
 
 ### Command not found: mimi
 

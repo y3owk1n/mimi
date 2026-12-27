@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strconv"
@@ -41,6 +42,8 @@ const (
 	// borderSubName names the border subscriber, whose drops are expected
 	// for the reason above.
 	borderSubName = "borders"
+	// grantCheckTimeout bounds one look at whether macOS lists mimi yet.
+	grantCheckTimeout = 5 * time.Second
 )
 
 // Run starts the mimi daemon: window/space observers, hooks executor, and config watcher.
@@ -268,7 +271,10 @@ func setupObservers(cfg *config.Config, logger *zap.SugaredLogger) (*native.Obse
 	var accessibilityPrompt func() bool
 	if !accessibilityGranted {
 		accessibilityPrompt = func() bool {
-			choice := permissions.ShowAccessibilityStartupAlert()
+			choice := permissions.ShowAccessibilityStartupAlert(grantedElsewhere)
+			if choice == permissions.AccessibilityStartupRestartRequired {
+				restart(logger)
+			}
 
 			return choice == permissions.AccessibilityStartupGranted
 		}
@@ -286,6 +292,42 @@ func setupObservers(cfg *config.Config, logger *zap.SugaredLogger) (*native.Obse
 	perm = permissions.Check()
 
 	return &obsCfg, perm.Accessibility
+}
+
+// grantedElsewhere reports whether a new mimi process has Accessibility.
+func grantedElsewhere() bool {
+	path, err := os.Executable()
+	if err != nil {
+		return false
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), grantCheckTimeout)
+	defer cancel()
+
+	//nolint:gosec // this binary
+	out, err := exec.CommandContext(ctx, path, "status", "--json").Output()
+	if err != nil {
+		return false
+	}
+
+	var status struct {
+		Accessibility bool `json:"accessibility"`
+	}
+
+	return json.Unmarshal(out, &status) == nil && status.Accessibility
+}
+
+// restart starts mimi again in this process, which keeps its pid and so its
+// PID file and its launchd job. It returns only when that failed.
+func restart(logger *zap.SugaredLogger) {
+	logger.Infow("restarting", "trigger", "accessibility_granted")
+
+	path, err := os.Executable()
+	if err == nil {
+		err = syscall.Exec(path, os.Args, os.Environ()) //nolint:gosec // this binary
+	}
+
+	logger.Warnw("not restarted, start mimi again", "err", err)
 }
 
 // eventPipeline is what setupEventPipeline wires together: the bus, what

@@ -9,6 +9,7 @@ package permissions
 import "C"
 
 import (
+	"time"
 	"unsafe"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -32,7 +33,7 @@ const (
 	AccessibilityStartupGranted AccessibilityStartupChoice = 1
 	// AccessibilityStartupQuit indicates the user chose to quit.
 	AccessibilityStartupQuit AccessibilityStartupChoice = 2
-	// AccessibilityStartupRestartRequired indicates user needs to restart the app after granting permission.
+	// AccessibilityStartupRestartRequired indicates mimi has the permission, and has to start again to use it.
 	AccessibilityStartupRestartRequired AccessibilityStartupChoice = 3
 )
 
@@ -73,9 +74,51 @@ func ShowConfigOnboardingAlert(configPath string) ConfigOnboardingChoice {
 	return ConfigOnboardingChoice(C.MimiShowConfigOnboardingAlert(cPath))
 }
 
-// ShowAccessibilityStartupAlert displays startup guidance for granting accessibility permission.
-func ShowAccessibilityStartupAlert() AccessibilityStartupChoice {
+// grantPoll is how often the startup alert looks for the permission.
+const grantPoll = time.Second
+
+// ShowAccessibilityStartupAlert asks for the accessibility permission. It
+// closes by itself once mimi has it. macOS may not tell a running process of a
+// new permission, so granted asks in a process of its own.
+func ShowAccessibilityStartupAlert(granted func() bool) AccessibilityStartupChoice {
+	closed := make(chan struct{})
+	defer close(closed)
+
+	go watchGrant(
+		closed,
+		grantPoll,
+		func() bool { return Check().Accessibility || granted() },
+		func() { C.MimiAccessibilityWasGranted() },
+	)
+
 	return AccessibilityStartupChoice(C.MimiShowAccessibilityPermissionStartupAlert())
+}
+
+// watchGrant looks for the permission until it finds it, and tells once. It
+// stops without telling when closed closes, even in the middle of a look.
+func watchGrant(closed <-chan struct{}, every time.Duration, granted func() bool, tell func()) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-closed:
+			return
+		case <-ticker.C:
+		}
+
+		if !granted() {
+			continue
+		}
+
+		select {
+		case <-closed:
+		default:
+			tell()
+		}
+
+		return
+	}
 }
 
 // FriendlyError returns an error if accessibility permission is denied.

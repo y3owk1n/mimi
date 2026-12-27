@@ -4,7 +4,10 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,5 +44,23 @@ func TestStatus_JSONCarriesWhatTheDaemonSays(t *testing.T) {
 		report.Daemon.Version != Version || report.Daemon.LastReload == nil ||
 		report.Daemon.LastReload.Trigger != "fsnotify" {
 		t.Fatalf("report = %+v, want the socket and the daemon's status with its reload", report)
+	}
+}
+
+// TestStatus_SaysTheDaemonMayWaitForAccessibility pins what status says of a
+// daemon that runs and has no socket yet, which is one asking for the
+// permission in an alert.
+func TestStatus_SaysTheDaemonMayWaitForAccessibility(t *testing.T) {
+	dir := shortSocketDir(t)
+	pidPath, configPath := filepath.Join(dir, "mimi.pid"), filepath.Join(dir, "config.toml")
+
+	// This process stands in for the daemon.
+	writeConfigFile(t, pidPath, strconv.Itoa(os.Getpid()))
+	writeConfigFile(t, configPath, fmt.Sprintf("[settings]\npid_file = %q\nsocket_file = %q\n",
+		pidPath, filepath.Join(dir, "mimi.sock")))
+
+	out, err := runCommand(t, "--config", configPath, "status")
+	if err != nil || !strings.Contains(out, "waiting for Accessibility") {
+		t.Fatalf("status = %v\n%s\nwant it to say what the daemon waits for", err, out)
 	}
 }

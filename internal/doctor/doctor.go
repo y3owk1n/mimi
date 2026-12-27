@@ -245,7 +245,7 @@ func socketCheck(facts Facts) Check {
 			Name:   checkSocket,
 			Status: Fail,
 			Detail: "daemon running but no socket at " + facts.SocketPath,
-			Fix:    "the CLI and the daemon may read different configs, so run both with the same --config",
+			Fix:    "allow Accessibility if mimi shows an alert asking for it, since the daemon waits for that. Without an alert, the CLI and the daemon may read different configs, so run both with the same --config",
 		}
 	default:
 		return Check{Name: checkSocket, Detail: facts.SocketPath}
