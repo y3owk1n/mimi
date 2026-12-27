@@ -71,6 +71,7 @@ core with `layout_mode = "oneshot"` and 1% with `"resident"`, so use it with
 | Borders | One around each window, under its tab bar | The same |
 | Focus follows mouse | Never focuses through a tab bar or a menu | The same |
 | `space` and `display` in a rule | Windows are placed as they open | The same. `manage` does nothing |
+| Title in the menu bar | Normal | Dimmed while paused |
 
 A pause keeps everything the layout remembers, and a config reload does not end
 it. Resuming puts the windows back. Restarting the daemon ends a pause.

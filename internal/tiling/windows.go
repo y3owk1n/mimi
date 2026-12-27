@@ -29,6 +29,32 @@ func (e *Engine) Mode() Mode {
 	}
 }
 
+// OnModeChange runs tell with the mode now and after each change. tell runs
+// while the engine is locked, so it must not wait or call the engine.
+func (e *Engine) OnModeChange(tell func(Mode)) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.modeListeners = append(e.modeListeners, tell)
+
+	tell(e.toldMode)
+}
+
+// tellModeLocked tells the listeners of a mode they have not heard of. The
+// caller holds the lock.
+func (e *Engine) tellModeLocked() {
+	mode := e.Mode()
+	if mode == e.toldMode {
+		return
+	}
+
+	e.toldMode = mode
+
+	for _, tell := range e.modeListeners {
+		tell(mode)
+	}
+}
+
 // Placement is who places each window on the spaces in front, by window
 // number. A window in full screen, or on a display with no layout, is in no
 // list. The lists are empty unless Mode is ModeOn.

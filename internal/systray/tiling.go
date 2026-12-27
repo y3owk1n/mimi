@@ -23,11 +23,32 @@ type Source struct {
 	State func() MenuState
 	// ToggleTiling pauses tiling, or resumes it.
 	ToggleTiling func(ctx context.Context) error
+	// WatchPause runs tell with whether the user paused tiling, now and after
+	// each change.
+	WatchPause func(tell func(paused bool))
 }
 
 // SetSource gives the menu a daemon to ask.
 func (c *Component) SetSource(source Source) {
 	c.source.Store(&source)
+	source.WatchPause(c.setPaused)
+}
+
+// setPaused dims the menu bar title while tiling is paused.
+func (c *Component) setPaused(paused bool) {
+	c.paused.Store(paused)
+	c.showPaused()
+}
+
+func (c *Component) showPaused() {
+	paused := c.paused.Load()
+	SetDimmed(paused)
+
+	if paused {
+		SetTooltip("Mimi, tiling paused")
+	} else {
+		SetTooltip("Mimi")
+	}
 }
 
 // addTilingItems adds the items that depend on the daemon's state, all hidden
