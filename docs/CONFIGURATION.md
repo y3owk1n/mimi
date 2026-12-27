@@ -72,7 +72,9 @@ The daemon compares against the config it started with, so the warning
 repeats on every reload until the file and the running daemon agree. With
 `systray.enabled = true`, a line under **Reload Config** shows the last
 outcome (`Reloaded 14:32`, `Reloaded 14:32 — restart required`,
-`Reloaded 14:32 — run mimi services install`, `Reload failed 14:32`).
+`Reloaded 14:32 — run mimi services install`, `Reload failed 14:32`). There is no line
+before the first reload. After a failed one, the title in the menu bar has a
+warning sign until a reload succeeds.
 
 ---
 

@@ -281,7 +281,7 @@ void MimiSetWarning(bool warning) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		NSStatusBarButton *button = appDelegate.statusItem.button;
 		button.image = warning ? [NSImage imageWithSystemSymbolName:@"exclamationmark.triangle.fill"
-		                                   accessibilityDescription:@"the layout is not working"]
+		                                   accessibilityDescription:@"needs attention"]
 		                       : nil;
 		button.imagePosition = warning ? NSImageTrailing : NSNoImage;
 	});

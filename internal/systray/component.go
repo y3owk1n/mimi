@@ -40,6 +40,8 @@ type Component struct {
 	paused bool
 	// broken is whether the title has a warning sign.
 	broken bool
+	// badConfig is whether the last reload failed, which adds the sign too.
+	badConfig bool
 
 	mAccessibility *MenuItem
 	mTileSeparator *MenuItem
@@ -103,11 +105,8 @@ func (c *Component) OnReady() {
 	c.mReloadConfig.SetShortcut("r")
 
 	// The outcome of the daemon's last reload, whichever trigger fired it.
-	// The item starts on the line for a daemon that has not reloaded and is
-	// then handed to the component, which renders whatever outcome has already
-	// arrived: the core starts before Cocoa is ready, so a reload can land
-	// before this line exists.
-	c.adoptReloadStatusItem(AddMenuItem(formatReloadStatus(nil)))
+	// The core starts before Cocoa is ready, so there may be one already.
+	c.adoptReloadStatusItem(AddMenuItem(""))
 
 	AddSeparator()
 

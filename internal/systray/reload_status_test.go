@@ -66,32 +66,27 @@ func TestFormatReloadStatus_RendersEveryOutcome(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		status *reloadStatus
+		status reloadStatus
 		want   string
 	}{
 		{
-			name:   "no reload has happened yet",
-			status: nil,
-			want:   "No config reload yet",
-		},
-		{
 			name:   "the reload applied cleanly",
-			status: &reloadStatus{outcome: ReloadOutcomeApplied, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeApplied, at: reloadedAt},
 			want:   "Reloaded 14:32",
 		},
 		{
 			name:   "the reload left restart-only settings unapplied",
-			status: &reloadStatus{outcome: ReloadOutcomeRestartRequired, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeRestartRequired, at: reloadedAt},
 			want:   "Reloaded 14:32 — restart required",
 		},
 		{
 			name:   "the reload left reinstall-only settings unapplied",
-			status: &reloadStatus{outcome: ReloadOutcomeReinstallRequired, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeReinstallRequired, at: reloadedAt},
 			want:   "Reloaded 14:32 — run mimi services install",
 		},
 		{
 			name:   "the reload failed",
-			status: &reloadStatus{outcome: ReloadOutcomeFailed, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeFailed, at: reloadedAt},
 			want:   "Reload failed 14:32",
 		},
 	}
@@ -120,7 +115,15 @@ func TestComponent_ReportReload_UpdatesAMenuThatAlreadyExists(t *testing.T) {
 
 	component.adoptReloadStatusItem(item)
 
+	if !item.Hidden() {
+		t.Error("the menu has a line for a reload that has not happened")
+	}
+
 	component.ReportReload(ReloadOutcomeRestartRequired)
+
+	if item.Hidden() {
+		t.Error("the menu hides how the reload went")
+	}
 
 	got := item.Title()
 	if got != "Reloaded 14:32 — restart required" {
@@ -163,5 +166,49 @@ func TestComponent_AdoptReloadStatusItem_DisablesTheLine(t *testing.T) {
 
 	if !item.Disabled() {
 		t.Error("status item is enabled, want disabled — it is a label, not a command")
+	}
+}
+
+// TestComponent_ReportReload_WarnsUntilAConfigLoads pins the sign beside the
+// menu bar title. A failed reload adds it, with or without a menu yet, any
+// reload that works takes it away, and a broken layout keeps it.
+func TestComponent_ReportReload_WarnsUntilAConfigLoads(t *testing.T) {
+	t.Parallel()
+
+	const (
+		plain     = "Mimi"
+		badConfig = "Mimi, the config has an error"
+		badLayout = "Mimi, the layout is not working"
+	)
+
+	for _, works := range []ReloadOutcome{
+		ReloadOutcomeApplied, ReloadOutcomeRestartRequired, ReloadOutcomeReinstallRequired,
+	} {
+		component := newStatusTestComponent(t)
+
+		check := func(when string, warns bool, tooltip string) {
+			t.Helper()
+
+			if component.warns() != warns || component.tooltip() != tooltip {
+				t.Errorf("%s: warns %t with %q, want %t with %q",
+					when, component.warns(), component.tooltip(), warns, tooltip)
+			}
+		}
+
+		component.ReportReload(ReloadOutcomeFailed)
+		check("failed before the menu", true, badConfig)
+
+		component.adoptReloadStatusItem(newStatusTestItem())
+		check("failed, with a menu", true, badConfig)
+
+		component.ReportReload(works)
+		check("a reload that worked", false, plain)
+
+		component.setBroken(true)
+		component.ReportReload(ReloadOutcomeFailed)
+		check("failed, with a broken layout", true, badConfig)
+
+		component.ReportReload(works)
+		check("a reload that worked, with a broken layout", true, badLayout)
 	}
 }

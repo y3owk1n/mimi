@@ -58,12 +58,24 @@ func (c *Component) ReportReload(outcome ReloadOutcome) {
 	c.reloadMu.Lock()
 	defer c.reloadMu.Unlock()
 
-	c.lastReload = &reloadStatus{outcome: outcome, at: c.now()}
+	// Under the lock, so the sign and the line tell of the same reload.
+	c.setBadConfig(outcome == ReloadOutcomeFailed)
 
-	if c.mReloadStatus != nil {
-		// SetTitle marshals onto the main thread, so reporting from the
-		// daemon's reload goroutine is safe.
-		c.mReloadStatus.SetTitle(formatReloadStatus(c.lastReload))
+	c.lastReload = &reloadStatus{outcome: outcome, at: c.now()}
+	c.showReloadLocked()
+}
+
+// showReloadLocked puts the last reload in its menu line, which is hidden until
+// there is one. The caller holds reloadMu, from any goroutine.
+func (c *Component) showReloadLocked() {
+	if c.mReloadStatus == nil {
+		return
+	}
+
+	c.mReloadStatus.SetHidden(c.lastReload == nil)
+
+	if c.lastReload != nil {
+		c.mReloadStatus.SetTitle(formatReloadStatus(*c.lastReload))
 	}
 }
 
@@ -81,22 +93,16 @@ func (c *Component) adoptReloadStatusItem(item *MenuItem) {
 
 	c.mReloadStatus = item
 
-	item.SetTitle(formatReloadStatus(c.lastReload))
 	item.Disable()
+	c.showReloadLocked()
 }
 
-// formatReloadStatus renders a reload status for the menu. A nil status is a
-// daemon that has not reloaded since it started, which says so rather than
-// showing a time or implying a success that never happened.
+// formatReloadStatus renders a reload status for the menu.
 //
 // Nothing from the user's config file can reach these lines: the outcome is
 // four values and a clock reading, so no setting name, no setting value and
 // no error text has a way in.
-func formatReloadStatus(status *reloadStatus) string {
-	if status == nil {
-		return "No config reload yet"
-	}
-
+func formatReloadStatus(status reloadStatus) string {
 	when := status.at.Format(reloadStatusTimeFormat)
 
 	switch status.outcome {
