@@ -71,19 +71,36 @@ func (c *Component) setBroken(broken bool) {
 	c.showLookLocked()
 }
 
+// setBadConfig does the same while the config on disk has an error.
+func (c *Component) setBadConfig(bad bool) {
+	c.lookMu.Lock()
+	defer c.lookMu.Unlock()
+
+	c.badConfig = bad
+	c.showLookLocked()
+}
+
 // showLookLocked queues the title's look for the main thread. The caller holds
 // lookMu, so an older state is never queued after a newer one.
 func (c *Component) showLookLocked() {
 	SetDimmed(c.paused)
-	SetWarning(c.broken)
+	SetWarning(c.warns())
+	SetTooltip(c.tooltip())
+}
 
+// warns is whether the title has the warning sign.
+func (c *Component) warns() bool { return c.broken || c.badConfig }
+
+func (c *Component) tooltip() string {
 	switch {
+	case c.badConfig:
+		return "Mimi, the config has an error"
 	case c.broken:
-		SetTooltip("Mimi, the layout is not working")
+		return "Mimi, the layout is not working"
 	case c.paused:
-		SetTooltip("Mimi, tiling paused")
+		return "Mimi, tiling paused"
 	default:
-		SetTooltip("Mimi")
+		return "Mimi"
 	}
 }
 
