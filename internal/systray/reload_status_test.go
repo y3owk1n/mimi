@@ -66,32 +66,27 @@ func TestFormatReloadStatus_RendersEveryOutcome(t *testing.T) {
 
 	tests := []struct {
 		name   string
-		status *reloadStatus
+		status reloadStatus
 		want   string
 	}{
 		{
-			name:   "no reload has happened yet",
-			status: nil,
-			want:   "No config reload yet",
-		},
-		{
 			name:   "the reload applied cleanly",
-			status: &reloadStatus{outcome: ReloadOutcomeApplied, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeApplied, at: reloadedAt},
 			want:   "Reloaded 14:32",
 		},
 		{
 			name:   "the reload left restart-only settings unapplied",
-			status: &reloadStatus{outcome: ReloadOutcomeRestartRequired, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeRestartRequired, at: reloadedAt},
 			want:   "Reloaded 14:32 — restart required",
 		},
 		{
 			name:   "the reload left reinstall-only settings unapplied",
-			status: &reloadStatus{outcome: ReloadOutcomeReinstallRequired, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeReinstallRequired, at: reloadedAt},
 			want:   "Reloaded 14:32 — run mimi services install",
 		},
 		{
 			name:   "the reload failed",
-			status: &reloadStatus{outcome: ReloadOutcomeFailed, at: reloadedAt},
+			status: reloadStatus{outcome: ReloadOutcomeFailed, at: reloadedAt},
 			want:   "Reload failed 14:32",
 		},
 	}
@@ -120,7 +115,15 @@ func TestComponent_ReportReload_UpdatesAMenuThatAlreadyExists(t *testing.T) {
 
 	component.adoptReloadStatusItem(item)
 
+	if !item.Hidden() {
+		t.Error("the menu has a line for a reload that has not happened")
+	}
+
 	component.ReportReload(ReloadOutcomeRestartRequired)
+
+	if item.Hidden() {
+		t.Error("the menu hides how the reload went")
+	}
 
 	got := item.Title()
 	if got != "Reloaded 14:32 — restart required" {
