@@ -6,7 +6,6 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/internal/action"
-	derrors "github.com/y3owk1n/mimi/internal/errors"
 )
 
 // newActionCmd builds the command tree that performs immediate window and
@@ -45,20 +44,12 @@ Examples:
   mimi action resize_window --width 800 --height 600 --anchor cc
   mimi action resize_window --width-percent 50 --height-percent 100 --anchor tl
   mimi action apply_frames < frames.json`,
-		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			// The root command silences usage for everything that fails from
-			// its run function, because usage says nothing about a runtime
-			// failure. This failure is the exception: nothing ran, the user is
-			// missing a subcommand, and usage is the only place the four
-			// subcommands are named.
-			cobraCmd.SilenceUsage = false
-
-			return derrors.New(
-				derrors.CodeInvalidInput,
-				"action subcommand required (e.g., mimi action focus_window, mimi action space 1)",
-			)
-		},
 	}
+
+	answerGroup(
+		cmd,
+		"action subcommand required (e.g., mimi action focus_window, mimi action space 1)",
+	)
 
 	cmd.AddCommand(buildFocusWindowCommand(state))
 	cmd.AddCommand(buildFocusAppCommand(state))

@@ -27,15 +27,12 @@ event you describe, in this process, the way the daemon would run them.
 
   mimi hooks list
   mimi hooks fire on_app_activate --app Safari`,
-		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			cobraCmd.SilenceUsage = false
-
-			return derrors.New(
-				derrors.CodeInvalidInput,
-				"hooks subcommand required (mimi hooks list, mimi hooks fire)",
-			)
-		},
 	}
+
+	answerGroup(
+		cmd,
+		"hooks subcommand required (mimi hooks list, mimi hooks fire, mimi hooks tail)",
+	)
 
 	cmd.AddCommand(newHooksListCmd(state))
 	cmd.AddCommand(newHooksFireCmd(state))

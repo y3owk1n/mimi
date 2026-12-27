@@ -43,6 +43,8 @@ Subcommands:
   status      Check whether the service is loaded, and whether it is running`,
 	}
 
+	answerGroup(cmd, "")
+
 	cmd.AddCommand(newServicesInstallCmd(state))
 	cmd.AddCommand(newServicesUninstallCmd())
 	cmd.AddCommand(newServicesStartCmd())

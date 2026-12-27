@@ -30,6 +30,8 @@ Subcommands:
 See 'mimi config <subcommand> --help' for details on each.`,
 	}
 
+	answerGroup(cmd, "")
+
 	cmd.AddCommand(newConfigDumpCmd(state))
 	cmd.AddCommand(newConfigReloadCmd(state))
 	cmd.AddCommand(newConfigInitCmd(state))

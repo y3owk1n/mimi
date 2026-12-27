@@ -40,18 +40,9 @@ Examples:
   mimi query windows | jq '.windows[].number'
   mimi query displays | jq '.[0].visible'
   mimi query space | jq .index`,
-		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			// As for "mimi action": nothing ran, the user is missing a
-			// subcommand, and usage is the only place the subcommands are
-			// named.
-			cobraCmd.SilenceUsage = false
-
-			return derrors.New(
-				derrors.CodeInvalidInput,
-				"query subcommand required (e.g., mimi query space, mimi query windows)",
-			)
-		},
 	}
+
+	answerGroup(cmd, "query subcommand required (e.g., mimi query space, mimi query windows)")
 
 	cmd.AddCommand(buildQuerySpaceCommand(state))
 	cmd.AddCommand(buildQuerySpacesCommand(state))

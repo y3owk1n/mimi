@@ -54,15 +54,9 @@ Examples:
   mimi tiling reset --all
   mimi tiling toggle
   mimi tiling tab next`,
-		RunE: func(cobraCmd *cobra.Command, _ []string) error {
-			cobraCmd.SilenceUsage = false
-
-			return derrors.New(
-				derrors.CodeInvalidInput,
-				"tiling subcommand required (e.g., mimi tiling preview)",
-			)
-		},
 	}
+
+	answerGroup(cmd, "tiling subcommand required (e.g., mimi tiling preview)")
 
 	cmd.AddCommand(buildTilingInitCommand(state))
 	cmd.AddCommand(buildTilingPreviewCommand(state))
