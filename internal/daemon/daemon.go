@@ -607,6 +607,7 @@ func menuSource(built *engines, current func() *config.Config) systray.Source {
 				Running:    accessible && built.tiler.Enabled(),
 				Paused:     built.tiler.Paused(),
 				Layout:     built.tiler.LayoutInFront(),
+				Layouts:    built.tiler.LayoutNames(),
 			}
 			if failure := built.tiler.Failure(); failure != nil {
 				state.Broken = &systray.BrokenLayout{
@@ -617,6 +618,11 @@ func menuSource(built *engines, current func() *config.Config) systray.Source {
 			return state
 		},
 		ToggleTiling: built.tiler.TogglePause,
+		ChooseLayout: func(ctx context.Context, name string) error {
+			_, err := built.tiler.ChooseLayout(ctx, name)
+
+			return err
+		},
 		WatchPause: func(tell func(bool)) {
 			built.tiler.OnModeChange(func(mode tiling.Mode) { tell(mode == tiling.ModePaused) })
 		},

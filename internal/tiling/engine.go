@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -228,6 +227,10 @@ type Engine struct {
 	// one they heard.
 	modeListeners []func(Mode)
 	toldMode      Mode
+	// base is the config as it was loaded, and chosen is the layouts the user
+	// switched spaces to since. layouts is both.
+	base   atomic.Pointer[config.TilingConfig]
+	chosen []config.LayoutTarget
 	// failure is the layout that failed on its last run, or nil, and
 	// failureListeners hear when that starts and ends.
 	failure          atomic.Pointer[Failure]
@@ -293,107 +296,16 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	wasEnabled, hadLayouts, hadConfig := e.configuredOn, layoutSignature(e.layouts), e.configured
-	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
-
-	e.configuredOn = cfg.Enabled
-	if !cfg.Enabled {
-		e.paused.Store(false)
+	// A layout the user switched to gives way to a change of the layouts in the
+	// config, which would otherwise seem to do nothing.
+	if base := e.base.Load(); base == nil || !cfg.Enabled ||
+		layoutSignature(*base) != layoutSignature(cfg) {
+		e.chosen = nil
 	}
 
-	e.enabled.Store(cfg.Enabled && !e.paused.Load())
-	e.tellModeLocked()
-	e.layouts = cfg
-	e.gap = cfg.Gap
-
-	rules, err := config.CompileRules(cfg.Rules)
-	if err != nil {
-		// Load validated every rule, so a bad one reached the engine some
-		// other way. The layout then sees every window.
-		e.logger.Warnw("rules rejected", "err", err)
-	}
-
-	e.rules = rules
-
-	e.asks.named(cfg)
-
-	e.configuredAnimation = nil
-	if cfg.Animation.Enabled {
-		e.configuredAnimation = &action.Animation{
-			DurationMS: cfg.Animation.DurationMS,
-			Easing:     cfg.Animation.Easing,
-		}
-	}
-
-	e.configured = true
-	e.shell = shell
-	e.commandTimeout = time.Duration(cfg.CommandTimeoutSecs) * time.Second
-	e.onDrag.Store(cfg.RelayoutOnDrag)
-	e.settle = time.Duration(cfg.DebounceMS) * time.Millisecond
-
-	// A resident layout survives a reload that leaves it as it was: what it
-	// runs, and how. Anything else stops it, and the next pass starts what
-	// the config names now. Each distinct command line is one program.
-	timeout := time.Duration(cfg.TimeoutSecs) * time.Second
-	resident := cfg.Enabled && cfg.LayoutMode == config.LayoutModeResident
-
-	e.programs = make(map[string]Layout)
-
-	for _, command := range LayoutCommands(cfg) {
-		if !resident {
-			e.programs[command] = Program{Shell: shell, Command: command, Timeout: timeout}
-
-			continue
-		}
-
-		kept := e.residents[command]
-		if kept == nil || kept.Shell != shell || kept.Timeout != timeout {
-			if kept != nil {
-				kept.Stop()
-			}
-
-			kept = NewResident(shell, command, timeout, e.logger)
-			e.residents[command] = kept
-		}
-
-		e.programs[command] = kept
-	}
-
-	for command, held := range e.residents {
-		if _, wanted := e.programs[command]; !wanted || !resident {
-			held.Stop()
-			delete(e.residents, command)
-		}
-	}
-
-	switch {
-	case cfg.Enabled && (!wasEnabled || hadLayouts != layoutSignature(cfg)):
-		e.logger.Infow("enabled",
-			"mode", cfg.LayoutMode,
-			"layouts", len(LayoutCommands(cfg)),
-			"on_drag", cfg.RelayoutOnDrag,
-			"animated", cfg.Animation.Enabled,
-		)
-	case !cfg.Enabled && wasEnabled:
-		e.logger.Info("disabled")
-	}
-
-	if hadLayouts != layoutSignature(cfg) {
-		e.setFailureLocked(nil)
-	}
-
-	// The tab bar's height comes off the windows, and a rule may take one in or
-	// out, so a change to either lays them out again. A pause ends with a pass of
-	// its own.
-	if !cfg.Enabled || e.paused.Load() ||
-		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar &&
-			reflect.DeepEqual(hadRules, cfg.Rules)) {
+	kind := e.applyConfigLocked(cfg, shell)
+	if kind == "" {
 		return
-	}
-
-	kind := EventReload
-	if !hadConfig {
-		kind = EventStartup
 	}
 
 	select {

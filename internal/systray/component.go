@@ -46,6 +46,8 @@ type Component struct {
 	mTile          *MenuItem
 	mLayout        *MenuItem
 	mFixLayout     *MenuItem
+	// mLayouts is the items of the layout submenu. Only the main thread uses it.
+	mLayouts []*MenuItem
 
 	mAbout        *MenuItem
 	mOpenConfig   *MenuItem

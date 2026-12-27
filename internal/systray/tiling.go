@@ -18,6 +18,8 @@ type MenuState struct {
 	Paused bool
 	// Layout names the layout the window in front is in, or is "".
 	Layout string
+	// Layouts is the layouts to switch to, by name.
+	Layouts []string
 	// Broken is the layout that does not work now, or nil.
 	Broken *BrokenLayout
 }
@@ -37,6 +39,8 @@ type Source struct {
 	State func() MenuState
 	// ToggleTiling pauses tiling, or resumes it.
 	ToggleTiling func(ctx context.Context) error
+	// ChooseLayout switches the space in front to a layout.
+	ChooseLayout func(ctx context.Context, name string) error
 	// WatchPause runs tell with whether the user paused tiling, now and after
 	// each change.
 	WatchPause func(tell func(paused bool))
@@ -124,14 +128,69 @@ func (c *Component) showState(state MenuState) {
 	// Without the permission, there is nothing to pause or resume.
 	c.mTile.SetDisabled(!state.Accessible || (!state.Running && !state.Paused))
 
-	c.mLayout.SetHidden(!state.Tiling || state.Layout == "" || state.Broken != nil)
-	c.mLayout.SetTitle("Layout: " + state.Layout)
+	c.showLayouts(state)
 
 	c.mFixLayout.SetHidden(state.Broken == nil)
 
 	if state.Broken != nil {
 		c.mFixLayout.SetTitle("Fix Layout “" + state.Broken.Name + "”…")
 		c.mFixLayout.SetSubtitle(state.Broken.Reason)
+	}
+}
+
+// showLayouts names the layout the space in front has, with the ones to switch
+// to in a submenu when there are any others. The submenu stays while a layout
+// is broken, since another one may work.
+func (c *Component) showLayouts(state MenuState) {
+	title := "Layout: " + state.Layout
+	if state.Layout == "" {
+		title = "Layout"
+	}
+
+	others := state.Running && len(state.Layouts) > 1
+
+	c.mLayout.SetTitle(title)
+	c.mLayout.SetHidden(!state.Tiling || (!others && (state.Layout == "" || state.Broken != nil)))
+	c.mLayout.SetDisabled(!others)
+
+	if !others {
+		return
+	}
+
+	for len(c.mLayouts) < len(state.Layouts) {
+		item := c.mLayout.AddSubMenuItem("")
+		c.mLayouts = append(c.mLayouts, item)
+
+		go c.chooseLayouts(item)
+	}
+
+	for index, item := range c.mLayouts {
+		item.SetHidden(index >= len(state.Layouts))
+
+		if index < len(state.Layouts) {
+			item.SetTitle(state.Layouts[index])
+			item.SetChecked(state.Layouts[index] == state.Layout)
+		}
+	}
+}
+
+// chooseLayouts switches to the layout item names each time the user clicks it.
+func (c *Component) chooseLayouts(item *MenuItem) {
+	for {
+		select {
+		case <-c.ctx.Done():
+			return
+		case <-item.ClickedCh:
+			source := c.source.Load()
+			if source == nil {
+				continue
+			}
+
+			err := source.ChooseLayout(c.ctx, item.Title())
+			if err != nil {
+				c.logger.Warnw("layout not switched", "err", err)
+			}
+		}
 	}
 }
 

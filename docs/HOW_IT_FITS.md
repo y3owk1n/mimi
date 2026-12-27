@@ -77,6 +77,9 @@ A pause keeps everything the layout remembers, and a config reload does not end
 it. Resuming puts the windows back. Restarting the daemon ends a pause.
 `on_tiling_changed` runs a command at each change.
 
+A layout you switched to with `mimi tiling layout` lasts as long as a pause does,
+except that a reload that names other layouts ends it too.
+
 ## When a layout breaks
 
 The windows stay where they are. mimi runs the layout again at the next event,

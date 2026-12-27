@@ -68,8 +68,9 @@ It does nothing when tiling is not paused.`))
 		"Pause tiling, or resume it when paused",
 		`Pause tiling, or resume it when it is paused, so one hotkey does both.`))
 	cmd.AddCommand(buildTilingTabCommand(state))
+	cmd.AddCommand(buildTilingLayoutCommand(state))
 
-	listUnder(cmd, "Every day", "cmd", "tab", "toggle", "pause", "resume", "relayout")
+	listUnder(cmd, "Every day", "cmd", "layout", "tab", "toggle", "pause", "resume", "relayout")
 	listUnder(cmd, "Set up a layout", "init", "preview")
 	listUnder(cmd, "Find out what is wrong", "windows", "state", "reset")
 
@@ -268,6 +269,84 @@ func buildTilingPauseCommand(state *cliState, kind, short, long string) *cobra.C
 			return state.askDaemon(tilingCmd)
 		},
 	}
+}
+
+func buildTilingLayoutCommand(state *cliState) *cobra.Command {
+	words := []string{action.LayoutNext, action.LayoutPrev, action.LayoutDefault}
+
+	return &cobra.Command{
+		Use:   "layout [name|next|prev|default]",
+		Short: "Switch the space in front to another layout",
+		Long: `Switch the space in front to another layout, and lay its windows out. Any other
+space keeps the one it has.
+
+  bsp       switch to the layout of that name
+  next      switch to the next one, by name
+  prev      switch to the previous one
+  default   go back to the one the config names
+
+The layouts are the ones the config names and the other scripts beside them that
+you can run. "mimi tiling init" puts some there. mimi does not change the config.
+The switch lasts until the daemon restarts or the config names other layouts.
+
+With no name, it prints the layouts as one line of JSON:
+
+  {"current":"bsp","default":"strip","layouts":["bsp","columns","strip"]}
+
+It needs a running daemon, which is what does the tiling.
+
+Examples:
+  mimi tiling layout bsp
+  mimi tiling layout next
+  mimi tiling layout | jq -r .current`,
+		Args: cobra.MaximumNArgs(1),
+		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+
+			state.resolveConfigPath()
+
+			return append(state.layoutNames(), words...), cobra.ShellCompDirectiveNoFileComp
+		},
+		RunE: func(cobraCmd *cobra.Command, args []string) error {
+			name := ""
+			if len(args) > 0 {
+				name = args[0]
+			}
+
+			tilingCmd, err := action.NewTilingCommand(action.TilingLayout, name, nil)
+			if err != nil {
+				return err
+			}
+
+			if tilingCmd.Tiling.Name == "" {
+				return state.printTiling(cobraCmd, tilingCmd, tiling.NoChoices())
+			}
+
+			return state.askDaemon(tilingCmd)
+		},
+	}
+}
+
+// layoutNames is the layouts a running daemon can switch to, or none.
+func (s *cliState) layoutNames() []string {
+	cmd, err := action.NewTilingCommand(action.TilingLayout, "", nil)
+	if err != nil {
+		return nil
+	}
+
+	data, err := ipc.TryExecuteData(ipc.ResolveSocketPath(s.configPath), cmd)
+	if err != nil {
+		return nil
+	}
+
+	var choices tiling.Choices
+	if json.Unmarshal(data, &choices) != nil {
+		return nil
+	}
+
+	return choices.Layouts
 }
 
 func buildTilingTabCommand(state *cliState) *cobra.Command {

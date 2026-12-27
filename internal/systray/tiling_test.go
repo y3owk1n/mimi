@@ -110,3 +110,50 @@ func TestComponent_Refresh_OffersToFixABrokenLayout(t *testing.T) {
 			component.mFixLayout.Title(), component.mFixLayout.Subtitle())
 	}
 }
+
+// TestComponent_Refresh_ListsTheLayoutsToSwitchTo pins the layout submenu: every
+// layout by name, a checkmark at the one that runs, and a click that switches.
+func TestComponent_Refresh_ListsTheLayoutsToSwitchTo(t *testing.T) {
+	t.Parallel()
+
+	state := MenuState{
+		Accessible: true, Tiling: true, Running: true,
+		Layout: "strip", Layouts: []string{"columns", "strip"},
+	}
+	chosen := make(chan string, 1)
+
+	component := NewComponent("v0", "", nil, func() {}, false, nil)
+	defer component.Close()
+
+	component.addTilingItems()
+	component.SetSource(Source{
+		State:       func() MenuState { return state },
+		WatchPause:  func(func(bool)) {},
+		WatchLayout: func(func(bool)) {},
+		ChooseLayout: func(_ context.Context, name string) error {
+			chosen <- name
+
+			return nil
+		},
+	})
+	component.refresh()
+
+	if component.mLayout.Disabled() || len(component.mLayouts) != 2 ||
+		component.mLayouts[0].Checked() || !component.mLayouts[1].Checked() {
+		t.Fatal("want both layouts to choose from, with a checkmark at strip")
+	}
+
+	component.mLayouts[0].ClickedCh <- struct{}{}
+
+	if got := <-chosen; got != "columns" {
+		t.Fatalf("a click switched to %q, want columns", got)
+	}
+
+	state.Running, state.Paused = false, true
+
+	component.refresh()
+
+	if !component.mLayout.Disabled() {
+		t.Fatal("the menu offers another layout while tiling is paused")
+	}
+}
