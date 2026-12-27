@@ -216,11 +216,20 @@ func (m *MenuItem) SetChecked(checked bool) {
 }
 
 // Disable disables the menu item.
-func (m *MenuItem) Disable() {
+func (m *MenuItem) Disable() { m.SetDisabled(true) }
+
+// SetDisabled grays the menu item out, or makes it work again.
+func (m *MenuItem) SetDisabled(disabled bool) {
 	m.mu.Lock()
-	m.disabled = true
+	m.disabled = disabled
 	m.mu.Unlock()
-	C.MimiSetItemDisabled(C.int(m.id), C.short(1))
+
+	flag := C.short(0)
+	if disabled {
+		flag = 1
+	}
+
+	C.MimiSetItemDisabled(C.int(m.id), flag)
 }
 
 //export systray_on_ready

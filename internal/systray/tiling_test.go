@@ -7,13 +7,13 @@ import (
 )
 
 // TestComponent_Refresh_ShowsTheDaemonsState pins what the menu says each time
-// it opens: a checkmark while tiling runs, none while it is paused, nothing
-// about tiling when the config has it off, and the item that opens the
-// Accessibility setting when mimi lacks the permission.
+// it opens: a checkmark while tiling runs, none while it is paused, a gray item
+// while it cannot run, nothing about tiling when the config has it off, and the
+// item that opens the Accessibility setting when mimi lacks the permission.
 func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
 	t.Parallel()
 
-	state := MenuState{Accessible: true, Tiling: true, Layout: "bsp"}
+	state := MenuState{Accessible: true, Tiling: true, Running: true, Layout: "bsp"}
 
 	component := NewComponent("v0", "", nil, func() {}, false, nil)
 	defer component.Close()
@@ -36,16 +36,25 @@ func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
 			component.mTile.Checked(), component.mLayout.Title())
 	}
 
-	state.Paused, state.Layout = true, ""
+	state.Running, state.Paused, state.Layout = false, true, ""
 
 	component.refresh()
 
-	if component.mTile.Hidden() || component.mTile.Checked() || !component.mLayout.Hidden() {
+	if component.mTile.Hidden() || component.mTile.Checked() || component.mTile.Disabled() ||
+		!component.mLayout.Hidden() {
 		t.Fatalf(
 			"paused: hidden %t, checked %t",
 			component.mTile.Hidden(),
 			component.mTile.Checked(),
 		)
+	}
+
+	state = MenuState{Tiling: true}
+
+	component.refresh()
+
+	if component.mTile.Hidden() || component.mTile.Checked() || !component.mTile.Disabled() {
+		t.Fatal("tiling without Accessibility: want the item grayed out, with no checkmark")
 	}
 
 	state = MenuState{}

@@ -105,9 +105,9 @@ func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, versi
 	// somewhere to be recorded.
 	reportReload := reloadReporter(component)
 
-	showInMenu := func(*engines) {}
+	showInMenu := func(systray.Source) {}
 	if component != nil {
-		showInMenu = func(built *engines) { component.SetSource(menuSource(built)) }
+		showInMenu = component.SetSource
 	}
 
 	go func() {
@@ -135,7 +135,7 @@ func runCore(
 	version string,
 	quitCh <-chan struct{},
 	reportReload func(systray.ReloadOutcome),
-	showInMenu func(*engines),
+	showInMenu func(systray.Source),
 ) error {
 	started := time.Now()
 
@@ -173,8 +173,6 @@ func runCore(
 		warnAccessibilityGated(cfg, logger)
 	}
 
-	showInMenu(pipeline.engines)
-
 	// A tiling command from the CLI reaches the engine here, off the action
 	// worker: the engine puts its own desktop work on that worker.
 	ipcServer.HandleDirect(
@@ -206,6 +204,8 @@ func runCore(
 	defer pipeline.engines.zone.Close()
 
 	cfgReloader := newReloader(cfg, pipeline, logger)
+
+	showInMenu(menuSource(pipeline.engines, cfgReloader.Current))
 
 	// A client asking for events gets them as they happen, from a
 	// subscription of its own that ends when it hangs up.
@@ -549,15 +549,16 @@ func reloadReporter(component *systray.Component) func(systray.ReloadOutcome) {
 }
 
 // menuSource is what the menu shows of the engines, and does to them.
-func menuSource(built *engines) systray.Source {
+func menuSource(built *engines, current func() *config.Config) systray.Source {
 	return systray.Source{
 		State: func() systray.MenuState {
-			paused := built.tiler.Paused()
+			accessible := permissions.Check().Accessibility
 
 			return systray.MenuState{
-				Accessible: permissions.Check().Accessibility,
-				Tiling:     paused || built.tiler.Enabled(),
-				Paused:     paused,
+				Accessible: accessible,
+				Tiling:     current().Tiling.Enabled,
+				Running:    accessible && built.tiler.Enabled(),
+				Paused:     built.tiler.Paused(),
 				Layout:     built.tiler.LayoutInFront(),
 			}
 		},

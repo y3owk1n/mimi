@@ -167,7 +167,7 @@ With `[tiling]` enabled, **Tile Windows** has a checkmark while mimi tiles.
 Choosing it pauses tiling, and choosing it again resumes, as `mimi tiling toggle`
 does. The line under it names the layout the window in front is in. **Turn On
 Accessibility for Mimi** shows only when macOS does not let mimi control windows,
-and opens the setting.
+and opens the setting. **Tile Windows** is gray then.
 
 **Open Config** in the menu opens the config file in the application macOS uses
 for `.toml` files, or in your default text editor when there is none. **About

@@ -9,6 +9,8 @@ type MenuState struct {
 	Accessible bool
 	// Tiling is whether the config turns tiling on.
 	Tiling bool
+	// Running is whether tiling places windows now.
+	Running bool
 	// Paused is whether the user paused tiling.
 	Paused bool
 	// Layout names the layout the window in front is in, or is "".
@@ -59,7 +61,9 @@ func (c *Component) showState(state MenuState) {
 
 	c.mTileSeparator.SetHidden(!state.Tiling)
 	c.mTile.SetHidden(!state.Tiling)
-	c.mTile.SetChecked(!state.Paused)
+	c.mTile.SetChecked(state.Running)
+	// Without the permission, there is nothing to pause or resume.
+	c.mTile.SetDisabled(!state.Running && !state.Paused)
 
 	c.mLayout.SetHidden(!state.Tiling || state.Layout == "")
 	c.mLayout.SetTitle("Layout: " + state.Layout)

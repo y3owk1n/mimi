@@ -125,7 +125,9 @@ func TestEngine_LayoutInFront_NamesTheLayout(t *testing.T) {
 		"~/.config/mimi/tiling/bsp.py":             "bsp",
 		"~/tiling/master-stack.py 0.6":             "master-stack",
 		"/usr/bin/python3 '/opt/my tiling/own.py'": "own",
-		"my-layout --gap 8":                        "my-layout",
+		"my-layout --gap 0.5":                      "my-layout",
+		"python3.13 ~/.config/mimi/tiling/bsp.py":  "bsp",
+		`'/Users/me/it'\''s my layouts/strip.py'`:  "strip",
 	} {
 		engine := tiling.New(twoWindowDesktop(), nil, nil)
 		engine.SetFrontmost(func() uint32 { return 1 })
@@ -134,5 +136,22 @@ func TestEngine_LayoutInFront_NamesTheLayout(t *testing.T) {
 		if got := engine.LayoutInFront(); got != want {
 			t.Errorf("LayoutInFront() with %q = %q, want %q", command, got, want)
 		}
+	}
+}
+
+// TestEngine_LayoutInFront_IsEmptyForAWindowNoLayoutHas pins that a layout for
+// one display is not named for a window it does not have.
+func TestEngine_LayoutInFront_IsEmptyForAWindowNoLayoutHas(t *testing.T) {
+	t.Parallel()
+
+	engine := tiling.New(twoWindowDesktop(), nil, nil)
+	engine.SetFrontmost(func() uint32 { return 1 })
+	engine.Update(config.TilingConfig{
+		Enabled: true,
+		Layouts: []config.LayoutTarget{{Display: 2, Layout: "bsp.py"}},
+	}, shell)
+
+	if got := engine.LayoutInFront(); got != "" {
+		t.Fatalf("LayoutInFront() on another display = %q, want none", got)
 	}
 }
