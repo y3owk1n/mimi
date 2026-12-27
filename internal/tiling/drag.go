@@ -2,12 +2,12 @@ package tiling
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"time"
 
 	"github.com/y3owk1n/mimi/internal/action"
-	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/events"
 )
 
@@ -26,8 +26,9 @@ func (e *Engine) dragHeld() bool {
 }
 
 // errDragBegan is what a pass that yields returns when the user began to drag a
-// window while the layout ran. It has applied nothing.
-var errDragBegan = derrors.New(derrors.CodeActionFailed, "a drag began during the pass")
+// window while the layout ran. It has applied nothing. It has no code, because
+// errors.Is takes any two errors with the same code for the same error.
+var errDragBegan = errors.New("a drag began during the pass")
 
 // dragging reports whether the user is holding a window away from where the
 // engine placed it.

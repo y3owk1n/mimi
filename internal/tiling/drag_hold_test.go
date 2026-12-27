@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
+
 	"github.com/y3owk1n/mimi/internal/action"
 	"github.com/y3owk1n/mimi/internal/config"
 	"github.com/y3owk1n/mimi/internal/events"
@@ -235,6 +238,47 @@ func TestEngine_Run_KeepsADropMadeWhileTheLayoutRuns(t *testing.T) {
 		if !strings.Contains(last, want) {
 			t.Errorf("the input after the drop lacks %s: %s", want, last)
 		}
+	}
+}
+
+// TestEngine_Run_DoesNotRepeatAFailedPass pins that a layout that fails runs
+// once per event, and that the log says it failed.
+func TestEngine_Run_DoesNotRepeatAFailedPass(t *testing.T) {
+	t.Parallel()
+
+	runs := filepath.Join(t.TempDir(), "runs")
+	core, logs := observer.New(zap.WarnLevel)
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, zap.New(core).Sugar())
+	engine.Update(config.TilingConfig{
+		Enabled:     true,
+		DebounceMS:  10,
+		TimeoutSecs: 5,
+		Layout:      `echo run >> ` + runs + `; exit 1`,
+	}, "/bin/sh")
+
+	go engine.Run(t.Context(), make(chan events.Event))
+
+	failed := func() int { return logs.FilterMessage("pass failed").Len() }
+
+	for deadline := time.Now().Add(10 * time.Second); failed() == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the log says nothing of the failed pass")
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// Long enough for many more passes, were the first one repeated.
+	time.Sleep(300 * time.Millisecond)
+
+	seen, err := os.ReadFile(runs)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := strings.Count(string(seen), "run"); got != 1 || failed() != 1 {
+		t.Errorf("ran %d times and logged %d failures for one event, want 1 each", got, failed())
 	}
 }
 
