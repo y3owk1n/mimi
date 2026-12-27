@@ -614,8 +614,10 @@ func (d *fakeDesktop) RefreshWorkspaceTitle() {
 // indexOf resolves a window id the way the real adapter's handle table does:
 // an id it never handed out is not a window.
 func (d *fakeDesktop) indexOf(windowID action.WindowID) (int, error) {
-	for index, win := range d.windows {
-		if win.id == windowID {
+	// By index, since copying a window reads the frame another goroutine may
+	// be writing.
+	for index := range d.windows {
+		if d.windows[index].id == windowID {
 			return index, nil
 		}
 	}
