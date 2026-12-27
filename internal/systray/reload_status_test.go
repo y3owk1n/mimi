@@ -119,7 +119,7 @@ func TestComponent_ReportReload_UpdatesAMenuThatAlreadyExists(t *testing.T) {
 		t.Error("the menu has a line for a reload that has not happened")
 	}
 
-	component.ReportReload(ReloadOutcomeRestartRequired)
+	component.ReportReload(ReloadOutcomeRestartRequired, 0)
 
 	if item.Hidden() {
 		t.Error("the menu hides how the reload went")
@@ -141,7 +141,7 @@ func TestComponent_ReportReload_IsRenderedWhenTheMenuIsBuiltLater(t *testing.T) 
 
 	component := newStatusTestComponent(t)
 
-	component.ReportReload(ReloadOutcomeFailed)
+	component.ReportReload(ReloadOutcomeFailed, 0)
 
 	item := newStatusTestItem()
 	component.adoptReloadStatusItem(item)
@@ -195,20 +195,48 @@ func TestComponent_ReportReload_WarnsUntilAConfigLoads(t *testing.T) {
 			}
 		}
 
-		component.ReportReload(ReloadOutcomeFailed)
+		component.ReportReload(ReloadOutcomeFailed, 0)
 		check("failed before the menu", true, badConfig)
 
 		component.adoptReloadStatusItem(newStatusTestItem())
 		check("failed, with a menu", true, badConfig)
 
-		component.ReportReload(works)
+		component.ReportReload(works, 0)
 		check("a reload that worked", false, plain)
 
 		component.setBroken(true)
-		component.ReportReload(ReloadOutcomeFailed)
+		component.ReportReload(ReloadOutcomeFailed, 0)
 		check("failed, with a broken layout", true, badConfig)
 
-		component.ReportReload(works)
+		component.ReportReload(works, 0)
 		check("a reload that worked, with a broken layout", true, badLayout)
+	}
+}
+
+// TestComponent_ReportReload_SaysWhereAFailedOneStopped pins the hint under the
+// line: where to look and which command says why, and nothing once a reload
+// works.
+func TestComponent_ReportReload_SaysWhereAFailedOneStopped(t *testing.T) {
+	t.Parallel()
+
+	component := newStatusTestComponent(t)
+	item := newStatusTestItem()
+	component.adoptReloadStatusItem(item)
+
+	for _, step := range []struct {
+		outcome ReloadOutcome
+		line    int
+		want    string
+	}{
+		{ReloadOutcomeFailed, 386, "Line 386, run mimi config validate for the reason"},
+		{ReloadOutcomeFailed, 0, "Run mimi config validate for the reason"},
+		{ReloadOutcomeApplied, 0, ""},
+	} {
+		component.ReportReload(step.outcome, step.line)
+
+		if got := item.Subtitle(); got != step.want {
+			t.Errorf("hint for outcome %d at line %d = %q, want %q",
+				step.outcome, step.line, got, step.want)
+		}
 	}
 }

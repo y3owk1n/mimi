@@ -91,7 +91,7 @@ func entryText(entry observer.LoggedEntry) string {
 
 // discardReloadOutcome stands in for the tray's callback in tests that assert
 // about the log rather than the outcome.
-func discardReloadOutcome(systray.ReloadOutcome) {}
+func discardReloadOutcome(systray.ReloadOutcome, int) {}
 
 func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 	t.Parallel()
@@ -103,13 +103,15 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 		wantMessage string
 		wantInEntry []string
 		wantOutcome systray.ReloadOutcome
+		wantLine    int
 	}{
 		{
 			name:        "a config that does not parse",
-			contents:    "not valid toml [[[",
+			contents:    "[settings]\nnot valid toml [[[",
 			wantLevel:   zapcore.WarnLevel,
 			wantMessage: reloadFailedMessage,
 			wantOutcome: systray.ReloadOutcomeFailed,
+			wantLine:    2,
 		},
 		{
 			name:        "a config that parses but cannot be applied",
@@ -162,10 +164,13 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 
 			writeReloadTestConfig(t, path, testCase.contents)
 
-			var reported []systray.ReloadOutcome
+			var (
+				reported []systray.ReloadOutcome
+				line     int
+			)
 
-			report := func(outcome systray.ReloadOutcome) {
-				reported = append(reported, outcome)
+			report := func(outcome systray.ReloadOutcome, at int) {
+				reported, line = append(reported, outcome), at
 			}
 
 			reloadConfig(path, cfgReloader, reloadTriggerSighup, report, logger)
@@ -176,6 +181,10 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 
 			if reported[0] != testCase.wantOutcome {
 				t.Errorf("reported outcome = %v, want %v", reported[0], testCase.wantOutcome)
+			}
+
+			if line != testCase.wantLine {
+				t.Errorf("reported line %d, want %d", line, testCase.wantLine)
 			}
 
 			entries := logs.All()
@@ -226,7 +235,7 @@ func TestReloadConfig_ReportsARestartAndAReinstallTogether(t *testing.T) {
 
 	var reported []systray.ReloadOutcome
 
-	report := func(outcome systray.ReloadOutcome) {
+	report := func(outcome systray.ReloadOutcome, _ int) {
 		reported = append(reported, outcome)
 	}
 
@@ -311,5 +320,5 @@ func TestReloadReporter_WithoutATrayReportsNowhere(t *testing.T) {
 		t.Fatal("reloadReporter(nil) = nil, want a callback the reload path can call")
 	}
 
-	report(systray.ReloadOutcomeApplied)
+	report(systray.ReloadOutcomeApplied, 0)
 }

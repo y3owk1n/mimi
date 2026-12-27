@@ -1,6 +1,10 @@
 package systray
 
-import "time"
+import (
+	"fmt"
+	"strings"
+	"time"
+)
 
 // reloadStatusTimeFormat renders the local wall-clock time a reload happened.
 // It is absolute on purpose: a relative "2 min ago" would need a timer ticking
@@ -43,6 +47,8 @@ const (
 type reloadStatus struct {
 	outcome ReloadOutcome
 	at      time.Time
+	// line is where the config stops making sense, or 0.
+	line int
 }
 
 // ReportReload records the outcome of the daemon's most recent reload and
@@ -54,14 +60,16 @@ type reloadStatus struct {
 // It is safe to call before Cocoa has built the menu, which is the normal case
 // for a reload that lands during startup: the outcome is held as state and
 // OnReady renders it.
-func (c *Component) ReportReload(outcome ReloadOutcome) {
+//
+// line is the line of the config a failed reload stopped at, or 0.
+func (c *Component) ReportReload(outcome ReloadOutcome, line int) {
 	c.reloadMu.Lock()
 	defer c.reloadMu.Unlock()
 
 	// Under the lock, so the sign and the line tell of the same reload.
 	c.setBadConfig(outcome == ReloadOutcomeFailed)
 
-	c.lastReload = &reloadStatus{outcome: outcome, at: c.now()}
+	c.lastReload = &reloadStatus{outcome: outcome, at: c.now(), line: line}
 	c.showReloadLocked()
 }
 
@@ -76,6 +84,7 @@ func (c *Component) showReloadLocked() {
 
 	if c.lastReload != nil {
 		c.mReloadStatus.SetTitle(formatReloadStatus(*c.lastReload))
+		c.mReloadStatus.SetSubtitle(formatReloadHint(*c.lastReload))
 	}
 }
 
@@ -100,8 +109,8 @@ func (c *Component) adoptReloadStatusItem(item *MenuItem) {
 // formatReloadStatus renders a reload status for the menu.
 //
 // Nothing from the user's config file can reach these lines: the outcome is
-// four values and a clock reading, so no setting name, no setting value and
-// no error text has a way in.
+// four values, a clock reading and a line number, so no setting name, no
+// setting value and no error text has a way in.
 func formatReloadStatus(status reloadStatus) string {
 	when := status.at.Format(reloadStatusTimeFormat)
 
@@ -121,5 +130,20 @@ func formatReloadStatus(status reloadStatus) string {
 		// An outcome nobody set, or one added without a line of its own.
 		// Honest rather than claiming a success it knows nothing about.
 		return "Reload reported " + when + " — unknown outcome"
+	}
+}
+
+// formatReloadHint says where a failed reload stopped and what gives the reason,
+// under its line in the menu.
+func formatReloadHint(status reloadStatus) string {
+	const reason = "run mimi config validate for the reason"
+
+	switch {
+	case status.outcome != ReloadOutcomeFailed:
+		return ""
+	case status.line == 0:
+		return strings.ToUpper(reason[:1]) + reason[1:]
+	default:
+		return fmt.Sprintf("Line %d, %s", status.line, reason)
 	}
 }
