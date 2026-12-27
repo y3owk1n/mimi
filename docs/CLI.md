@@ -155,6 +155,30 @@ again, unless you focus another window first. The daemon logs a warning when
 the application does not respond in time. Without the daemon, the command waits
 and fails instead. `focus_app` does the same.
 
+### `mimi action move_window <left|right|up|down>`
+
+Move the window in front to one side. When a tiling layout has the window, mimi
+sends the layout its `move` command. Any other window fills that half of the
+display, as `resize_window left-half` does.
+
+### `mimi action maximize_window`
+
+Fill the display with the window in front. Run again, it puts the window back
+where it was before mimi resized it. A window you moved in between is filled
+again. The daemon remembers the size, so without it the command only fills.
+When a tiling layout has the window, mimi sends the layout its `togglemax`
+command.
+
+### `mimi action float_window`
+
+Take the window in front out of the tiling layout and leave it where it is. Run
+again, it goes back. mimi sends the layout its `togglefloat` command. The
+command fails when no layout has the window.
+
+The three commands above, and `focus_window` with a direction, go to a layout
+only when the layout lists the command. See
+[How the parts fit together](HOW_IT_FITS.md).
+
 ### `mimi action focus_app <name|bundle-id>`
 
 Bring a running application's window to the front. When the window is on

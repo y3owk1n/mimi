@@ -120,6 +120,8 @@ type Engine struct {
 	// nothing else, because the window server counts window numbers up and
 	// does not hand one out twice.
 	unmanaged map[uint32]bool
+	// asks is what Ask reads to answer without waiting for a pass.
+	asks asks
 	// stacks is the stacks the layout last named, by display, so a run for
 	// one display never speaks for another's, each with the frame its
 	// windows share. The indicator is drawn from these and they are handed
@@ -289,6 +291,10 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	}
 
 	e.rules = rules
+
+	// The rules and the layouts say which window belongs to which layout. The
+	// next pass fills this again.
+	e.asks.forget()
 
 	e.configuredAnimation = nil
 	if cfg.Animation.Enabled {
@@ -673,7 +679,12 @@ func (e *Engine) Command(ctx context.Context, event Event) error {
 		)
 	}
 
-	return e.passLocked(ctx, event)
+	err := e.passLocked(ctx, event)
+	if err != nil {
+		return err
+	}
+
+	return e.unknownCommand(event)
 }
 
 // Wait blocks until everything a pass left running has finished, its After
@@ -841,6 +852,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 
 		e.keepUnmanaged(input, out.Unmanaged)
 		e.keepStacks(input, out.Frames, out.Stacks)
+		e.asks.keep(input, e.layouts.LayoutFor(input.Display.Index, input.Space), out.Commands)
 	}
 
 	frames = append(frames, droppedLoose(event, inputs, outputs)...)

@@ -3,9 +3,12 @@
 other window stacks top to bottom on the right.
 
 The master and the ratio live in the state, so focusing another window does
-not reshuffle the layout, and the layout answers two commands of its own:
+not reshuffle the layout, and the layout answers these commands:
 
   mimi tiling cmd swap           make the focused window the master
+  mimi tiling cmd move <left|right>
+                                 left makes the focused window the master, and
+                                 right sends the master to the stack
   mimi tiling cmd ratio +0.05    widen the master (or -0.05 to narrow it)
   mimi tiling cmd togglemax      fill the area with the focused window, for now
 
@@ -47,8 +50,16 @@ def main(inp):
     # remembered one while it is still here, else the focused, else the first.
     master = state.get("master")
     master = replaced(inp).get(master, master)
+    move = command(inp, "move") if master in numbers else None
     if command(inp, "swap") is not None and focused is not None:
         master = focused
+    elif move and focused is not None and n > 1:
+        # Left makes the focused window the master, and right gives the place to
+        # the first window in the stack.
+        if move[0] == "left":
+            master = focused
+        elif move[0] == "right" and focused == master:
+            master = next(number for number in numbers if number != master)
     elif master not in numbers:
         master = focused if focused is not None else numbers[0]
 
@@ -106,4 +117,4 @@ def main(inp):
 
 
 if __name__ == "__main__":
-    serve(main)
+    serve(main, commands=["swap", "move", "ratio", "togglemax"])

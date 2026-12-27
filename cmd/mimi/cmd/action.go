@@ -16,16 +16,19 @@ func newActionCmd(state *cliState) *cobra.Command {
 		Long: `Perform immediate window and space utility actions.
 
 Available subcommands:
-  Window control:   focus_window, resize_window, apply_frames, close_window,
-                    minimize_window, unminimize_window, fullscreen_window
+  Window control:   focus_window, move_window, maximize_window, float_window,
+                    resize_window, close_window, minimize_window,
+                    unminimize_window, fullscreen_window, apply_frames
   Application:      focus_app
   Space control:    space, move_window_to_space
   Display control:  focus_display, move_window_to_display
 
 Examples:
   mimi action focus_window
-  mimi action focus_window --backward
+  mimi action focus_window left
   mimi action focus_window --same-app
+  mimi action move_window left
+  mimi action maximize_window
   mimi action focus_app Safari
   mimi action space 1
   mimi action space next
@@ -62,6 +65,28 @@ Examples:
 	cmd.AddCommand(buildMoveWindowToDisplayCommand(state))
 	cmd.AddCommand(buildFocusDisplayCommand(state))
 	cmd.AddCommand(buildResizeWindowCommand(state))
+	cmd.AddCommand(buildMoveWindowCommand(state))
+	cmd.AddCommand(buildPlaceCommand(state, action.NameMaximizeWindow,
+		"Fill the display with the window in front, or put it back",
+		`Fill the display with the window in front. Run again, it puts the window back.
+
+When a tiling layout has the window, mimi sends the layout its "togglemax"
+command instead. Without the daemon, nothing remembers the size the window had,
+so this only fills the display. "mimi action resize_window fill" always fills.
+
+Examples:
+  mimi action maximize_window`))
+	cmd.AddCommand(buildPlaceCommand(state, action.NameFloatWindow,
+		"Take the window in front out of the tiling layout, or put it back",
+		`Take the window in front out of the tiling layout and leave it where it is.
+Run again, it goes back into the layout. mimi sends the layout its
+"togglefloat" command.
+
+It is an error when no layout has the window, since it already floats, and when
+the layout does not list "togglefloat".
+
+Examples:
+  mimi action float_window`))
 	cmd.AddCommand(buildWindowCommand(state, action.NameCloseWindow,
 		"Close the frontmost window, as Command-W does",
 		`Press the close button of the frontmost window, or of the window named
@@ -137,6 +162,9 @@ after command lines need that, and so does a hotkey bound to a window you
 noted earlier. For a window on another space, mimi switches to that space
 first, as "mimi action space" does, then focuses the window there.
 
+When a tiling layout has the focused window and lists a "focus" command, mimi
+sends it left, right, up and down, and the layout picks the window.
+
 Examples:
   mimi action focus_window left
   mimi action focus_window next
@@ -182,6 +210,48 @@ Examples:
 		Uint32Var(&number, "number", 0, "Focus the window with this window-server number")
 
 	return cmd
+}
+
+func buildMoveWindowCommand(state *cliState) *cobra.Command {
+	return &cobra.Command{
+		Use:   "move_window <left|right|up|down>",
+		Short: "Move the window in front to one side",
+		Long: `Move the window in front to one side.
+
+When a tiling layout has the window, mimi sends the layout its "move" command
+with the direction, and the layout decides where the window goes. Any other
+window fills that half of the display, as "mimi action resize_window left-half"
+does.
+
+One hotkey then moves a window whether or not it is tiled.
+
+Examples:
+  mimi action move_window left
+  mimi action move_window up`,
+		ValidArgs: []string{"left", "right", "up", "down"},
+		RunE: func(cobraCmd *cobra.Command, args []string) error {
+			moveCmd, err := action.NewMoveWindowCommand(args)
+			if err != nil {
+				return err
+			}
+
+			return state.runAction(cobraCmd, moveCmd)
+		},
+	}
+}
+
+// buildPlaceCommand builds one of the actions that act on the window in front
+// and take nothing else.
+func buildPlaceCommand(state *cliState, name action.Name, short, long string) *cobra.Command {
+	return &cobra.Command{
+		Use:   string(name),
+		Short: short,
+		Long:  long,
+		Args:  cobra.NoArgs,
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
+			return state.runAction(cobraCmd, action.NewWindowCommand(name, 0))
+		},
+	}
 }
 
 func buildFocusAppCommand(state *cliState) *cobra.Command {

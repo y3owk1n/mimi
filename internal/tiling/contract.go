@@ -159,6 +159,12 @@ type Output struct {
 	// it while the button is down, so the user sees which window a drop
 	// would affect before letting go. A pass ignores it.
 	Target *Target `json:"target,omitempty"`
+	// Commands is the command names the layout answers. mimi sends focus_window,
+	// move_window, maximize_window and float_window to a layout that lists
+	// focus, move, togglemax and togglefloat, and refuses a command no layout
+	// lists. A layout that leaves it out is sent only what mimi tiling cmd
+	// names.
+	Commands []string `json:"commands,omitempty"`
 }
 
 // Target is the window a drag would act on and how, as the layout names

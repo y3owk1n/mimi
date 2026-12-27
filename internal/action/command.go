@@ -44,8 +44,9 @@ type Command struct {
 	Tiling              TilingArgs            `json:"tiling,omitzero"`
 	// Window is the payload of close_window, minimize_window and
 	// fullscreen_window: which window, when not the frontmost.
-	Window WindowArgs `json:"window,omitzero"`
-	Query  QueryArgs  `json:"query,omitzero"`
+	Window     WindowArgs     `json:"window,omitzero"`
+	MoveWindow MoveWindowArgs `json:"moveWindow,omitzero"`
+	Query      QueryArgs      `json:"query,omitzero"`
 }
 
 // QueryArgs is query's payload. Kind is the query to answer.
@@ -230,6 +231,45 @@ func WithFocusWord(cmd Command, args []string) (Command, error) {
 	}
 
 	return cmd, nil
+}
+
+// MoveWindowArgs is move_window's typed payload: "left", "right", "up" or
+// "down".
+type MoveWindowArgs struct {
+	Direction string `json:"direction"`
+}
+
+// NewMoveWindowCommand builds move_window's command from the one positional
+// argument the action takes.
+func NewMoveWindowCommand(args []string) (Command, error) {
+	payload := MoveWindowArgs{}
+	if len(args) == 1 {
+		payload.Direction = strings.TrimSpace(args[0])
+	}
+
+	_, err := halfOf(payload)
+	if err != nil {
+		return Command{}, err
+	}
+
+	return Command{Name: NameMoveWindow, MoveWindow: payload}, nil
+}
+
+// halfOf is the preset for the half of the display on the side args names.
+func halfOf(args MoveWindowArgs) (geometry.Preset, error) {
+	halves := map[string]string{
+		"left": "left-half", "right": "right-half", "up": "top-half", "down": "bottom-half",
+	}
+
+	name, ok := halves[args.Direction]
+	if !ok {
+		return geometry.Preset{}, derrors.New(
+			derrors.CodeInvalidInput,
+			"move_window requires one direction: left, right, up or down",
+		)
+	}
+
+	return ParseResizePresetArg(name)
 }
 
 // NewSpaceCommand builds space's command from the one positional argument the
@@ -733,6 +773,20 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 		}
 
 		return e.ResizeWindow(req, cmd.Window)
+	case NameMoveWindow:
+		half, err := halfOf(cmd.MoveWindow)
+		if err != nil {
+			return err
+		}
+
+		return e.ResizeWindow(geometry.Request{Preset: half}, cmd.Window)
+	case NameMaximizeWindow:
+		return e.MaximizeWindow(cmd.Window)
+	case NameFloatWindow:
+		return derrors.New(
+			derrors.CodeActionFailed,
+			"nothing tiles this window, so it already floats",
+		)
 	case NameCloseWindow:
 		return e.CloseWindow(cmd.Window)
 	case NameMinimizeWindow:
@@ -780,7 +834,7 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 	default:
 		return derrors.Newf(
 			derrors.CodeInvalidInput,
-			"unknown action %q (supported: focus_window, focus_app, space, move_window_to_space, move_window_to_display, focus_display, resize_window, close_window, minimize_window, unminimize_window, fullscreen_window, apply_frames, tiling, status, events)",
+			"unknown action %q (supported: focus_window, focus_app, space, move_window_to_space, move_window_to_display, focus_display, resize_window, move_window, maximize_window, float_window, close_window, minimize_window, unminimize_window, fullscreen_window, apply_frames, tiling, status, events)",
 			cmd.Name,
 		)
 	}

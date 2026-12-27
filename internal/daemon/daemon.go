@@ -176,6 +176,16 @@ func runCore(
 		},
 	)
 
+	for _, name := range routedActions {
+		ipcServer.HandleDirect(name, routed(
+			ctx,
+			pipeline.engines.tiler.Ask,
+			func(cmd action.Command) error {
+				return ipcServer.Serialize(func() error { return action.ExecuteCommand(cmd) })
+			},
+		))
+	}
+
 	go pipeline.router.Run(ctx)
 	go pipeline.executor.Run(ctx, pipeline.hookSub)
 	go pipeline.engines.tiler.Run(ctx, pipeline.tileSub)

@@ -10,6 +10,8 @@ them, so a column of four does not look like a column of one.
                                  its left, or the one to its right when it
                                  is already leftmost
   mimi tiling cmd unstack        give the focused window a column of its own
+  mimi tiling cmd move <left|right>
+                                 move the column one place that way
   mimi tiling cmd next           focus the next window in this column
   mimi tiling cmd prev           focus the previous one
   mimi tiling cmd focus <left|right>
@@ -117,6 +119,11 @@ def main(inp):
             else:
                 columns.insert(mine + (places - into >= 0.5), [number])
         columns = [column for column in columns if column]
+    elif command(inp, "move") and at is not None:
+        # The whole column trades places with the one that way.
+        to = at + {"left": -1, "right": 1}.get(command(inp, "move")[0], 0)
+        if 0 <= to < len(columns):
+            columns[at], columns[to] = columns[to], columns[at]
     elif command(inp, "stack") is not None and at is not None and len(columns) > 1:
         into = at - 1 if at > 0 else 1
         columns[into].append(focused)
@@ -181,4 +188,4 @@ def main(inp):
 
 
 if __name__ == "__main__":
-    serve(main)
+    serve(main, commands=["focus", "move", "next", "prev", "stack", "unstack", "togglemax"])

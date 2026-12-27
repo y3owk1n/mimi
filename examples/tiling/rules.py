@@ -20,7 +20,10 @@ import sys
 # to a number pads those displays only: "right": {2: 320}.
 PADDING = {"top": 0, "bottom": 0, "left": 0, "right": 0}
 
-def serve(layout):
+COMMANDS = []
+
+
+def serve(layout, commands=None):
     """Run `layout(inp)` for every input the daemon sends, in either mode
     mimi runs a layout: once, for one document on stdin (`layout_mode =
     "oneshot"`, the default), or once per line for as long as stdin stays
@@ -31,6 +34,10 @@ def serve(layout):
     itself instead: it builds the inputs the daemon would, runs itself once
     per display, applies the frames, and exits. That is how a layout is
     used as a one-shot command with tiling off and no daemon running."""
+    # Every layout answers padding, through area(). One that says nothing about
+    # its commands sends no list, and mimi then refuses none.
+    COMMANDS[:] = [] if commands is None else [*commands, "padding"]
+
     if sys.stdin.isatty():
         run_once()
         return
@@ -223,6 +230,11 @@ def write_output(frames, state, focus=None, unmanaged=None, stacks=None, target=
     `frames`, and giving them the same frame is what makes a stack. See
     stacked.py.
 
+    `serve` was given the commands the layout answers, and they go out with
+    every answer. mimi sends `focus`, `move`, `togglemax` and `togglefloat` for
+    its own focus_window, move_window, maximize_window and float_window, and
+    refuses a command that is not in the list.
+
     `target`, on a window_move or window_resize, is `(number, action)`: the
     window the drop acts on other than the dragged one, and the layout's
     word for what happens to it, "swap" or "insert" say. The drop zone
@@ -232,6 +244,8 @@ def write_output(frames, state, focus=None, unmanaged=None, stacks=None, target=
         for number, frame in frames
     ]
     out = {"frames": frames, "state": state}
+    if COMMANDS:
+        out["commands"] = COMMANDS
     if focus is not None:
         out["focus"] = focus
     if unmanaged:

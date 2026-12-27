@@ -160,6 +160,11 @@ mimi action focus_window [left | right | up | down | next | prev] [--same-app | 
 mimi action focus_app Safari                  # switches to the app's space first
 mimi action focus_display next                # the window in front on the next display
 
+# Move and place, tiled or not
+mimi action move_window <left | right | up | down>
+mimi action maximize_window                   # again to put it back
+mimi action float_window                      # out of the layout, or back in
+
 # Size and place
 mimi action resize_window <preset> [--cycle] [--number <id>]  # halves, quadrants, thirds, two thirds, center, fill
 mimi action resize_window center --width-percent 80 --height-percent 90

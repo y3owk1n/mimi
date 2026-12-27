@@ -1164,7 +1164,10 @@ func TestEngine_Pass_FocusesTheWindowTheLayoutAsksFor(t *testing.T) {
 	engine := tiling.New(desktop, nil, nil)
 	engine.Update(enabled(`jq -c '{frames: [], state: null, focus: 1}'`), shell)
 
-	err := engine.Pass(context.Background(), tiling.Event{Kind: tiling.EventCommand, Name: "focus"})
+	err := engine.Pass(
+		context.Background(),
+		tiling.Event{Kind: tiling.EventCommand, Name: focusCommand},
+	)
 	if err != nil {
 		t.Fatalf("Pass() error = %v", err)
 	}
@@ -1193,7 +1196,10 @@ func TestEngine_Pass_FocusesBeforeTheFramesMove(t *testing.T) {
 		shell,
 	)
 
-	err := engine.Pass(context.Background(), tiling.Event{Kind: tiling.EventCommand, Name: "focus"})
+	err := engine.Pass(
+		context.Background(),
+		tiling.Event{Kind: tiling.EventCommand, Name: focusCommand},
+	)
 	if err != nil {
 		t.Fatalf("Pass() error = %v", err)
 	}

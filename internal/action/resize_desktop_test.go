@@ -2,6 +2,8 @@ package action_test
 
 import (
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/y3owk1n/mimi/internal/action"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -44,6 +46,105 @@ func TestExecutor_ResizeWindow_WritesTheResizedFrame(t *testing.T) {
 	// Resizing never moves a window between spaces, so it must not touch the
 	// systray's workspace title the way space and move_window_to_space do.
 	wantRefreshCalls(t, desktop, 0)
+}
+
+// TestExecutor_MaximizeWindow_GoesBackTheSecondTime pins maximize_window's
+// toggle. The size it goes back to is the one the user had, also when another
+// action resized the window in between. A window the user moved is filled again.
+func TestExecutor_MaximizeWindow_GoesBackTheSecondTime(t *testing.T) {
+	t.Parallel()
+
+	desktop := desktopWithOneWindow()
+	executor := action.NewExecutor(desktop)
+	had := desktop.windows[0].frame
+
+	run := func(cmd action.Command) geometry.Rect {
+		t.Helper()
+
+		err := executor.ExecuteCommand(cmd)
+		if err != nil {
+			t.Fatalf("ExecuteCommand(%s) error = %v", cmd.Name, err)
+		}
+
+		return desktop.windows[0].frame
+	}
+
+	maximize := action.NewWindowCommand(action.NameMaximizeWindow, 0)
+
+	full := run(maximize)
+	if full == had || run(maximize) != had {
+		t.Fatalf("maximize_window twice: %+v then %+v, want back at %+v",
+			full, desktop.windows[0].frame, had)
+	}
+
+	run(action.Command{
+		Name:       action.NameMoveWindow,
+		MoveWindow: action.MoveWindowArgs{Direction: directionLeft},
+	})
+
+	if run(maximize) != full || run(maximize) != had {
+		t.Fatalf("maximize_window after move_window: %+v, want back at %+v",
+			desktop.windows[0].frame, had)
+	}
+
+	run(maximize)
+
+	desktop.windows[0].frame.X += 50
+
+	if got := run(maximize); got != full {
+		t.Fatalf("maximize_window on a window moved since = %+v, want %+v", got, full)
+	}
+}
+
+// slowDesktop reports a window's old frame for a while after a write, as the
+// window server does, and rounds widths down, as a terminal does.
+type slowDesktop struct {
+	*fakeDesktop
+
+	old     geometry.Rect
+	written time.Time
+}
+
+func (d *slowDesktop) WindowFrame(windowID action.WindowID) (geometry.Rect, error) {
+	if time.Since(d.written) < 15*time.Millisecond {
+		return d.old, nil
+	}
+
+	return d.fakeDesktop.WindowFrame(windowID)
+}
+
+func (d *slowDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Rect) error {
+	d.old, _ = d.fakeDesktop.WindowFrame(windowID)
+	d.written = time.Now()
+	frame.W = float64(int(frame.W) / 7 * 7)
+
+	return d.fakeDesktop.SetWindowFrame(windowID, frame)
+}
+
+// TestExecutor_MaximizeWindow_GoesBackWhenTheWindowLandsLate pins the toggle on
+// a real window, which lands after the action returns and at a size of its own.
+func TestExecutor_MaximizeWindow_GoesBackWhenTheWindowLandsLate(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow()}
+		desktop.windows[0].frame.W = 210
+		had := desktop.windows[0].frame
+		executor := action.NewExecutor(desktop)
+
+		for press := range 2 {
+			err := executor.ExecuteCommand(action.NewWindowCommand(action.NameMaximizeWindow, 0))
+			if err != nil {
+				t.Fatalf("maximize_window, press %d: error = %v", press+1, err)
+			}
+
+			time.Sleep(time.Second)
+		}
+
+		if got := desktop.windows[0].frame; got != had {
+			t.Fatalf("maximize_window twice = %+v, want back at %+v", got, had)
+		}
+	})
 }
 
 func TestExecutor_ResizeWindow_ErrorPaths(t *testing.T) {
