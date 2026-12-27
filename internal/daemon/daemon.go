@@ -45,6 +45,8 @@ const (
 	borderSubName = "borders"
 	// grantCheckTimeout bounds one look at whether macOS lists mimi yet.
 	grantCheckTimeout = 5 * time.Second
+	// unloadWait bounds how long Quit Mimi waits for launchd.
+	unloadWait = 3 * time.Second
 )
 
 // Run starts the mimi daemon: window/space observers, hooks executor, and config watcher.
@@ -88,7 +90,10 @@ func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, versi
 
 		requestQuit := func() {
 			// launchd would start mimi again after a plain exit.
-			_, err := service.UnloadOwn(context.Background())
+			ctx, cancel := context.WithTimeout(context.Background(), unloadWait)
+			defer cancel()
+
+			err := service.UnloadOwn(ctx)
 			if err != nil {
 				logger.Warnw(
 					"launchd job not unloaded, so launchd may start mimi again",

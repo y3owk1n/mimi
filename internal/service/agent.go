@@ -10,27 +10,29 @@ import (
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 )
 
+// launchctl is named in full, since the service's PATH is the user's to set.
+const launchctl = "/bin/launchctl"
+
 // UnloadOwn unloads the launchd job that runs this process, whoever installed
-// it, and reports whether there is one. launchd then ends the process, and
-// loads the job again at the next login. A job that keeps mimi alive starts it
-// again after a plain exit.
-func UnloadOwn(ctx context.Context) (bool, error) {
-	label := AgentForPID(ctx, os.Getpid())
-	if label == "" {
-		return false, nil
+// it. launchd then ends the process, and loads the job again at the next login.
+// A job that keeps mimi alive starts it again after a plain exit.
+func UnloadOwn(ctx context.Context) error {
+	label, err := jobOf(ctx, os.Getpid())
+	if err != nil || label == "" {
+		return err
 	}
 
 	domain, err := guiDomain()
 	if err != nil {
-		return true, err
+		return err
 	}
 
-	err = execLauncher{}.bootout(ctx, domain+"/"+label)
+	err = exec.CommandContext(ctx, launchctl, "bootout", domain+"/"+label).Run()
 	if err != nil {
-		return true, derrors.Wrapf(err, derrors.CodeServiceFailed, "unloading %s", label)
+		return derrors.Wrapf(err, derrors.CodeServiceFailed, "unloading %s", label)
 	}
 
-	return true, nil
+	return nil
 }
 
 // AgentForPID is the label of the launchd job running pid in the user's
@@ -40,12 +42,19 @@ func UnloadOwn(ctx context.Context) (bool, error) {
 // application opened from the Finder has a job too, which starts it no second
 // time, so it counts as none.
 func AgentForPID(ctx context.Context, pid int) string {
-	out, err := exec.CommandContext(ctx, "launchctl", "list").Output()
+	label, _ := jobOf(ctx, pid)
+
+	return label
+}
+
+// jobOf is AgentForPID, with the reason launchctl could not be asked.
+func jobOf(ctx context.Context, pid int) (string, error) {
+	out, err := exec.CommandContext(ctx, launchctl, "list").Output()
 	if err != nil {
-		return ""
+		return "", derrors.Wrapf(err, derrors.CodeServiceFailed, "listing launchd jobs")
 	}
 
-	return agentForPID(string(out), pid)
+	return agentForPID(string(out), pid), nil
 }
 
 // agentForPID reads `launchctl list` output, one job per line as pid, last
