@@ -3,13 +3,16 @@ package cmd
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/BurntSushi/toml"
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -222,6 +225,104 @@ func TestConfigInit_KeepsAnExistingConfig(t *testing.T) {
 	data, err = os.ReadFile(path) //nolint:gosec // test-controlled path
 	if err != nil || strings.Contains(string(data), "/marker/mine.log") {
 		t.Fatalf("config init --force kept the old config: %v", err)
+	}
+}
+
+// TestTilingInit_KeepsEditedLayouts pins that tiling init writes the layouts
+// beside the config, refuses to touch a copy that is there, and with --force
+// replaces only the files it ships.
+func TestTilingInit_KeepsEditedLayouts(t *testing.T) {
+	dir := filepath.Join(isolateConfigHome(t), "mimi", "tiling")
+	layout, own := filepath.Join(dir, "bsp.py"), filepath.Join(dir, "own.py")
+
+	out, err := runCommand(t, "tiling", "init")
+	if err != nil || !strings.Contains(out, layout) {
+		t.Fatalf("tiling init = %v, output %q, want the path of a layout", err, out)
+	}
+
+	shipped, err := os.ReadFile(layout) //nolint:gosec // test-controlled path
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{layout, own} {
+		err = errors.Join(os.WriteFile(path, []byte("mine"), 0o600), os.Chmod(path, 0o600))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	holds := func(path, want string) {
+		t.Helper()
+
+		data, err := os.ReadFile(path) //nolint:gosec // test-controlled path
+		if err != nil || string(data) != want {
+			t.Fatalf("%s holds %.20q, %v, want %.20q", filepath.Base(path), data, err, want)
+		}
+	}
+
+	_, err = runCommand(t, "tiling", "init")
+	if err == nil {
+		t.Fatal("tiling init over a copy = nil, want a refusal")
+	}
+
+	holds(layout, "mine")
+
+	_, err = runCommand(t, "tiling", "init", "--force")
+	if err != nil {
+		t.Fatalf("tiling init --force: %v", err)
+	}
+
+	holds(layout, string(shipped))
+	holds(own, "mine")
+
+	info, err := os.Stat(layout)
+	if err != nil || info.Mode()&0o100 == 0 {
+		t.Fatalf("the replaced layout cannot be run: %v, %v", info.Mode(), err)
+	}
+
+	err = errors.Join(os.Remove(layout), os.Symlink(own, layout))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = runCommand(t, "tiling", "init", "--force")
+	if err == nil {
+		t.Fatal("tiling init --force over a symlink = nil, want a refusal")
+	}
+
+	holds(own, "mine")
+}
+
+// TestTilingInit_PrintsALayoutTheShellCanRun pins that the printed layout runs
+// from any directory, also when the path given is relative and has a space and
+// a quote in it.
+func TestTilingInit_PrintsALayoutTheShellCanRun(t *testing.T) {
+	isolateConfigHome(t)
+
+	out, err := runCommand(t, "tiling", "init", "--dir", "it's my layouts")
+	if err != nil {
+		t.Fatalf("tiling init: %v", err)
+	}
+
+	_, lines, _ := strings.Cut(out, "[tiling]")
+	lines, _, _ = strings.Cut(lines, "\n\n")
+
+	var printed struct {
+		Layout string `toml:"layout"`
+	}
+
+	err = toml.Unmarshal([]byte(lines), &printed)
+	if err != nil {
+		t.Fatalf("the printed config is not TOML: %v\n%s", err, lines)
+	}
+
+	t.Chdir(t.TempDir())
+
+	//nolint:gosec // the command under test
+	err = exec.CommandContext(t.Context(), "/bin/sh", "-c", "test -x "+printed.Layout).Run()
+	if err != nil {
+		t.Fatalf("the shell cannot run layout = %s: %v", printed.Layout, err)
 	}
 }
 

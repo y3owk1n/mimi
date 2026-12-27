@@ -165,6 +165,8 @@ var interruptAudit = []auditEntry{
 		"one NSScreen read, two preference reads, and one line of output; nothing blocks"),
 	audited("tiling", interruptRunsOn,
 		"as action: the body only reports the missing subcommand and returns"),
+	audited("tiling init", interruptRunsOn,
+		"eight small file writes; nothing blocks"),
 	audited("tiling preview", interruptStopsTheWork,
 		"as query windows for the reads, then the layout program runs under its "+
 			"own timeout; the context is handed to it, so a canceled preview "+

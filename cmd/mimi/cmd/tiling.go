@@ -26,9 +26,10 @@ func newTilingCmd(state *cliState) *cobra.Command {
 
 mimi ships no layout. The daemon runs the program you name on window events,
 giving it the windows and displays as JSON on stdin and applying the frames it
-prints. examples/tiling in the mimi repository holds programs to copy.
+prints. mimi tiling init gives you some to start from.
 
 Available subcommands:
+  init      copy the example layouts, for you to use and change
   preview   run the layout once against the desktop and print what it would apply
   relayout  run the layout once and apply it
   cmd       send a named command to the layout, for it to give meaning to
@@ -40,6 +41,7 @@ Available subcommands:
   tab       show, move or close tabs of the stack the window in front is in
 
 Examples:
+  mimi tiling init
   mimi tiling preview
   mimi tiling preview --input
   mimi tiling relayout
@@ -60,6 +62,7 @@ Examples:
 		},
 	}
 
+	cmd.AddCommand(buildTilingInitCommand(state))
 	cmd.AddCommand(buildTilingPreviewCommand(state))
 	cmd.AddCommand(buildTilingRelayoutCommand(state))
 	cmd.AddCommand(buildTilingCmdCommand(state))

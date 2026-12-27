@@ -23,11 +23,11 @@ the frames to the windows.
 
 ## Five minutes to a tiled desktop
 
-1. Copy the example layouts somewhere you own. They import `rules.py` from
-   their own directory, so copy the whole directory.
+1. Copy the example layouts beside your config. The copies are yours to
+   change, and mimi never writes to them again.
 
    ```bash
-   cp -r examples/tiling ~/.config/mimi/tiling
+   mimi tiling init      # writes to ~/.config/mimi/tiling
    ```
 
    On Nix the same directory ships at

@@ -224,10 +224,10 @@ active_color = "accent"      # the system accent colour, or #rrggbb, or #aarrggb
 inactive_color = "#414141"
 ```
 
-**Tiling.** Copy the example layouts and set `layout` to one of them. The `mimi-setup-layout` skill fetches them for an install without a checkout.
+**Tiling.** Copy the example layouts and set `layout` to one of them.
 
 ```bash
-cp -r examples/tiling ~/.config/mimi/tiling
+mimi tiling init     # writes them to ~/.config/mimi/tiling
 ```
 
 ```toml
