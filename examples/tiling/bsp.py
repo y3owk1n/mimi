@@ -16,7 +16,8 @@ so a stack travels together.
 
 Commands the layout answers (mimi gives them no meaning; this file does):
 
-  mimi tiling cmd swap <left|right|up|down>   swap with the neighbour that way
+  mimi tiling cmd swap <left|right|up|down>   swap with the neighbour that way,
+                                              also called move
   mimi tiling cmd togglesplit                 flip the focused window's split
   mimi tiling cmd ratio <delta>               grow (+) or shrink (-) the focused
                                               window's share of its split
@@ -485,7 +486,7 @@ def main(inp):
             if other:
                 into = leaf_holding(tree, other)
                 focus = into["win"] if into else other
-        elif name == "swap" and args:
+        elif name in ("swap", "move") and args:
             rects = {}
             layout(tree, box, rects)
             other = neighbour(rects, focused, args[0])
@@ -552,4 +553,19 @@ def main(inp):
 
 
 if __name__ == "__main__":
-    serve(main)
+    serve(
+        main,
+        commands=[
+            "focus",
+            "move",
+            "swap",
+            "next",
+            "prev",
+            "stack",
+            "unstack",
+            "togglesplit",
+            "ratio",
+            "togglefloat",
+            "togglemax",
+        ],
+    )

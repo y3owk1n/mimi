@@ -30,6 +30,12 @@ const (
 	NameMinimizeWindow      Name = "minimize_window"
 	NameFullscreenWindow    Name = "fullscreen_window"
 	NameUnminimizeWindow    Name = "unminimize_window"
+	// NameMoveWindow and the two after it say what the user wants of the
+	// window in front. The daemon asks the layout when it was given that
+	// window, and otherwise they run here.
+	NameMoveWindow     Name = "move_window"
+	NameMaximizeWindow Name = "maximize_window"
+	NameFloatWindow    Name = "float_window"
 	// NameStatus asks the daemon what build it is and what it is running.
 	// It drives nothing, so it is answered on the connection's goroutine
 	// rather than the action worker, and has no direct-path counterpart.

@@ -68,9 +68,9 @@ The shipped layouts are all Python with the standard library only:
 | --- | --- | --- |
 | `monocle.py` | Every window fills the display. Move between them with focus. No state or commands of its own. Names them all as one stack, so `[tiling.stackbar]` shows how many there are. The one to copy when starting your own. | none |
 | `columns.py` | Equal-width columns. | `togglemax` |
-| `master-stack.py [ratio]` | One master on the left, the rest stacked on the right. Remembers the master and the ratio. | `swap`, `ratio <delta>`, `togglemax` |
-| `bsp.py` | Dwindle BSP, as Hyprland tiles by default. A new window splits the focused one, and closing a window hands its area back. | `swap <dir>`, `focus <dir>`, `togglesplit`, `ratio <delta>`, `togglefloat`, `togglemax`, `stack <dir>`, `unstack`, `next`, `prev` |
-| `stacked.py` | Equal columns, where a column holds one window or several in one place with only the focused one seen, as yabai stacks and niri tabs. | `stack`, `unstack`, `next`, `prev`, `focus <left\|right>`, `togglemax` |
+| `master-stack.py [ratio]` | One master on the left, the rest stacked on the right. Remembers the master and the ratio. | `swap`, `move <left\|right>`, `ratio <delta>`, `togglemax` |
+| `bsp.py` | Dwindle BSP, as Hyprland tiles by default. A new window splits the focused one, and closing a window hands its area back. | `move <dir>` or `swap <dir>`, `focus <dir>`, `togglesplit`, `ratio <delta>`, `togglefloat`, `togglemax`, `stack <dir>`, `unstack`, `next`, `prev` |
+| `stacked.py` | Equal columns, where a column holds one window or several in one place with only the focused one seen, as yabai stacks and niri tabs. | `stack`, `unstack`, `next`, `prev`, `focus <left\|right>`, `move <left\|right>`, `togglemax` |
 | `strip.py` | Scrollable strip, as niri tiles. Columns sit on a strip wider than the display, focus scrolls it, and neighbours peek in at the edges. | `focus <dir>`, `move <dir>`, `consume`, `expel`, `width [fraction\|prev\|+d\|-d]`, `center`, `scroll <dir> [fraction]`, `togglefloat`, `togglemax`, `togglestack` |
 
 Every shipped layout also answers `padding`, see
@@ -107,8 +107,8 @@ window event ---> daemon settles the burst (debounce_ms, default 100)
   quit. A space change, which entering or leaving full screen also fires.
   The daemon's Accessibility observer reaching an application it could not
   see at launch. The daemon starting with tiling on, and a reload that
-  switches it on or names another layout. A display plugged in, unplugged,
-  or rearranged, as `display_changed`. With `relayout_on_drag = true`, a
+  switches it on, names another layout, or changes a rule. A display plugged
+  in, unplugged, or rearranged, as `display_changed`. With `relayout_on_drag = true`, a
   window you moved or resized. A burst of events settles into one run.
 - **New windows.** A run for a new window waits up to half a second for the
   window server to list it, because Accessibility reports the window a little
@@ -447,7 +447,22 @@ This sends `{"kind": "command", "name": "<name>", "args": [...]}` as the
 event. mimi gives the name no meaning. Your file does, which is how a layout
 defines its own hotkeys. Everything after the name goes to your layout
 verbatim, so `mimi tiling cmd ratio -0.05` works without quoting. A name your
-layout does not handle runs a pass that changes nothing.
+layout does not list in `commands` is an error.
+
+Four window commands reach the layout without `tiling cmd`, so one hotkey works
+whether or not the window is tiled:
+
+```
+alt - h         : mimi action focus_window left     # the layout's focus
+alt + shift - h : mimi action move_window left      # its move
+alt - m         : mimi action maximize_window       # its togglemax
+alt - f         : mimi action float_window          # its togglefloat
+```
+
+mimi sends one to the layout when the layout was given the window in front and
+lists the name. [How the parts fit together](HOW_IT_FITS.md) says what each
+does otherwise, and [the contract](LAYOUT_CONTRACT.md#commands) how to list
+yours.
 
 ```python
 args = command(inp, "ratio")       # ["+0.05"] when the event is that command, else None

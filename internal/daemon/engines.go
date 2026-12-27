@@ -50,6 +50,7 @@ func newEngines(
 	tiler.SetModifiers(native.ModifierKeys)
 	tiler.SetMissionControl(native.MissionControlActive)
 	tiler.SetReduceMotion(native.ReduceMotion)
+	tiler.SetFrontmost(native.FrontWindowNumber)
 
 	zone := dropzone.New(
 		tiler,

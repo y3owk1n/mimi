@@ -667,6 +667,16 @@ func TestEngine_Run_PassesOnStartupAndOnEnablingReloads(t *testing.T) {
 	engine.Update(enabled(echoLayout), shell)
 	waitForApplied(3, "reload switching tiling on")
 
+	ruled := enabled(echoLayout)
+	ruled.Rules = []config.TilingRule{{App: "Other", Manage: new(bool)}}
+	engine.Update(ruled, shell)
+	waitForApplied(4, "reload adding a rule")
+
+	again := enabled(echoLayout)
+	again.Rules = []config.TilingRule{{App: "Other", Manage: new(bool)}}
+	engine.Update(again, shell)
+	waitForApplied(4, "reload with the same rule")
+
 	cancel()
 	<-done
 }
@@ -1164,7 +1174,10 @@ func TestEngine_Pass_FocusesTheWindowTheLayoutAsksFor(t *testing.T) {
 	engine := tiling.New(desktop, nil, nil)
 	engine.Update(enabled(`jq -c '{frames: [], state: null, focus: 1}'`), shell)
 
-	err := engine.Pass(context.Background(), tiling.Event{Kind: tiling.EventCommand, Name: "focus"})
+	err := engine.Pass(
+		context.Background(),
+		tiling.Event{Kind: tiling.EventCommand, Name: focusCommand},
+	)
 	if err != nil {
 		t.Fatalf("Pass() error = %v", err)
 	}
@@ -1193,7 +1206,10 @@ func TestEngine_Pass_FocusesBeforeTheFramesMove(t *testing.T) {
 		shell,
 	)
 
-	err := engine.Pass(context.Background(), tiling.Event{Kind: tiling.EventCommand, Name: "focus"})
+	err := engine.Pass(
+		context.Background(),
+		tiling.Event{Kind: tiling.EventCommand, Name: focusCommand},
+	)
 	if err != nil {
 		t.Fatalf("Pass() error = %v", err)
 	}

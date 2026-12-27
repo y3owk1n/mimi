@@ -41,7 +41,8 @@ func spaceCommandFor(t *testing.T, name action.Name, arg string) action.Command 
 		action.NameFocusApp, action.NameApplyFrames, action.NameTiling,
 		action.NameCloseWindow, action.NameMinimizeWindow, action.NameFullscreenWindow,
 		action.NameFocusDisplay, action.NameUnminimizeWindow, action.NameStatus,
-		action.NameEvents, action.NameQuery:
+		action.NameEvents, action.NameQuery, action.NameMoveWindow,
+		action.NameMaximizeWindow, action.NameFloatWindow:
 		t.Fatalf("%s takes no space argument", name)
 	default:
 		t.Fatalf("unknown action %q", name)

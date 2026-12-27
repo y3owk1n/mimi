@@ -206,6 +206,32 @@ Every field is optional. An empty object, or nothing at all, changes nothing.
 | `before` | array of string | Runs every line through `settings.hook_shell -c` at once, before `focus` and the frames, and waits for all of them. mimi kills each past `tiling.command_timeout_secs`, default 1. A failure logs a warning and the frames still apply. |
 | `after` | array of string | Runs the lines in order once the frames are applied, and once the animation has ended when one runs, detached from the pass. mimi kills each past `tiling.command_timeout_secs`, drops their output, and logs a failure as a warning. |
 | `target` | target | While a drag is held, marks that window in the drop zone. A pass ignores it. See [Target](#target). |
+| `commands` | array of string | Keeps it as the commands this layout answers. See [Commands](#commands). |
+
+### Commands
+
+`commands` lists every name your layout answers.
+
+mimi sends its own window commands to the layout that has the window in front,
+when that layout lists the name:
+
+| The user runs | mimi sends |
+| --- | --- |
+| `focus_window left`, `right`, `up`, `down` | `focus` with that word |
+| `move_window left`, `right`, `up`, `down` | `move` with that word |
+| `maximize_window` | `togglemax` |
+| `float_window` | `togglefloat` |
+
+When the layout does not list `focus`, mimi focuses the nearest window. When it
+does not list one of the others, the command is an error.
+
+mimi also refuses `mimi tiling cmd <name>` when every layout in the config lists
+its commands and none lists that one. The layout has run by then, with a command
+it does not know.
+
+An empty list means the layout answers none.
+A layout that leaves `commands` out gets every `mimi tiling cmd`, as before, and
+none of the window commands. Print the list on every run.
 
 ### Placement
 

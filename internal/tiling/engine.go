@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -120,6 +121,8 @@ type Engine struct {
 	// nothing else, because the window server counts window numbers up and
 	// does not hand one out twice.
 	unmanaged map[uint32]bool
+	// asks is what Ask reads to answer without waiting for a pass.
+	asks asks
 	// stacks is the stacks the layout last named, by display, so a run for
 	// one display never speaks for another's, each with the frame its
 	// windows share. The indicator is drawn from these and they are handed
@@ -267,15 +270,15 @@ const samePoint = 1.0
 // what the daemon calls at startup and on every reload.
 //
 // Enabling the engine, at startup or on a reload, or handing it another
-// layout while enabled, asks for a pass, so the windows already open are laid
-// out without waiting for one of them to change. Any other change asks for
+// layout or other rules while enabled, asks for a pass, so the windows already
+// open are laid out without waiting for one of them to change. Any other change asks for
 // none: a reload that touched a hook should not reshuffle the desktop.
 func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
 	wasEnabled, hadLayouts, hadConfig := e.enabled.Load(), layoutSignature(e.layouts), e.configured
-	hadBar := e.layouts.Stackbar
+	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
 
 	e.enabled.Store(cfg.Enabled)
 	e.layouts = cfg
@@ -351,10 +354,11 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 		e.logger.Info("disabled")
 	}
 
-	// The tab bar's height comes off the windows, so a change to it lays them
-	// out again.
+	// The tab bar's height comes off the windows, and a rule may take one in or
+	// out, so a change to either lays them out again.
 	if !cfg.Enabled ||
-		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar) {
+		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar &&
+			reflect.DeepEqual(hadRules, cfg.Rules)) {
 		return
 	}
 
@@ -673,7 +677,12 @@ func (e *Engine) Command(ctx context.Context, event Event) error {
 		)
 	}
 
-	return e.passLocked(ctx, event)
+	err := e.passLocked(ctx, event)
+	if err != nil {
+		return err
+	}
+
+	return e.unknownCommand(event)
 }
 
 // Wait blocks until everything a pass left running has finished, its After
@@ -842,6 +851,8 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		e.keepUnmanaged(input, out.Unmanaged)
 		e.keepStacks(input, out.Frames, out.Stacks)
 	}
+
+	e.keepAsksLocked(inputs, outputs)
 
 	frames = append(frames, droppedLoose(event, inputs, outputs)...)
 	e.reserveForStacks(inputs, frames)

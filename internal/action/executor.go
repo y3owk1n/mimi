@@ -32,6 +32,9 @@ type Executor struct {
 	// made to each window, by number.
 	changesMu sync.Mutex
 	changes   map[uint32]WindowChange
+	// sizes is the frame each window had before actions resized it, by
+	// number. changesMu guards it.
+	sizes map[uint32]previousSize
 
 	parked parkedSpace
 
@@ -42,7 +45,11 @@ type Executor struct {
 
 // NewExecutor returns an Executor that drives the given desktop.
 func NewExecutor(desktop Desktop) *Executor {
-	return &Executor{desktop: desktop, changes: map[uint32]WindowChange{}}
+	return &Executor{
+		desktop: desktop,
+		changes: map[uint32]WindowChange{},
+		sizes:   map[uint32]previousSize{},
+	}
 }
 
 // FocusWindow cycles keyboard focus through focusable windows on the active
@@ -332,14 +339,9 @@ func (e *Executor) ensureSpaceExists(index int) error {
 
 // resizeWindow is ResizeWindow, waiting for the application.
 func (e *Executor) resizeWindow(req geometry.Request, args WindowArgs) error {
-	win, err := e.windowFor(args)
+	win, current, err := e.windowAndFrame(args)
 	if err != nil {
 		return err
-	}
-
-	current, err := e.desktop.WindowFrame(win.ID)
-	if err != nil {
-		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to get window frame")
 	}
 
 	// ScreenAt says which of the reads behind it failed, so this one passes
@@ -349,17 +351,7 @@ func (e *Executor) resizeWindow(req geometry.Request, args WindowArgs) error {
 		return err
 	}
 
-	defer e.animator().hold(win.PID, win.ID)()
-	defer enhancedUIOff(e.desktop, win.PID)()
-
-	err = e.desktop.SetWindowFrame(win.ID, geometry.Resize(current, screen, req))
-	if err != nil {
-		return err
-	}
-
-	e.noteWindowChange(win.Number, false)
-
-	return nil
+	return e.placeWindow(win, current, geometry.Resize(current, screen, req), false)
 }
 
 // focusDirectional moves focus to the window nearest windows[currentIndex] in
