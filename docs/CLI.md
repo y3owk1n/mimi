@@ -856,7 +856,7 @@ on_app_activate
       app=!Finder
   [1] echo active: $mimi_APP_NAME
       async
-on_workspace_changed
+on_space_changed
   [0] sketchybar --trigger space_change
 ```
 

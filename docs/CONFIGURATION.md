@@ -52,7 +52,7 @@ installed service:
 - `settings.pid_file`
 - `settings.socket_file`
 - `systray.enabled`
-- `systray.show_workspace_number`
+- `systray.show_space_number`
 
 **Reinstall-only**. `mimi services install` writes this into the launchd
 plist. Run it again to apply a change. A restart does not apply it:
@@ -161,7 +161,7 @@ warning. At `info` and above no hook output reaches the log.
 ```toml
 [systray]
 enabled = true                 # restart-only
-show_workspace_number = false  # show active space number in menu bar. restart-only
+show_space_number = false  # show active space number in menu bar. restart-only
 ```
 
 With `[tiling]` enabled, **Tile Windows** has a checkmark while mimi tiles.
@@ -174,13 +174,14 @@ and opens the setting. **Tile Windows** is gray then.
 for `.toml` files, or in your default text editor when there is none. **About
 Mimi** shows the version.
 
-With `show_workspace_number` on and more than one display, the title shows
-the space in front on every display, such as `1 | 10`, ordered the way
-`move_window_to_display` counts displays. The focused display's number is
-bold. macOS draws the same title on every display's menu bar, which is why it
-carries all of them. The numbers are the ones `mimi action space` takes. With
-one display, or with displays sharing one set of spaces, the title is a
-single number.
+`show_workspace_number` is the old name of `show_space_number` and still works.
+With `show_space_number` on and more than one display, the title shows the space
+in front on every display, such as `1 | 10`, ordered the way
+`move_window_to_display` counts displays. The focused display's number is bold.
+macOS draws the same title on every display's menu bar, which is why it carries
+all of them. The numbers are the ones `mimi action space` takes. With one
+display, or with displays sharing one set of spaces, the title is a single
+number.
 
 ---
 
@@ -267,7 +268,8 @@ target_outline_color = "#f5a623"   # its outline
 mimi ships no layout. `layout` is a command line that mimi runs through
 `settings.hook_shell`. The layout reads the tiling input as JSON on stdin and
 prints the frames to apply as JSON on stdout. `examples/tiling/` holds layouts
-to copy, and [TILING.md](TILING.md) explains how to write one.
+that `mimi tiling init` copies, and [TILING.md](TILING.md) explains how to write
+one.
 
 `enabled = true` requires `layout` and Accessibility permission. Without the
 permission, tiling stays off and the daemon logs a warning. `mimi tiling
@@ -601,11 +603,16 @@ reload.
 | `on_window_minimize` | Window minimized to the Dock |
 | `on_window_unminimize` | Minimized window restored |
 
-### Workspace events
+### Space events
 
 | Hook | Fires when |
 | ---- | ---------- |
-| `on_workspace_changed` | Active Mission Control space changes |
+| `on_space_changed` | Active Mission Control space changes |
+
+`on_workspace_changed` is the old name and still works. With both set, the hooks
+under `on_space_changed` run first, then the others. The event itself is still
+called `workspace_changed` in `mimi_EVENT`, in the JSON a hook reads and in
+`mimi hooks tail`, so scripts keep working.
 
 ### System events
 
@@ -641,8 +648,8 @@ on_window_focus = [
 | `app` | Filter by app name (glob, `*` is the only wildcard) |
 | `bundle_id` | Filter by bundle ID (glob, `*` is the only wildcard) |
 | `title` | Filter by window title (regex) |
-| `space` | Filter by the space now in front, as a 1-based number. Workspace hooks only |
-| `display` | Filter by the display the event happened on, as `move_window_to_display` counts them. Window and workspace hooks only |
+| `space` | Filter by the space now in front, as a 1-based number. Space hooks only |
+| `display` | Filter by the display the event happened on, as `move_window_to_display` counts them. Window and space hooks only |
 | `timeout_secs` | Override `settings.hook_timeout_secs` |
 | `async` | Run in background (default: false) |
 
@@ -653,7 +660,7 @@ number, or as a string when negated:
 
 ```toml
 [hooks]
-on_workspace_changed = [
+on_space_changed = [
   { run = "sketchybar --trigger work_mode", space = 2 },
   { run = "sketchybar --trigger normal_mode", space = "!2" },
 ]
@@ -662,11 +669,11 @@ on_window_focus = [
 ]
 ```
 
-If mimi could not resolve the space for a workspace event, that event fails
+If mimi could not resolve the space for a space event, that event fails
 every `space` filter and passes every negated one. The same holds for
 `display`: a window event carries the display holding the window's centre,
 or the nearest one when the centre is off every display, as `mimi query
-windows` reports it. A workspace event carries the display whose space
+windows` reports it. A space event carries the display whose space
 changed. An event carrying neither fails every `display` filter and passes
 every negated one.
 
@@ -686,11 +693,11 @@ Every hook receives:
 | `mimi_WINDOW_TITLE` | Window title (window events only) |
 | `mimi_WINDOW_NUMBER` | The window's number, as `mimi query windows` reports it and `mimi action focus_window --number` takes it (window events only). `on_window_closed` carries the number the window had while it was open |
 | `mimi_TIMESTAMP` | RFC3339 timestamp |
-| `mimi_WINDOWS_COUNT` | Window count (workspace events only) |
-| `mimi_INFO` | JSON workspace info (workspace events only) |
-| `mimi_SPACE_INDEX` | 1-based index of the space now in front on the display the event happened on (workspace events only) |
-| `mimi_SPACE_COUNT` | How many Mission Control spaces there are (workspace events only) |
-| `mimi_DISPLAY_INDEX` | The display the event happened on, as `move_window_to_display` counts them (window and workspace events) |
+| `mimi_WINDOWS_COUNT` | Window count (space events only) |
+| `mimi_INFO` | JSON space info (space events only) |
+| `mimi_SPACE_INDEX` | 1-based index of the space now in front on the display the event happened on (space events only) |
+| `mimi_SPACE_COUNT` | How many Mission Control spaces there are (space events only) |
+| `mimi_DISPLAY_INDEX` | The display the event happened on, as `move_window_to_display` counts them (window and space events) |
 | `mimi_APPEARANCE` | `dark` or `light`, the mode now in effect (`on_appearance_changed` only) |
 | `mimi_DISPLAYS_COUNT` | How many displays are connected now (`on_display_changed` only) |
 | `mimi_DISPLAYS` | The connected displays as JSON, the list `mimi query displays` prints (`on_display_changed` only) |
@@ -706,7 +713,7 @@ extra variables below are set only on the hooks named.
 | --- | --- | --- | --- |
 | `on_app_*` | set | empty | none |
 | `on_window_*` | set | set. A title the window lacks, or a number macOS does not report, is `""` | `mimi_DISPLAY_INDEX` |
-| `on_workspace_changed` | empty | empty | `mimi_WINDOWS_COUNT`, `mimi_INFO`, `mimi_SPACE_INDEX`, `mimi_SPACE_COUNT`, `mimi_DISPLAY_INDEX` |
+| `on_space_changed` | empty | empty | `mimi_WINDOWS_COUNT`, `mimi_INFO`, `mimi_SPACE_INDEX`, `mimi_SPACE_COUNT`, `mimi_DISPLAY_INDEX` |
 | `on_system_sleep`, `on_system_wake` | empty | empty | none |
 | `on_display_changed` | empty | empty | `mimi_DISPLAYS_COUNT`, `mimi_DISPLAYS` |
 | `on_appearance_changed` | empty | empty | `mimi_APPEARANCE` |
@@ -729,7 +736,7 @@ window's frame could not be read. `mimi_DISPLAYS_COUNT` and
   from the variables:
 
   ```toml
-  on_workspace_changed = [
+  on_space_changed = [
       { run = "jq -r .extra.space_index > /tmp/space" },
   ]
   ```
@@ -785,7 +792,7 @@ on_window_focus = [
   { run = "echo focus >> ~/window.log", app = "Code", async = true }
 ]
 
-on_workspace_changed = [
+on_space_changed = [
   "echo switched to space $mimi_SPACE_INDEX >> ~/space.log"
 ]
 ```

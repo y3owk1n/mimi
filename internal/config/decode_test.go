@@ -308,6 +308,49 @@ radius = 0
 	}
 }
 
+// TestLoad_TakesTheOldSpaceNames pins that the names from before the space hook
+// and the menu bar key were renamed still work, alone and beside the new ones.
+func TestLoad_TakesTheOldSpaceNames(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []struct {
+		name, config string
+		runs         []string
+		shown        bool
+	}{
+		{
+			"only the old names", "[systray]\nshow_workspace_number = true\n" +
+				"[hooks]\non_workspace_changed = [\"old\"]\n", []string{"old"}, true,
+		},
+		{
+			"both names", "[systray]\nshow_workspace_number = true\nshow_space_number = false\n" +
+				"[hooks]\non_workspace_changed = [\"old\"]\non_space_changed = [\"new\"]\n",
+			[]string{"new", "old"},
+			false,
+		},
+	} {
+		cfg, err := Load(writeConfig(t, test.config))
+		if err != nil {
+			t.Fatalf("%s: Load() error = %v, want nil", test.name, err)
+		}
+
+		var runs []string
+		for _, hook := range cfg.Hooks.WorkspaceChanged {
+			runs = append(runs, hook.Run)
+		}
+
+		if !slices.Equal(runs, test.runs) || cfg.Systray.ShowSpaceNumber != test.shown {
+			t.Errorf("%s: hooks %v, shown %t, want %v, %t",
+				test.name, runs, cfg.Systray.ShowSpaceNumber, test.runs, test.shown)
+		}
+
+		if len(cfg.UnknownHookKeys)+len(cfg.UnknownKeys) != 0 {
+			t.Errorf("%s: reported as unknown: %v %v",
+				test.name, cfg.UnknownHookKeys, cfg.UnknownKeys)
+		}
+	}
+}
+
 // TestLoad_TilingBringsDragsAndTheTabBar pins what turning tiling on brings
 // with it, that a written false wins, and that the drop zone is not included.
 func TestLoad_TilingBringsDragsAndTheTabBar(t *testing.T) {

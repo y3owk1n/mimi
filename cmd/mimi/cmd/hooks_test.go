@@ -12,7 +12,7 @@ on_app_activate = [
     { run = "echo active: $mimi_APP_NAME", app = "Safari" },
     { run = "exit 3", app = "!Safari", async = true, timeout_secs = 2 },
 ]
-on_workspace_changed = ["echo space $mimi_SPACE_INDEX"]
+on_space_changed = ["echo space $mimi_SPACE_INDEX"]
 `
 
 func TestHooksList_PrintsEveryEntryWithItsSettings(t *testing.T) {
@@ -29,7 +29,7 @@ func TestHooksList_PrintsEveryEntryWithItsSettings(t *testing.T) {
 		"      app=Safari\n" +
 		"  [1] exit 3\n" +
 		"      app=!Safari timeout_secs=2 async\n" +
-		"on_workspace_changed\n" +
+		"on_space_changed\n" +
 		"  [0] echo space $mimi_SPACE_INDEX\n"
 	if out != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
@@ -73,7 +73,7 @@ func TestHooksFire_ExtraReachesTheHook(t *testing.T) {
 	xdg := isolateConfigHome(t)
 	writeConfigFile(t, filepath.Join(xdg, "mimi", "config.toml"), hooksConfig)
 
-	out, err := runCommand(t, "hooks", "fire", "on_workspace_changed", "--extra", "space_index=4")
+	out, err := runCommand(t, "hooks", "fire", "on_space_changed", "--extra", "space_index=4")
 	if err != nil {
 		t.Fatalf("hooks fire: %v\n%s", err, out)
 	}

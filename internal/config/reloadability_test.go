@@ -24,7 +24,7 @@ func runningConfig() *Config {
 			ResizeDebounceMS: 250,
 			ServicePath:      "/usr/bin:/bin",
 		},
-		Systray: SystrayConfig{Enabled: true, ShowWorkspaceNumber: true},
+		Systray: SystrayConfig{Enabled: true, ShowSpaceNumber: true},
 	}
 }
 
@@ -162,8 +162,8 @@ func TestRestartOnlyChanges(t *testing.T) {
 		},
 		{
 			name:   "a changed systray field is restart-only",
-			change: func(c *Config) { c.Systray.ShowWorkspaceNumber = false },
-			want:   []string{"systray.show_workspace_number"},
+			change: func(c *Config) { c.Systray.ShowSpaceNumber = false },
+			want:   []string{"systray.show_space_number"},
 		},
 		{
 			// A reinstall-only setting is not restart-only: restarting the

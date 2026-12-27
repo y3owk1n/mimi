@@ -83,6 +83,13 @@ it. Resuming puts the windows back. Restarting the daemon ends a pause.
 | `focus_window recent` | Nothing else |
 | Everything that focuses or moves a window | Accessibility |
 
+## Space, not workspace
+
+Every command, config key and menu says "space". `on_space_changed` and
+`show_space_number` replace `on_workspace_changed` and `show_workspace_number`,
+and the old names still work. The event keeps the name `workspace_changed`,
+because scripts and layouts read it.
+
 ## One look
 
 `[appearance] accent` sets one colour for the border of the focused window and

@@ -2,6 +2,10 @@
 
 **Status:** accepted
 
+Since this was written, queries travel the socket too when a daemon is running,
+because the CLI alone takes longer to start. What still sets `state` apart is
+that only the daemon has the answer. A query gives the same one either way.
+
 `mimi tiling state` prints what the daemon's tiling engine is remembering for
 each display and space, and `mimi tiling reset` makes it forget. Both are
 reads or writes of the daemon's own memory rather than of the desktop, so

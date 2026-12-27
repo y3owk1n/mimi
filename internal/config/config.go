@@ -72,8 +72,8 @@ type SettingsConfig struct {
 // The systray is built before the daemon's reload path exists and is never
 // rebuilt, so both fields are restart-only.
 type SystrayConfig struct {
-	Enabled             bool `json:"enabled"             reload:"restart-only" toml:"enabled"`
-	ShowWorkspaceNumber bool `json:"showWorkspaceNumber" reload:"restart-only" toml:"show_workspace_number"`
+	Enabled         bool `json:"enabled"             reload:"restart-only" toml:"enabled"`
+	ShowSpaceNumber bool `json:"showWorkspaceNumber" reload:"restart-only" toml:"show_space_number"`
 }
 
 // The values tiling.layout_mode takes.
@@ -272,7 +272,7 @@ type HooksConfig struct {
 	WindowMove        []HookEntry `json:"onWindowMove"        toml:"on_window_move"`
 	WindowMinimize    []HookEntry `json:"onWindowMinimize"    toml:"on_window_minimize"`
 	WindowUnminimize  []HookEntry `json:"onWindowUnminimize"  toml:"on_window_unminimize"`
-	WorkspaceChanged  []HookEntry `json:"onWorkspaceChanged"  toml:"on_workspace_changed"`
+	WorkspaceChanged  []HookEntry `json:"onWorkspaceChanged"  toml:"on_space_changed"`
 	SystemSleep       []HookEntry `json:"onSystemSleep"       toml:"on_system_sleep"`
 	SystemWake        []HookEntry `json:"onSystemWake"        toml:"on_system_wake"`
 	DisplayChanged    []HookEntry `json:"onDisplayChanged"    toml:"on_display_changed"`
@@ -329,7 +329,9 @@ type AppearanceConfig struct {
 }
 
 type rawSystrayConfig struct {
-	Enabled             *bool `json:"enabled"             toml:"enabled"`
+	Enabled         *bool `json:"enabled"         toml:"enabled"`
+	ShowSpaceNumber *bool `json:"showSpaceNumber" toml:"show_space_number"`
+	// ShowWorkspaceNumber is what show_space_number was called before.
 	ShowWorkspaceNumber *bool `json:"showWorkspaceNumber" toml:"show_workspace_number"`
 }
 
@@ -402,26 +404,30 @@ func decodeHooks(raw rawHooksConfig) (HooksConfig, []string, error) {
 	}
 
 	recognized := make(map[string]struct{}, len(HookKinds))
-	for _, name := range HookKindNames() {
-		recognized[name] = struct{}{}
+	for _, kind := range HookKinds {
+		recognized[kind.TOMLKey] = struct{}{}
+
+		if kind.OldKey != "" {
+			recognized[kind.OldKey] = struct{}{}
+		}
 	}
 
 	for _, kind := range HookKinds {
-		items, isList := rawHookItems(raw[kind.TOMLKey])
-		if !isList {
-			errs = append(
-				errs,
-				fmt.Sprintf(
-					"hooks.%s: expected an array of hooks, got %T",
-					kind.TOMLKey,
-					raw[kind.TOMLKey],
-				),
-			)
+		entries := kind.Entries(&hooksCfg)
 
-			continue
+		for _, key := range []string{kind.TOMLKey, kind.OldKey} {
+			items, isList := rawHookItems(raw[key])
+			if !isList {
+				errs = append(
+					errs,
+					fmt.Sprintf("hooks.%s: expected an array of hooks, got %T", key, raw[key]),
+				)
+
+				continue
+			}
+
+			*entries = append(*entries, decodeField(key, items)...)
 		}
-
-		*kind.Entries(&hooksCfg) = decodeField(kind.TOMLKey, items)
 	}
 
 	var unknown []string

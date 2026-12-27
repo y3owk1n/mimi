@@ -111,7 +111,8 @@ window would land by asking the engine for a drop preview while the mouse
 button is down. `internal/stackbar` draws a tab bar over the windows a layout
 stacked in one frame, from the stacks the engine reports after each pass.
 
-`examples/tiling/` holds programs to copy. mimi does not load them, and they
+`examples/tiling/` holds programs that `mimi tiling init` copies into the user's
+config. mimi does not load them from there, and they
 carry no promise beyond the JSON contract (`tiling.Input`, `tiling.Output`,
 versioned by `tiling.InputVersion`).
 
@@ -132,7 +133,7 @@ NSWorkspace + AX observers (workspace.m, axobserver.m)
 
 - App lifecycle: `NSWorkspace` app notifications (activate, deactivate, launch, quit, hide, unhide). They feed app hooks and attach or detach the per-process AX observers, so they run when app or window hooks are configured.
 - AX window events: focus, title change, create, close, move, resize, minimize, unminimize. The router debounces moves and resizes. The native code asks the application for the window's title, number and position before it reports an event. Each application has its own serial queue for this, so an application that is slow to answer delays only its own events.
-- Space changes: `NSWorkspaceActiveSpaceDidChangeNotification`, observed when `on_workspace_changed` hooks are configured or tiling is enabled.
+- Space changes: `NSWorkspaceActiveSpaceDidChangeNotification`, observed when `on_space_changed` hooks are configured or tiling is enabled.
 
 ### Event bus
 
@@ -204,7 +205,7 @@ Accessibility is required for:
 - Tiling, borders, the drop zone and stack bars in the daemon
 - Window hooks (`on_window_*`)
 
-App lifecycle hooks (`on_app_*`), workspace hooks (`on_workspace_changed`), `mimi query space`, `mimi query spaces`, `mimi query displays` and `mimi query margins` do not require Accessibility.
+App lifecycle hooks (`on_app_*`), space hooks (`on_space_changed`), `mimi query space`, `mimi query spaces`, `mimi query displays` and `mimi query margins` do not require Accessibility.
 
 ---
 

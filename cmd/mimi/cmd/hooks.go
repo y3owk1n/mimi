@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -229,7 +230,7 @@ not:
 
 The kind is a key from [hooks], such as on_app_activate, or the event name
 the daemon logs, such as app_activate. --extra sets a variable a kind would
-carry, as key=value: --extra space_index=2 for on_workspace_changed, say.
+carry, as key=value: --extra space_index=2 for on_space_changed, say.
 Exits 1 when a matched hook fails or times out. No daemon is needed, and a
 running one is not involved.`,
 		Args: cobra.ExactArgs(1),
@@ -285,10 +286,16 @@ running one is not involved.`,
 	return cmd
 }
 
+// eventName is a [hooks] key without its on_.
+func eventName(key string) string { return strings.TrimPrefix(key, "on_") }
+
 // hookKindNamed resolves a [hooks] key or an event name to its event kind.
 func hookKindNamed(name string) (events.EventKind, bool) {
 	for _, kind := range config.HookKinds {
-		if name == kind.TOMLKey || name == string(kind.Kind) {
+		if slices.Contains(
+			[]string{kind.TOMLKey, kind.OldKey, string(kind.Kind), eventName(kind.TOMLKey)},
+			name,
+		) {
 			return kind.Kind, true
 		}
 	}
