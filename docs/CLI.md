@@ -1060,6 +1060,11 @@ $ mimi services restart
 Error: [SERVICE_FAILED] there is no loaded service to restart; run `mimi services install` first
 ```
 
+These commands manage the service `mimi services install` sets up. When another
+installer's launchd job runs mimi instead, such as one from a Nix module,
+`status` names that job on its last line. `install`, `start`, `stop` and
+`restart` then change nothing, exit 1, and say what to do about that job.
+
 `status` reports whether the service is loaded and whether it is running as
 separate facts, because `KeepAlive` relaunches a crashing daemon and keeps it
 loaded:

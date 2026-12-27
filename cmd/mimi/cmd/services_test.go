@@ -4,6 +4,7 @@ package cmd
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/y3owk1n/mimi/internal/service"
@@ -259,5 +260,25 @@ func TestFormatStatus(t *testing.T) {
 				t.Errorf("formatStatus(%+v) = %q, want %q", tt.status, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestOtherJobError_NamesTheJobAndWhatToDo pins what the services commands say
+// when another installer's launchd job runs mimi.
+func TestOtherJobError_NamesTheJobAndWhatToDo(t *testing.T) {
+	t.Parallel()
+
+	got := otherJobError(
+		"org.nix-community.home.mimi",
+		"To restart it: launchctl kickstart -k gui/$(id -u)/LABEL",
+	).Error()
+
+	for _, want := range []string{
+		"launchd runs mimi as org.nix-community.home.mimi",
+		"launchctl kickstart -k gui/$(id -u)/org.nix-community.home.mimi",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("error = %q, want %q in it", got, want)
+		}
 	}
 }

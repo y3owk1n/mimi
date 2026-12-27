@@ -1,11 +1,14 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/y3owk1n/mimi/internal/daemon"
+	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/service"
 )
 
@@ -36,10 +39,10 @@ func newServicesCmd(state *cliState) *cobra.Command {
 
 	cmd.AddCommand(newServicesInstallCmd(state))
 	cmd.AddCommand(newServicesUninstallCmd())
-	cmd.AddCommand(newServicesStartCmd())
-	cmd.AddCommand(newServicesStopCmd())
-	cmd.AddCommand(newServicesRestartCmd())
-	cmd.AddCommand(newServicesStatusCmd())
+	cmd.AddCommand(newServicesStartCmd(state))
+	cmd.AddCommand(newServicesStopCmd(state))
+	cmd.AddCommand(newServicesRestartCmd(state))
+	cmd.AddCommand(newServicesStatusCmd(state))
 
 	return cmd
 }
@@ -50,6 +53,14 @@ func newServicesInstallCmd(state *cliState) *cobra.Command {
 		Short: "Install and load the system service",
 		Long:  "Install the Mimi launchd service so it starts automatically on login. Creates the plist file and loads it with launchctl.\n\nThe plist is a snapshot of the config taken at install time, so run install again after changing a setting it bakes in — it replaces the plist and reloads the service, and does nothing at all when the plist already matches.\n\nReloading waits for the running service to unload before loading the new plist, for up to five seconds; a service still loaded after that fails the install with its old plist untouched. A load that fails for any other reason leaves the new plist in place, so running install again retries just the load.\n\nThe daemon's stdout and stderr are captured beside settings.log_file, as <name>.out.log and <name>.err.log, and that directory is created if missing. When log_file is unset — or is not an absolute path, which launchd cannot open — they fall back to /tmp/mimi.log and /tmp/mimi.err.log. The plist also names both paths in the service's environment, which is what tells the daemon to empty them once at each start; nothing rotates them otherwise, and a service installed before that existed picks it up here.\n\nThe PATH the installed service runs its hooks with comes from settings.service_path; unset, it is /opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin. Nothing else reads that setting, so this command is what makes a change to it take effect.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			err := state.refuseOtherJob(
+				cmd.Context(),
+				"Turn that one off first, where you set it up. Two would start mimi over and over.",
+			)
+			if err != nil {
+				return err
+			}
+
 			logFile, servicePath := state.plistSettings()
 
 			outcome, err := defaultService.Install(
@@ -87,13 +98,18 @@ func newServicesUninstallCmd() *cobra.Command {
 	}
 }
 
-func newServicesStartCmd() *cobra.Command {
+func newServicesStartCmd(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "start",
 		Short: "Start the system service",
 		Long:  "Start the installed Mimi launchd service, including one that `mimi services stop` stopped. It loads the service again, and launchd starts it at login again from then on.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			err := defaultService.Start(cmd.Context())
+			err := state.refuseOtherJob(cmd.Context(), "It is running already.")
+			if err != nil {
+				return err
+			}
+
+			err = defaultService.Start(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -105,13 +121,21 @@ func newServicesStartCmd() *cobra.Command {
 	}
 }
 
-func newServicesStopCmd() *cobra.Command {
+func newServicesStopCmd(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "stop",
 		Short: "Stop the system service",
 		Long:  "Stop the Mimi launchd service and keep it stopped, across logins too, until `mimi services start`. mimi unloads and disables the service and leaves its plist installed.\n\nlaunchd keeps the service alive, so `mimi stop` only ends the daemon until launchd starts it again a moment later.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			err := defaultService.Stop(cmd.Context())
+			err := state.refuseOtherJob(
+				cmd.Context(),
+				"To stop it until the next login: launchctl bootout gui/$(id -u)/LABEL",
+			)
+			if err != nil {
+				return err
+			}
+
+			err = defaultService.Stop(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -123,13 +147,21 @@ func newServicesStopCmd() *cobra.Command {
 	}
 }
 
-func newServicesRestartCmd() *cobra.Command {
+func newServicesRestartCmd(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "restart",
 		Short: "Restart the system service",
 		Long:  "Restart the Mimi launchd service in one launchctl call: launchd kills the running daemon and spawns it again. Useful after configuration changes or to recover from an unresponsive state.\n\nThere has to be a loaded service to restart. When there is none, this says so and points at `mimi services install`, rather than reporting a failure to start whatever was not there. When launchctl cannot be run at all, that is reported as itself — nothing here knows whether a service is installed, so nothing here recommends installing one.",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			err := defaultService.Restart(cmd.Context())
+			err := state.refuseOtherJob(
+				cmd.Context(),
+				"To restart it: launchctl kickstart -k gui/$(id -u)/LABEL",
+			)
+			if err != nil {
+				return err
+			}
+
+			err = defaultService.Restart(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -141,7 +173,7 @@ func newServicesRestartCmd() *cobra.Command {
 	}
 }
 
-func newServicesStatusCmd() *cobra.Command {
+func newServicesStatusCmd(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "status",
 		Short: "Check the status of the system service",
@@ -149,9 +181,57 @@ func newServicesStatusCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			cmd.Println(formatStatus(defaultService.Status(cmd.Context())))
 
+			if label := state.otherJob(cmd.Context()); label != "" {
+				cmd.Printf("launchd runs mimi as %s, which another installer set up\n", label)
+			}
+
 			return nil
 		},
 	}
+}
+
+// otherJob is the launchd job of another installer that runs the daemon, such as
+// a Nix module's, or "".
+func (s *cliState) otherJob(ctx context.Context) string {
+	pidPath, _ := s.runtimePaths()
+
+	pid, running := daemon.RunningPID(pidPath)
+	if !running {
+		return ""
+	}
+
+	label := service.AgentForPID(ctx, pid)
+	if label == service.Label {
+		return ""
+	}
+
+	return label
+}
+
+// refuseOtherJob is an error when another installer's job runs the daemon and
+// mimi's own service is not installed. The command would then not reach the
+// daemon, or would add a second job that starts mimi again and again. advice is
+// what to do about the other job, whose label takes the place of LABEL.
+func (s *cliState) refuseOtherJob(ctx context.Context, advice string) error {
+	if defaultService.Status(ctx).Installed {
+		return nil
+	}
+
+	label := s.otherJob(ctx)
+	if label == "" {
+		return nil
+	}
+
+	return otherJobError(label, advice)
+}
+
+func otherJobError(label, advice string) error {
+	return derrors.Newf(
+		derrors.CodeServiceFailed,
+		"launchd runs mimi as %s, which another installer set up. %s",
+		label,
+		strings.ReplaceAll(advice, "LABEL", label),
+	)
 }
 
 // formatInstallOutcome renders what `mimi services install` did. Install is
