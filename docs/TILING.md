@@ -37,7 +37,8 @@ the frames to the windows.
    the store or keeping a copy under Home Manager.
 
 2. Name one in your config. `mimi config init` creates the file if you have
-   none.
+   none. That file has a `[tiling]` section already, so change the lines there.
+   A second section with the same name is an error.
 
    ```toml
    [tiling]
