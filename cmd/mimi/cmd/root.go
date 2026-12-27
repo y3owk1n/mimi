@@ -41,9 +41,9 @@ func newRootCmdWith(state *cliState) *cobra.Command {
 		Long: `mimi moves windows, switches spaces and tiles your desktop, without disabling
 SIP.
 
-"mimi action" and "mimi query" work on their own. Tiling, hooks, borders and the
-menu bar need the daemon, which "mimi start" runs and "mimi services install"
-starts at login.
+"mimi action" and "mimi query" work on their own. Tiling as windows open and
+close, hooks, borders and the menu bar need the daemon, which "mimi start" runs
+and "mimi services install" starts at login.
 
 New here? Run "mimi config init", then "mimi doctor" to see what is missing.`,
 		Version: Version,
