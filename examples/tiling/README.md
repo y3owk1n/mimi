@@ -42,7 +42,9 @@ config.toml, not in `rules.py`.
 
 ## Wiring it up
 
-Copy the directory somewhere, such as `~/.config/mimi/tiling/`, then:
+Copy the directory somewhere, such as `~/.config/mimi/tiling/`, then set these in
+your config. The default config has a `[tiling]` section already, so change the
+lines there.
 
 ```toml
 [tiling]

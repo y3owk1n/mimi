@@ -57,6 +57,7 @@ launchd service.
 | Run a command when an app, window, or space changes | `[hooks]` in config, see `mimi-setup-config` |
 | Draw a border around the focused window | `[border]` in config, see `mimi-setup-config` |
 | Tile windows | `[tiling]` plus a layout program, see `mimi-setup-layout` |
+| Try another layout on this space | `mimi tiling layout` |
 | Show the active space number in the menu bar | `[systray]` in config, see `mimi-setup-config` |
 | Run mimi at login | `mimi services install`, see `mimi-setup-config` |
 

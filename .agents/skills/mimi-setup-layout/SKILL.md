@@ -70,7 +70,9 @@ from.
 
 ## Wire it
 
-1. Add to `config.toml`, or create it with `mimi config init` first:
+1. Set these in `config.toml`, or create it with `mimi config init` first. The
+   default config has a `[tiling]` section already, so change the lines there.
+   mimi refuses a config with two.
 
    ```toml
    [tiling]
@@ -125,7 +127,11 @@ frames.
 
 ## Changing an existing setup
 
-**Switching layouts.** Change `layout` in `[tiling]` and save. The daemon
+**Trying another layout.** `mimi tiling layout stacked` switches the space in
+front, and so does **Layout** in the menu bar menu. The config stays as it is,
+and `mimi tiling layout default` goes back. An older mimi has no such command.
+
+**Switching layouts for good.** Change `layout` in `[tiling]` and save. The daemon
 runs the new layout on the next pass without a restart. mimi keeps state
 per layout, so the new layout starts each space from a null state, and
 switching back finds the old layout's state again. Nothing needs resetting
