@@ -136,7 +136,11 @@ func Load(path string) (*Config, error) {
 	}
 
 	if raw.Systray.ShowWorkspaceNumber != nil {
-		cfg.Systray.ShowWorkspaceNumber = *raw.Systray.ShowWorkspaceNumber
+		cfg.Systray.ShowSpaceNumber = *raw.Systray.ShowWorkspaceNumber
+	}
+
+	if raw.Systray.ShowSpaceNumber != nil {
+		cfg.Systray.ShowSpaceNumber = *raw.Systray.ShowSpaceNumber
 	}
 
 	applyDefaults(cfg, meta.IsDefined)

@@ -82,7 +82,7 @@ func validateFilters(kind HookKind, entry HookEntry) []string {
 
 	if entry.Space != "" {
 		if kind.Group != GroupWorkspace {
-			errs = append(errs, "space applies to workspace hooks only")
+			errs = append(errs, "space applies to space hooks only")
 		}
 
 		_, _, err := ParseSpaceFilter(entry.Space)
@@ -93,7 +93,7 @@ func validateFilters(kind HookKind, entry HookEntry) []string {
 
 	if entry.Display != "" {
 		if kind.Group != GroupWorkspace && kind.Group != GroupWindow {
-			errs = append(errs, "display applies to window and workspace hooks only")
+			errs = append(errs, "display applies to window and space hooks only")
 		}
 
 		_, _, err := ParseDisplayFilter(entry.Display)

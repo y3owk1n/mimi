@@ -95,7 +95,7 @@ func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, versi
 			configPath,
 			reload,
 			requestQuit,
-			cfg.Systray.ShowWorkspaceNumber,
+			cfg.Systray.ShowSpaceNumber,
 			logger.Named("systray"),
 		)
 	}

@@ -62,9 +62,9 @@ func TestLoad_SpaceFilterIsAcceptedAsANumberOrAString(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string]string{
-		"number":         "[hooks]\non_workspace_changed = [{ run = \"true\", space = 2 }]\n",
-		"string":         "[hooks]\non_workspace_changed = [{ run = \"true\", space = \"2\" }]\n",
-		"negated string": "[hooks]\non_workspace_changed = [{ run = \"true\", space = \"!2\" }]\n",
+		"number":         "[hooks]\non_space_changed = [{ run = \"true\", space = 2 }]\n",
+		"string":         "[hooks]\non_space_changed = [{ run = \"true\", space = \"2\" }]\n",
+		"negated string": "[hooks]\non_space_changed = [{ run = \"true\", space = \"!2\" }]\n",
 	}
 	want := map[string]string{"number": "2", "string": "2", "negated string": "!2"}
 
@@ -97,23 +97,23 @@ func TestLoad_RejectsFiltersThatCannotMean(t *testing.T) {
 	}{
 		"space on a window hook": {
 			src:  "[hooks]\non_window_focus = [{ run = \"true\", space = 2 }]\n",
-			want: "hooks.on_window_focus[0]: space applies to workspace hooks only",
+			want: "hooks.on_window_focus[0]: space applies to space hooks only",
 		},
 		"space zero": {
-			src:  "[hooks]\non_workspace_changed = [{ run = \"true\", space = 0 }]\n",
-			want: "hooks.on_workspace_changed[0]: space must be a 1-based space number",
+			src:  "[hooks]\non_space_changed = [{ run = \"true\", space = 0 }]\n",
+			want: "hooks.on_space_changed[0]: space must be a 1-based space number",
 		},
 		"space that is a word": {
-			src:  "[hooks]\non_workspace_changed = [{ run = \"true\", space = \"next\" }]\n",
-			want: "hooks.on_workspace_changed[0]: space must be a 1-based space number",
+			src:  "[hooks]\non_space_changed = [{ run = \"true\", space = \"next\" }]\n",
+			want: "hooks.on_space_changed[0]: space must be a 1-based space number",
 		},
 		"space of another type": {
-			src:  "[hooks]\non_workspace_changed = [{ run = \"true\", space = true }]\n",
-			want: "hooks.on_workspace_changed[0]: space must be a number or a string",
+			src:  "[hooks]\non_space_changed = [{ run = \"true\", space = true }]\n",
+			want: "hooks.on_space_changed[0]: space must be a number or a string",
 		},
 		"display on an app hook": {
 			src:  "[hooks]\non_app_activate = [{ run = \"true\", display = 1 }]\n",
-			want: "hooks.on_app_activate[0]: display applies to window and workspace hooks only",
+			want: "hooks.on_app_activate[0]: display applies to window and space hooks only",
 		},
 		"display zero": {
 			src:  "[hooks]\non_window_focus = [{ run = \"true\", display = 0 }]\n",

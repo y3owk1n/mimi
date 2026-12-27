@@ -205,7 +205,7 @@ alt - l         : mimi action focus_window right
 
 ```toml
 [hooks]
-on_workspace_changed = [
+on_space_changed = [
   { run = "sketchybar --trigger space_change INDEX=$mimi_SPACE_INDEX" },
   { run = "sketchybar --trigger work_mode", space = 2 },
 ]

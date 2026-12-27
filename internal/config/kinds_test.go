@@ -112,7 +112,8 @@ func TestHookKinds_TOMLKeysAreUniqueAndPrefixed(t *testing.T) {
 
 		seen[kind.TOMLKey] = struct{}{}
 
-		if want := "on_" + string(kind.Kind); want != kind.TOMLKey {
+		// A renamed key keeps the event's name in the old one.
+		if want := "on_" + string(kind.Kind); want != kind.TOMLKey && want != kind.OldKey {
 			t.Errorf("kind %q has TOML key %q, want %q", kind.Kind, kind.TOMLKey, want)
 		}
 	}

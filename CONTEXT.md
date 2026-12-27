@@ -84,8 +84,9 @@ _Avoid_: event type, event name
 
 **Query**:
 A read of desktop state that mimi reports without changing anything: the
-active space, the frontmost window. A query always runs on the direct path and
-never travels the socket.
+active space, the frontmost window. The daemon answers it when one is running,
+and the CLI reads the desktop itself when none is. Both read the desktop afresh
+and give the same answer.
 _Avoid_: action (an action changes the desktop), get, info, status (that is the
 daemon's health report)
 

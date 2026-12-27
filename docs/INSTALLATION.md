@@ -102,7 +102,7 @@ Use the nix-darwin module for a system-wide installation:
 
 				[systray]
 				enabled = true
-				show_workspace_number = true
+				show_space_number = true
             '';
          }
        ];
@@ -196,7 +196,7 @@ Use the home-manager module for a per-user installation:
 
 				[systray]
 				enabled = true
-				show_workspace_number = true
+				show_space_number = true
            '';
 
            # Option B: Use existing config file (takes precedence)
@@ -327,7 +327,7 @@ Inline config (home-manager):
 
 	[systray]
 	enabled = true
-	show_workspace_number = true
+	show_space_number = true
   '';
 }
 ```

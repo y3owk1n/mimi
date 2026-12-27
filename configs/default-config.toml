@@ -21,8 +21,8 @@
 #   mimi_WINDOW_NUMBER — the window's number, what focus_window --number takes
 #                       (window events only)
 #   mimi_TIMESTAMP    — RFC3339 timestamp
-# Workspace hooks also receive mimi_WINDOWS_COUNT, mimi_INFO, mimi_SPACE_INDEX
-# and mimi_SPACE_COUNT. Window and workspace hooks receive mimi_DISPLAY_INDEX.
+# Space hooks also receive mimi_WINDOWS_COUNT, mimi_INFO, mimi_SPACE_INDEX
+# and mimi_SPACE_COUNT. Window and space hooks receive mimi_DISPLAY_INDEX.
 # on_display_changed receives mimi_DISPLAYS_COUNT and mimi_DISPLAYS, and
 # on_appearance_changed receives mimi_APPEARANCE. See docs/CONFIGURATION.md.
 # =============================================================================
@@ -64,7 +64,7 @@ resize_debounce_ms = 250
 
 [systray]
 enabled = true
-show_workspace_number = true
+show_space_number = true
 
 # =============================================================================
 # Appearance
@@ -246,9 +246,9 @@ focus_follows_mouse = false
 #   app          — only fire when app name matches (glob: "Slack", "Code*")
 #   bundle_id    — only fire when bundle ID matches (glob)
 #   title        — only fire when window title matches (regex)
-#   space        — only fire on this 1-based space number (workspace hooks only)
+#   space        — only fire on this 1-based space number (space hooks only)
 #   display      — only fire on this display, as move_window_to_display counts
-#                  them (window and workspace hooks only)
+#                  them (window and space hooks only)
 #   timeout_secs — override global hook_timeout_secs for this entry
 #   async        — run in background without blocking (default: false)
 #
@@ -331,11 +331,11 @@ focus_follows_mouse = false
 #     "echo 'window moved: $mimi_APP_NAME — $mimi_WINDOW_TITLE'"
 # ]
 
-# ── Workspace / Space Events ──────────────────────────────────────────────────
+# ── Space Events ──────────────────────────────────────────────────────────────
 
 # Active Space / Desktop changed (Mission Control).
-# on_workspace_changed = [
-#     "echo 'workspace changed'",
+# on_space_changed = [
+#     "echo 'space changed'",
 #     { run = "echo on the second space", space = 2 },
 #     { run = "echo on any other space", space = "!2" },
 # ]

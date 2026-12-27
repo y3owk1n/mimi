@@ -22,7 +22,7 @@ import (
 var hookTableHeadings = map[string]HookGroup{
 	"Application Lifecycle":                  GroupApp,
 	"Window events (requires Accessibility)": GroupWindow,
-	"Workspace events":                       GroupWorkspace,
+	"Space events":                           GroupWorkspace,
 	"System events":                          GroupSystem,
 }
 

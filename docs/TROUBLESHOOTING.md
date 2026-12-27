@@ -123,7 +123,7 @@ read `socketFile`.
    carried. It reports every hook of the kind as matched or skipped with the
    reason, and shows what a matched one printed, without the daemon.
 5. Set `log_level = "debug"` in the config and check the logs.
-6. Window hooks require Accessibility. Workspace hooks do not.
+6. Window hooks require Accessibility. Space hooks do not.
 
 ## A hook works by hand, but does nothing under the installed service
 

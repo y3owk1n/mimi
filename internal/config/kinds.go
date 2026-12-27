@@ -5,7 +5,7 @@ import "github.com/y3owk1n/mimi/internal/events"
 // HookGroup classifies a hook kind by the macOS observer machinery it needs,
 // mirroring the four sections users already see in docs/CONFIGURATION.md:
 // "Application Lifecycle", "Window events (requires Accessibility)",
-// "Workspace events" and "System events".
+// "Space events" and "System events".
 //
 // The group says which kinds belong together, not which observers the daemon
 // switches on for them — that mapping is a policy decision (window hooks also
@@ -35,12 +35,23 @@ type HookKind struct {
 	Kind events.EventKind
 	// TOMLKey is the key users write under [hooks] in their config file.
 	TOMLKey string
+	// OldKey is a key the kind went by before, which still works, or "".
+	OldKey string
 	// Group classifies the kind; see HookGroup.
 	Group HookGroup
 	// Entries returns a pointer to this kind's entries inside a HooksConfig,
 	// so both decoding (write) and every enumeration (read) can fold over the
 	// same table rather than restating the field names.
 	Entries func(*HooksConfig) *[]HookEntry
+}
+
+// Keys is every key the kind takes under [hooks], the current one first.
+func (k HookKind) Keys() []string {
+	if k.OldKey == "" {
+		return []string{k.TOMLKey}
+	}
+
+	return []string{k.TOMLKey, k.OldKey}
 }
 
 // HookKinds is the single source of truth for the hookable event kinds on the
@@ -142,7 +153,8 @@ var HookKinds = []HookKind{
 	},
 	{
 		Kind:    events.WorkspaceChanged,
-		TOMLKey: "on_workspace_changed",
+		TOMLKey: "on_space_changed",
+		OldKey:  "on_workspace_changed",
 		Group:   GroupWorkspace,
 		Entries: func(h *HooksConfig) *[]HookEntry { return &h.WorkspaceChanged },
 	},
