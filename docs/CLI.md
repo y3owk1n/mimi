@@ -798,6 +798,13 @@ config applied, when, and what triggered it, `fsnotify` for a save and
 failed reload adds the reason, and a reload that changed settings it cannot
 apply lists them on the lines after it.
 
+A `layout` line appears while a layout does not work. It names the layout, says
+since when, and ends with the last line of its error:
+
+```
+layout: bsp stopped working at 10:42:07: NameError: name 'gap' is not defined: exit status 1
+```
+
 The two Accessibility lines can differ. macOS grants the permission per
 binary, and a CLI run from a terminal asks on the terminal's behalf. Hooks,
 tiling and borders run in the daemon, so they need the daemon's grant.

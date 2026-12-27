@@ -141,9 +141,8 @@ func (r *Resident) Reduce(ctx context.Context, input Input) (Output, error) {
 }
 
 // residentError is why the program gave no answer. stderr is what it wrote
-// there, read once it has exited.
+// there before it exited.
 func residentError(err error, stderr string) error {
-	// It is what a program that answered nothing has to say for itself.
 	if errors.Is(err, errNoAnswer) {
 		return derrors.Newf(
 			derrors.CodeActionFailed,

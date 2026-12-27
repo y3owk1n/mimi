@@ -82,7 +82,7 @@ func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
 func TestComponent_Refresh_OffersToFixABrokenLayout(t *testing.T) {
 	t.Parallel()
 
-	state := MenuState{Accessible: true, Tiling: true, Running: true, Layout: "bsp"}
+	state := MenuState{Accessible: true, Tiling: true, Running: true, Layout: "grid"}
 
 	component := NewComponent("v0", "", nil, func() {}, false, nil)
 	defer component.Close()
@@ -99,12 +99,12 @@ func TestComponent_Refresh_OffersToFixABrokenLayout(t *testing.T) {
 		t.Fatal("the menu offers to fix a layout that works")
 	}
 
-	state.Broken = &BrokenLayout{Name: "bsp", Reason: "NameError: gap"}
+	state.Broken = &BrokenLayout{Name: "grid", Reason: "NameError: gap"}
 
 	component.refresh()
 
 	if component.mFixLayout.Hidden() || !component.mLayout.Hidden() ||
-		component.mFixLayout.Title() != "Fix Layout “bsp”…" ||
+		component.mFixLayout.Title() != "Fix Layout “grid”…" ||
 		component.mFixLayout.Subtitle() != "NameError: gap" {
 		t.Fatalf("broken: hidden %t, title %q, subtitle %q", component.mFixLayout.Hidden(),
 			component.mFixLayout.Title(), component.mFixLayout.Subtitle())

@@ -77,6 +77,14 @@ A pause keeps everything the layout remembers, and a config reload does not end
 it. Resuming puts the windows back. Restarting the daemon ends a pause.
 `on_tiling_changed` runs a command at each change.
 
+## When a layout breaks
+
+The windows stay where they are. mimi runs the layout again at the next event,
+so fixing the script is enough. Until then the title in the menu bar has a
+warning sign, the menu has **Fix Layout** with the error, and `mimi status` has a
+`layout` line. A layout that breaks on one display stops the others too, since
+mimi places the windows of every display at once.
+
 ## What needs what
 
 | Part | Needs |
