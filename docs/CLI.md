@@ -1,6 +1,6 @@
 # CLI usage
 
-mimi is a macOS window and space utility. Use `mimi action` for immediate commands, or `mimi start` to run the hook daemon.
+mimi is a macOS window and space utility. Use `mimi action` for immediate commands, or `mimi start` to run the daemon, which does tiling, hooks, borders and the menu bar.
 
 ---
 
@@ -11,7 +11,7 @@ mimi is a macOS window and space utility. Use `mimi action` for immediate comman
 - [Window and space actions](#window-and-space-actions)
 - [Queries](#queries)
 - [Tiling](#tiling)
-- [Hook daemon](#hook-daemon)
+- [The daemon](#the-daemon)
 - [Hooks](#hooks)
 - [Service management](#service-management)
 - [Configuration management](#configuration-management)
@@ -755,11 +755,11 @@ layout, or `mimi tiling relayout` runs it now. Needs a running daemon.
 
 ---
 
-## Hook daemon
+## The daemon
 
 ### `mimi start`
 
-Start the daemon that watches window and space events and runs your hooks.
+Start the daemon, which does tiling, hooks, borders and the menu bar.
 On first run without a config file, mimi offers to create one.
 
 ```bash

@@ -21,12 +21,14 @@ import (
 func newHooksCmd(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "hooks",
-		Short: "List the hooks in the config, or fire one kind by hand",
-		Long: `Read the hooks the config binds, and run the hooks of one kind against an
-event you describe, in this process, the way the daemon would run them.
+		Short: "List your hooks, run one by hand, or watch events",
+		Long: `A hook is a command in the config that the daemon runs when something happens,
+such as a window opening or a space changing.
 
+Examples:
   mimi hooks list
-  mimi hooks fire on_app_activate --app Safari`,
+  mimi hooks fire on_app_activate --app Safari
+  mimi hooks tail`,
 	}
 
 	answerGroup(

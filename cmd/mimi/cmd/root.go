@@ -38,11 +38,14 @@ func newRootCmdWith(state *cliState) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "mimi",
 		Short: "macOS window and space utility",
-		Long: `mimi provides macOS-native window and space management without disabling SIP.
+		Long: `mimi moves windows, switches spaces and tiles your desktop, without disabling
+SIP.
 
-Use "mimi action" for immediate commands (focus window, switch space, move window).
-Use "mimi query" to read the active space or the frontmost window as JSON.
-Use "mimi start" to run the background daemon and react to window/space events via hooks.`,
+"mimi action" and "mimi query" work on their own. Tiling, hooks, borders and the
+menu bar need the daemon, which "mimi start" runs and "mimi services install"
+starts at login.
+
+New here? Run "mimi config init", then "mimi doctor" to see what is missing.`,
 		Version: Version,
 		// Cobra runs the nearest persistent pre-run it finds walking up from the
 		// command that executes, so resolving here covers every command in the
@@ -102,6 +105,10 @@ Use "mimi start" to run the background daemon and react to window/space events v
 	root.AddCommand(newActionCmd(state))
 	root.AddCommand(newQueryCmd(state))
 	root.AddCommand(newTilingCmd(state))
+
+	listUnder(root, "Windows and spaces", "action", "query", "tiling")
+	listUnder(root, "The daemon", "start", "stop", "status", "services")
+	listUnder(root, "Set up and fix", "config", "hooks", "doctor")
 
 	return root
 }

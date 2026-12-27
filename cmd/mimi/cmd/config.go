@@ -18,16 +18,15 @@ import (
 func newConfigCmd(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Manage Mimi configuration",
-		Long: `Commands for managing the Mimi configuration file and runtime settings.
+		Short: "Create, check and reload the config file",
+		Long: `Create, check and reload the config file.
 
-Subcommands:
-  dump       Print the resolved configuration as JSON
-  reload     Reload configuration from disk without restarting
-  init       Create a default configuration file to get started
-  validate   Check a configuration file for errors
+The daemon reloads it by itself when you save it. The menu bar menu opens it
+with Open Config.
 
-See 'mimi config <subcommand> --help' for details on each.`,
+Examples:
+  mimi config init
+  mimi config validate`,
 	}
 
 	answerGroup(cmd, "")
