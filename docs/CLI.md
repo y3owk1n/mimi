@@ -306,7 +306,8 @@ split edges. A window too small to give up its margins gets the requested size
 with no margins.
 
 Give a preset or at least one flag besides `--number`. Without either, the
-command fails and the window stays as it is.
+command fails and the window stays as it is. `--anchor cc` centres a window and
+keeps its size.
 
 **Presets:**
 
