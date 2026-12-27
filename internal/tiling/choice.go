@@ -26,6 +26,9 @@ type Choices struct {
 	Default string `json:"default"`
 	// Layouts is all of them, in order.
 	Layouts []string `json:"layouts"`
+	// Commands is the ones the current layout answers. It is empty until the
+	// layout has run, and for one that lists none.
+	Commands []string `json:"commands,omitempty"`
 }
 
 // NoChoices is what there is to say with no engine running.
@@ -279,9 +282,10 @@ func (e *Engine) placeInFrontLocked() (place, error) {
 
 func (e *Engine) choicesLocked(at place) Choices {
 	return Choices{
-		Current: e.nameOf(e.layoutAtLocked(at)),
-		Default: e.nameOf(e.layouts.LayoutFor(at.display, at.space)),
-		Layouts: e.LayoutNames(),
+		Current:  e.nameOf(e.layoutAtLocked(at)),
+		Default:  e.nameOf(e.layouts.LayoutFor(at.display, at.space)),
+		Layouts:  e.LayoutNames(),
+		Commands: e.asks.commandsOf(e.layoutAtLocked(at)),
 	}
 }
 

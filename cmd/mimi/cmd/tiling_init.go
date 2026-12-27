@@ -74,6 +74,7 @@ Examples:
 	}
 
 	cmd.Flags().StringVar(&dir, "dir", "", "Write the layouts to this directory")
+	_ = cmd.MarkFlagDirname("dir")
 	cmd.Flags().BoolVar(&force, "force", false, "Replace the layouts that are already there")
 
 	return cmd

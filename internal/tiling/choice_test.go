@@ -252,6 +252,25 @@ func TestEngine_Choices_TellLayoutsOfOneNameApart(t *testing.T) {
 	}
 }
 
+// TestEngine_Choices_ListTheCommandsOfTheCurrentLayout pins the commands the
+// answer carries, which are the ones the layout listed when it ran.
+func TestEngine_Choices_ListTheCommandsOfTheCurrentLayout(t *testing.T) {
+	t.Parallel()
+
+	engine := tiling.New(newDesktop(), nil, nil)
+	engine.Update(enabled(`echo '{"frames":[],"commands":["grow","ratio"]}'`), shell)
+
+	err := engine.Pass(context.Background(), tiling.Event{Kind: tiling.EventReload})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := engine.Choices()
+	if err != nil || !reflect.DeepEqual(got.Commands, []string{"grow", "ratio"}) {
+		t.Fatalf("Choices() = %+v, %v, want the commands grow and ratio", got, err)
+	}
+}
+
 // TestEngine_ChooseLayout_EndsTheTabsOfASpaceThatGoesBackToNone pins that going
 // back to no layout takes the tab bar with it.
 func TestEngine_ChooseLayout_EndsTheTabsOfASpaceThatGoesBackToNone(t *testing.T) {
