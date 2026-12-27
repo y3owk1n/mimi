@@ -50,3 +50,18 @@ func TestStop_LeavesAloneAProcessThatTookAStalePID(t *testing.T) {
 		t.Fatalf("stop ended the process that took the stale pid: %v", signalErr)
 	}
 }
+
+// TestStartsAgain_NamesTheCommandThatStopsTheJob pins what mimi stop says of a
+// daemon launchd keeps running, for mimi's own service and for another's.
+func TestStartsAgain_NamesTheCommandThatStopsTheJob(t *testing.T) {
+	t.Parallel()
+
+	for label, want := range map[string]string{
+		"com.y3owk1n.mimi":            "To keep it stopped: mimi services stop",
+		"org.nix-community.home.mimi": "launchctl bootout gui/$(id -u)/org.nix-community.home.mimi",
+	} {
+		if got := startsAgain(label); !strings.HasSuffix(got, want) {
+			t.Errorf("startsAgain(%s) = %q, want %q at its end", label, got, want)
+		}
+	}
+}

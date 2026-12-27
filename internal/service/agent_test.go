@@ -14,3 +14,13 @@ func TestAgentForPID_FindsTheLabelHoldingThePID(t *testing.T) {
 		t.Fatalf("a pid no job holds gave %q", got)
 	}
 }
+
+// TestAgentForPID_IgnoresAnApplicationOpenedByHand pins that a mimi opened from
+// the Finder, which launchd lists but does not start again, has no job.
+func TestAgentForPID_IgnoresAnApplicationOpenedByHand(t *testing.T) {
+	listing := "4774\t0\tapplication.com.y3owk1n.mimi.1152921500312.1152921500317\n"
+
+	if got := agentForPID(listing, 4774); got != "" {
+		t.Fatalf("got %q, want no job", got)
+	}
+}

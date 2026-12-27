@@ -801,8 +801,10 @@ mimi start -c /path/to/config.toml
 
 Stop the running daemon via SIGTERM. With no PID file, or one that names a
 process other than a running mimi, it prints that mimi is not running and exits
-0. A daemon the launchd service runs starts again a moment later. Use
-`mimi services stop` to stop the service.
+0. launchd starts a daemon it keeps running again a moment later. `mimi stop` then
+says so, with the command that stops the service, `mimi services stop` for
+mimi's own. **Quit Mimi** in the menu bar menu quits either way, until the next
+login.
 
 ### `mimi status`
 
