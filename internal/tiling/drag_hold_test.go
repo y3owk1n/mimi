@@ -259,19 +259,26 @@ func TestEngine_Run_DoesNotRepeatAFailedPass(t *testing.T) {
 
 	go engine.Run(t.Context(), make(chan events.Event))
 
-	time.Sleep(500 * time.Millisecond)
+	failed := func() int { return logs.FilterMessage("pass failed").Len() }
+
+	for deadline := time.Now().Add(10 * time.Second); failed() == 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the log says nothing of the failed pass")
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// Long enough for many more passes, were the first one repeated.
+	time.Sleep(300 * time.Millisecond)
 
 	seen, err := os.ReadFile(runs)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got := strings.Count(string(seen), "run"); got != 1 {
-		t.Errorf("the failing layout ran %d times for one event, want 1", got)
-	}
-
-	if got := logs.FilterMessage("pass failed").Len(); got != 1 {
-		t.Errorf("the log has %d failed passes, want 1", got)
+	if got := strings.Count(string(seen), "run"); got != 1 || failed() != 1 {
+		t.Errorf("ran %d times and logged %d failures for one event, want 1 each", got, failed())
 	}
 }
 
