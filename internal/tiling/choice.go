@@ -101,27 +101,9 @@ func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error)
 
 	now, before := e.choicesLocked(front), e.layoutAtLocked(front)
 
-	if name == action.LayoutDefault {
-		delete(e.chosen, front.spaceID)
-	} else {
-		name = now.resolve(name)
-		choices := choicesOf(e.layouts)
-
-		wanted := slices.IndexFunc(choices, func(c choice) bool { return c.name == name })
-		if wanted < 0 {
-			return Choices{}, derrors.Newf(
-				derrors.CodeInvalidInput,
-				"there is no layout %q (there is: %s)",
-				name,
-				strings.Join(now.Layouts, ", "),
-			)
-		}
-
-		if e.chosen == nil {
-			e.chosen = map[uint64]string{}
-		}
-
-		e.chosen[front.spaceID] = choices[wanted].command
+	err = e.keepChoiceLocked(front.spaceID, now.resolve(name))
+	if err != nil {
+		return Choices{}, err
 	}
 
 	if e.layoutAtLocked(front) == before {
@@ -139,6 +121,36 @@ func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error)
 	err = e.passLocked(ctx, Event{Kind: EventReload})
 
 	return e.choicesLocked(front), err
+}
+
+// keepChoiceLocked files the layout name under a space, or drops the one there
+// for the default. The caller holds the lock.
+func (e *Engine) keepChoiceLocked(spaceID uint64, name string) error {
+	if name == action.LayoutDefault {
+		delete(e.chosen, spaceID)
+
+		return nil
+	}
+
+	choices := choicesOf(e.layouts)
+
+	wanted := slices.IndexFunc(choices, func(c choice) bool { return c.name == name })
+	if wanted < 0 {
+		return derrors.Newf(
+			derrors.CodeInvalidInput,
+			"there is no layout %q (there is: %s)",
+			name,
+			strings.Join(e.LayoutNames(), ", "),
+		)
+	}
+
+	if e.chosen == nil {
+		e.chosen = map[uint64]string{}
+	}
+
+	e.chosen[spaceID] = choices[wanted].command
+
+	return nil
 }
 
 // setProgramsLocked makes the programs the config and the user's choices name,

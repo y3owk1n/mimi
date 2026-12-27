@@ -31,16 +31,17 @@ func tilingAnswer(
 	case action.TilingWindows:
 		return json.Marshal(tiler.Placement())
 	case action.TilingLayout:
-		if args.Name == "" {
-			choices, err := tiler.Choices()
-			if err != nil {
-				return nil, err
-			}
+		var (
+			choices tiling.Choices
+			err     error
+		)
 
-			return json.Marshal(choices)
+		if args.Name == "" {
+			choices, err = tiler.Choices()
+		} else {
+			choices, err = tiler.ChooseLayout(ctx, args.Name)
 		}
 
-		choices, err := tiler.ChooseLayout(ctx, args.Name)
 		if err != nil {
 			return nil, err
 		}

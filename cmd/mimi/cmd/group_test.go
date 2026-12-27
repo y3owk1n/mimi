@@ -38,7 +38,7 @@ func TestGroups_NameTheCommandAWrongWordMeant(t *testing.T) {
 }
 
 // TestGroups_StillRefuseAnUnknownFlag pins that a wrong flag with no command
-// before it stays an error of its own.
+// before it is still the error.
 func TestGroups_StillRefuseAnUnknownFlag(t *testing.T) {
 	t.Parallel()
 
