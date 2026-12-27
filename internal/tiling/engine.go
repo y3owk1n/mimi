@@ -3,6 +3,7 @@ package tiling
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -489,6 +490,16 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 		timer.Reset(delay)
 	}
 
+	// holdForDrop puts the pending event off until the user lets go of the
+	// window they are dragging. What the drop turns out to be runs instead, or
+	// the event itself when it was no drag.
+	holdForDrop := func() {
+		displaced := pending
+		asked = &displaced
+
+		arm(Event{Kind: string(events.WindowMove)}, e.settleWindow())
+	}
+
 	for {
 		select {
 		case <-ctx.Done():
@@ -541,6 +552,15 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 
 			holding = false
 
+			// Grabbing a window of another application activates that
+			// application. A pass now would pull the window back from
+			// under the pointer, so it waits for the drop.
+			if !isDrag(pending.Kind) && e.dragging() {
+				holdForDrop()
+
+				continue
+			}
+
 			// A drag settles into one pass, whatever mix of move and
 			// resize events it raised on the way: what it was is decided
 			// here, from where the windows ended up. One the user is
@@ -575,7 +595,15 @@ func (e *Engine) Run(ctx context.Context, sub events.Subscriber) {
 
 			creators = nil
 
+			pending.yields = !isDrag(pending.Kind)
+
 			err := e.Pass(ctx, pending)
+			if errors.Is(err, errDragBegan) {
+				holdForDrop()
+
+				continue
+			}
+
 			if err != nil {
 				e.logger.Warnw("pass failed", "kind", pending.Kind, "err", err)
 			}
@@ -760,6 +788,10 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	}
 
 	layoutMS := time.Since(layoutStart).Milliseconds()
+
+	if event.yields && e.draggingLocked() {
+		return errDragBegan
+	}
 
 	e.readAt = passStart
 

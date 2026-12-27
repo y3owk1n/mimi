@@ -1,6 +1,9 @@
 package tiling //nolint:testpackage // sets the resize grace, as resize_test does
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -51,6 +54,108 @@ func TestEngine_Run_WaitsForTheMouseBeforeLayingOutADrag(t *testing.T) {
 
 	if applies := desktop.count(); applies != 1 {
 		t.Fatalf("the drag was laid out %d times while the button was held, want none", applies-1)
+	}
+
+	held.Store(false)
+	waitForCount(t, desktop, 2)
+}
+
+// TestEngine_Run_LeavesAWindowAloneWhileItIsDragged pins that an event raised
+// during a drag, such as the activation that grabbing the window causes, does
+// not pull the window back, and that the drop still reaches the layout as a
+// drag.
+func TestEngine_Run_LeavesAWindowAloneWhileItIsDragged(t *testing.T) {
+	t.Parallel()
+
+	seen := filepath.Join(t.TempDir(), "kinds")
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout:         `tee -a ` + seen + ` | ` + placeOneWindow,
+	}, "/bin/sh")
+
+	var held atomic.Bool
+
+	engine.SetMouse(held.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+	held.Store(true)
+	desktop.move(300)
+
+	sub <- events.Event{Kind: events.AppActivate, PID: 10}
+
+	time.Sleep(200 * time.Millisecond)
+
+	if applies := desktop.count(); applies != 1 {
+		t.Fatalf("laid out %d times while the window was dragged, want none", applies-1)
+	}
+
+	held.Store(false)
+	waitForCount(t, desktop, 2)
+
+	inputs, err := os.ReadFile(seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(inputs), `"kind":"window_move"`) {
+		t.Error("the drop reached the layout as another event, want window_move")
+	}
+}
+
+// TestEngine_Run_GivesWayToADragThatBeginsUnderAPass pins that a pass whose
+// layout was already running when the user began to drag writes nothing.
+func TestEngine_Run_GivesWayToADragThatBeginsUnderAPass(t *testing.T) {
+	t.Parallel()
+
+	started := filepath.Join(t.TempDir(), "started")
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout:         `echo >> ` + started + `; sleep 0.2; ` + placeOneWindow,
+	}, "/bin/sh")
+
+	var held atomic.Bool
+
+	engine.SetMouse(held.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+
+	sub <- events.Event{Kind: events.AppActivate, PID: 10}
+
+	deadline := time.Now().Add(2 * time.Second)
+
+	for runs := 0; runs < 2 && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		lines, _ := os.ReadFile(started)
+		runs = strings.Count(string(lines), "\n")
+	}
+
+	held.Store(true)
+	desktop.move(300)
+	time.Sleep(400 * time.Millisecond)
+
+	if applies := desktop.count(); applies != 1 {
+		t.Fatalf("laid out %d times over the drag, want none", applies-1)
 	}
 
 	held.Store(false)
