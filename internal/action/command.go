@@ -338,13 +338,6 @@ func NewMoveWindowToDisplayCommand(args []string) (Command, error) {
 // what the socket carries and the request is not something that survives the
 // trip.
 func NewResizeWindowCommand(args ResizeWindowArgs) (Command, error) {
-	if args == (ResizeWindowArgs{}) {
-		return Command{}, derrors.New(
-			derrors.CodeInvalidInput,
-			"resize_window needs a preset, such as left-half, or a flag, such as --width 800",
-		)
-	}
-
 	if args.restores() {
 		return Command{Name: NameResizeWindow, ResizeWindow: args}, validateRestore(args)
 	}
