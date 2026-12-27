@@ -226,6 +226,7 @@ func runCore(
 				accessibilityGranted,
 				permissions.Check().Accessibility,
 				pipeline.engines.tiler.Paused(),
+				pipeline.engines.tiler.Failure(),
 				cfgReloader.Current,
 				cfgReloader.LastReload,
 			)
@@ -600,18 +601,26 @@ func menuSource(built *engines, current func() *config.Config) systray.Source {
 		State: func() systray.MenuState {
 			accessible := permissions.Check().Accessibility
 
-			return systray.MenuState{
+			state := systray.MenuState{
 				Accessible: accessible,
 				Tiling:     current().Tiling.Enabled,
 				Running:    accessible && built.tiler.Enabled(),
 				Paused:     built.tiler.Paused(),
 				Layout:     built.tiler.LayoutInFront(),
 			}
+			if failure := built.tiler.Failure(); failure != nil {
+				state.Broken = &systray.BrokenLayout{
+					Name: failure.Layout, File: failure.File, Reason: failure.Reason,
+				}
+			}
+
+			return state
 		},
 		ToggleTiling: built.tiler.TogglePause,
 		WatchPause: func(tell func(bool)) {
 			built.tiler.OnModeChange(func(mode tiling.Mode) { tell(mode == tiling.ModePaused) })
 		},
+		WatchLayout: built.tiler.OnFailure,
 	}
 }
 

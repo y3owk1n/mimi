@@ -9,6 +9,7 @@ void MimiQuit(void);
 
 void MimiSetTitle(const char *title);
 void MimiSetDimmed(bool dimmed);
+void MimiSetWarning(bool warning);
 void MimiSetTooltip(const char *tooltip);
 void MimiStartWorkspaceTitleObserver(void);
 void MimiStopWorkspaceTitleObserver(void);
@@ -22,6 +23,7 @@ void MimiSetItemHidden(int menuId, bool hidden);
 void MimiSetItemChecked(int menuId, bool checked);
 void MimiSetItemDisabled(int menuId, short disabled);
 void MimiSetItemTitle(int menuId, const char *title);
+void MimiSetItemSubtitle(int menuId, const char *subtitle);
 void MimiSetItemShortcut(int menuId, const char *key);
 void MimiShowAboutPanel(const char *version);
 

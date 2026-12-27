@@ -170,6 +170,15 @@ func printProbe(cmd *cobra.Command, socketPath string) {
 		onOff(status.Features.Systray),
 	)
 
+	if broken := status.LayoutFailure; broken != nil {
+		cmd.Printf(
+			"layout: %s stopped working at %s: %s\n",
+			broken.Layout,
+			broken.At.Format(time.TimeOnly),
+			broken.Reason,
+		)
+	}
+
 	if status.Accessibility != nil {
 		if *status.Accessibility {
 			cmd.Println("accessibility (daemon): granted")

@@ -266,8 +266,6 @@ void MimiSetTitle(const char *title) {
 
 	dispatch_async(dispatch_get_main_queue(), ^{
 		if (appDelegate && appDelegate.statusItem) {
-			appDelegate.statusItem.button.image = nil;
-			[appDelegate.statusItem.button setImagePosition:NSNoImage];
 			appDelegate.statusItem.button.title = str;
 		}
 	});
@@ -276,6 +274,16 @@ void MimiSetTitle(const char *title) {
 void MimiSetDimmed(bool dimmed) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		appDelegate.statusItem.button.appearsDisabled = dimmed;
+	});
+}
+
+void MimiSetWarning(bool warning) {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		NSStatusBarButton *button = appDelegate.statusItem.button;
+		button.image = warning ? [NSImage imageWithSystemSymbolName:@"exclamationmark.triangle.fill"
+		                                   accessibilityDescription:@"the layout is not working"]
+		                       : nil;
+		button.imagePosition = warning ? NSImageTrailing : NSNoImage;
 	});
 }
 
@@ -423,8 +431,6 @@ static void refreshWorkspaceTitle(void) {
 
 	gLastWorkspaceTitle = title;
 
-	appDelegate.statusItem.button.image = nil;
-	[appDelegate.statusItem.button setImagePosition:NSNoImage];
 	appDelegate.statusItem.button.attributedTitle = title;
 }
 
@@ -599,6 +605,17 @@ void MimiSetItemTitle(int menuId, const char *title) {
 		NSMenuItem *item = findItemByTag(menuId);
 		if (item)
 			[item setTitle:str];
+	});
+}
+
+void MimiSetItemSubtitle(int menuId, const char *subtitle) {
+	NSString *str = [NSString stringWithUTF8String:subtitle];
+
+	runOnMainThread(^{
+		NSMenuItem *item = findItemByTag(menuId);
+		if (@available(macOS 14.4, *))
+			item.subtitle = str;
+		item.toolTip = str;
 	});
 }
 

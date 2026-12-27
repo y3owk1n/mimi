@@ -49,6 +49,8 @@ type Resident struct {
 	proc     *residentProcess
 	failures int
 	failedAt time.Time
+	// lastErr is what the last of them returned.
+	lastErr error
 }
 
 // NewResident returns a Resident that starts its program on the first
@@ -130,35 +132,38 @@ func (r *Resident) Reduce(ctx context.Context, input Input) (Output, error) {
 		r.failures++
 		r.failedAt = time.Now()
 
-		// What it wrote to stderr is read once it has exited, and is what
-		// a program that answered nothing has to say for itself.
-		if errors.Is(reduceErr, errNoAnswer) {
-			return Output{}, derrors.Newf(
-				derrors.CodeActionFailed,
-				"layout exited without answering%s",
-				stderrSuffix(stderr),
-			)
-		}
+		r.lastErr = residentError(reduceErr, stderr)
 
-		// A program that crashed mid-answer or ran past its timeout has
-		// usually written why to stderr, so the pass's error includes it.
-		if strings.TrimSpace(stderr) != "" {
-			return Output{}, derrors.Wrapf(
-				reduceErr,
-				derrors.CodeActionFailed,
-				"layout failed%s",
-				stderrSuffix(stderr),
-			)
-		}
-
-		if errors.Is(reduceErr, errResidentGone) {
-			return Output{}, derrors.Wrap(reduceErr, derrors.CodeActionFailed, "layout failed")
-		}
-
-		return Output{}, reduceErr
+		return Output{}, r.lastErr
 	}
 
 	return Output{}, derrors.New(derrors.CodeActionFailed, "layout failed")
+}
+
+// residentError is why the program gave no answer. stderr is what it wrote
+// there, read once it has exited.
+func residentError(err error, stderr string) error {
+	// It is what a program that answered nothing has to say for itself.
+	if errors.Is(err, errNoAnswer) {
+		return derrors.Newf(
+			derrors.CodeActionFailed,
+			"layout exited without answering%s",
+			stderrSuffix(stderr),
+		)
+	}
+
+	// A program that crashed mid-answer or ran past its timeout has
+	// usually written why to stderr, so the pass's error includes it.
+	if strings.TrimSpace(stderr) != "" || errors.Is(err, errResidentGone) {
+		return derrors.Wrapf(
+			err,
+			derrors.CodeActionFailed,
+			"layout failed%s",
+			stderrSuffix(stderr),
+		)
+	}
+
+	return err
 }
 
 // Stop ends the program, if it runs. The next Reduce starts it again.
@@ -188,7 +193,8 @@ func (r *Resident) ensureLocked() (*residentProcess, error) {
 	if r.failures > 0 {
 		backoff := min(residentBackoffFirst<<(r.failures-1), residentBackoffLast)
 		if wait := time.Until(r.failedAt.Add(backoff)); wait > 0 {
-			return nil, derrors.Newf(
+			return nil, derrors.Wrapf(
+				r.lastErr,
 				derrors.CodeActionFailed,
 				"layout failed %d times in a row; restarting in %s",
 				r.failures,
@@ -220,8 +226,9 @@ func (r *Resident) ensureLocked() (*residentProcess, error) {
 	if err != nil {
 		r.failures++
 		r.failedAt = time.Now()
+		r.lastErr = derrors.Wrapf(err, derrors.CodeActionFailed, "starting layout")
 
-		return nil, derrors.Wrapf(err, derrors.CodeActionFailed, "starting layout")
+		return nil, r.lastErr
 	}
 
 	proc := &residentProcess{cmd: cmd, stdin: stdin, stderr: stderr, lines: make(chan residentLine)}
