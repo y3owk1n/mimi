@@ -5,6 +5,8 @@ package native
 */
 import "C"
 
+import "time"
+
 // DropzoneStyle is how the drop zone is drawn: its fill, its outline and
 // how wide, and its corner radius, in points. A Radius of FollowWindowRadius
 // follows the corner of Window. The zone is drawn right behind Window, and
@@ -62,6 +64,11 @@ func HideDropzoneTarget() {
 // LeftMouseButtonDown reports whether the left mouse button is down now.
 func LeftMouseButtonDown() bool {
 	return C.MimiLeftMouseButtonDown() != 0
+}
+
+// SinceLeftMouseUp is how long ago the left mouse button last came up.
+func SinceLeftMouseUp() time.Duration {
+	return time.Duration(float64(C.MimiSecondsSinceLeftMouseUp()) * float64(time.Second))
 }
 
 // The modifier keys as CGEventFlags names them.

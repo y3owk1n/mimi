@@ -162,6 +162,98 @@ func TestEngine_Run_GivesWayToADragThatBeginsUnderAPass(t *testing.T) {
 	waitForCount(t, desktop, 2)
 }
 
+// numberedDesktop is snappingDesktop with a window whose number can change, as
+// it does when another native tab comes to the front.
+type numberedDesktop struct {
+	*snappingDesktop
+
+	number atomic.Uint32
+}
+
+func (d *numberedDesktop) Windows() (action.WindowsInfo, error) {
+	windows, err := d.snappingDesktop.Windows()
+	windows.Windows[0].Number = d.number.Load()
+
+	return windows, err
+}
+
+// TestEngine_Run_KeepsADropMadeWhileTheLayoutRuns pins that a drag which begins
+// and ends during one layout run still reaches the layout, along with the
+// window replacement the abandoned run was told of.
+func TestEngine_Run_KeepsADropMadeWhileTheLayoutRuns(t *testing.T) {
+	t.Parallel()
+
+	seen := filepath.Join(t.TempDir(), "inputs")
+	desktop := &numberedDesktop{
+		snappingDesktop: &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}},
+	}
+	desktop.number.Store(1)
+
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout: `(cat; echo) | tee -a ` + seen + ` | (sleep 0.2; jq -c '{frames: [.windows[] | ` +
+			`{number, frame: {x: 0, y: 0, width: 800, height: 800}}]}')`,
+	}, "/bin/sh")
+
+	var releasedAt atomic.Int64
+
+	engine.SetMouse(func() bool { return false })
+	engine.SetMouseUp(func() time.Duration {
+		return time.Since(time.UnixMilli(releasedAt.Load()))
+	})
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop.snappingDesktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+	desktop.number.Store(2)
+
+	sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+
+	waitForInputs(t, seen, 2)
+	desktop.move(300)
+	releasedAt.Store(time.Now().UnixMilli())
+	waitForCount(t, desktop.snappingDesktop, 2)
+
+	last := waitForInputs(t, seen, 3)
+	for _, want := range []string{
+		`"kind":"window_move"`, `"replaced":[{"window":2,"was":1}]`,
+	} {
+		if !strings.Contains(last, want) {
+			t.Errorf("the input after the drop lacks %s: %s", want, last)
+		}
+	}
+}
+
+// waitForInputs waits until the layout has been given count inputs, and returns
+// the last one.
+func waitForInputs(t *testing.T, path string, count int) string {
+	t.Helper()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		data, _ := os.ReadFile(path)
+
+		lines := strings.SplitAfter(string(data), "\n")
+		if len(lines) > count {
+			return lines[count-1]
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	t.Fatalf("the layout was not given %d inputs", count)
+
+	return ""
+}
+
 // TestEngine_Run_HoldsAPassWhileMissionControlIsUp pins that an event
 // raised while Mission Control is up runs no pass until it closes, and
 // then runs one.

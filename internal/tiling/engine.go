@@ -140,6 +140,9 @@ type Engine struct {
 	// first, so the engine can tell a window that took another's place from a
 	// new one.
 	seen map[uint32]seenWindow
+	// owed is the replacements an abandoned pass found. The next pass tells
+	// the layout.
+	owed []Replacement
 	// listed is the number of every window the last pass read, windows the
 	// rules keep out included, nil before the first. A window_created pass
 	// waits until the window it was raised for joins this list.
@@ -165,6 +168,9 @@ type Engine struct {
 	// mouseDown reports whether the left button is held, which is when a
 	// settled drag is still going on; nil never is.
 	mouseDown func() bool
+	// sinceMouseUp reports how long ago the left button came up. With nil, a
+	// drag that ends while a layout runs goes unnoticed.
+	sinceMouseUp func() time.Duration
 	// missionControl reports whether Mission Control or App Expose is up.
 	// No pass runs while it is. nil never is.
 	missionControl func() bool
@@ -371,6 +377,15 @@ func (e *Engine) SetMouse(down func() bool) {
 	defer e.mu.Unlock()
 
 	e.mouseDown = down
+}
+
+// SetMouseUp names the function that reports how long ago the left mouse
+// button came up.
+func (e *Engine) SetMouseUp(since func() time.Duration) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.sinceMouseUp = since
 }
 
 // SetMissionControl names the function that reports whether Mission
@@ -789,7 +804,11 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 
 	layoutMS := time.Since(layoutStart).Milliseconds()
 
-	if event.yields && e.draggingLocked() {
+	if event.yields && e.dragBeganLocked(passStart) {
+		for _, input := range inputs {
+			e.owed = append(e.owed, input.Replaced...)
+		}
+
 		return errDragBegan
 	}
 

@@ -56,6 +56,33 @@ func (e *Engine) draggingLocked() bool {
 	return len(dragged) > 0
 }
 
+// dragBeganLocked reports whether the user began to drag a window since the
+// pass that started at start read the desktop, and may have dropped it already.
+// The caller holds the lock.
+func (e *Engine) dragBeganLocked(start time.Time) bool {
+	if e.draggingLocked() {
+		return true
+	}
+
+	if e.sinceMouseUp == nil || e.sinceMouseUp() > time.Since(start) {
+		return false
+	}
+
+	windows, _, ok := e.readForDragLocked()
+	if !ok {
+		return false
+	}
+
+	_, dragged := e.draggedLocked(windows)
+
+	// The button also comes up after a click, so the window has to have moved.
+	return slices.ContainsFunc(windows.Windows, func(win action.WindowEntry) bool {
+		was, read := e.seen[win.Number]
+
+		return read && slices.Contains(dragged, win.Number) && !sameFrame(was.frame, win.Frame)
+	})
+}
+
 // sampleModifiersLocked records the modifier keys held now as the drag's.
 // The caller holds the lock.
 func (e *Engine) sampleModifiersLocked() {

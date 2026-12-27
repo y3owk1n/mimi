@@ -46,6 +46,7 @@ func newEngines(
 		filepath.Join(filepath.Dir(paths.ExpandHome(cfg.Settings.SocketFile)), "minsizes.json"),
 	)
 	tiler.SetMouse(native.LeftMouseButtonDown)
+	tiler.SetMouseUp(native.SinceLeftMouseUp)
 	tiler.SetModifiers(native.ModifierKeys)
 	tiler.SetMissionControl(native.MissionControlActive)
 	tiler.SetReduceMotion(native.ReduceMotion)

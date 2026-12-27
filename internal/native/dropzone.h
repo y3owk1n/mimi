@@ -28,6 +28,8 @@ void MimiDropzoneShowTarget(const MimiDropzoneStyle *style, double x, double y, 
 void MimiDropzoneHideTarget(void);
 /// Whether the left mouse button is down right now.
 int MimiLeftMouseButtonDown(void);
+/// How many seconds ago the left mouse button last came up.
+double MimiSecondsSinceLeftMouseUp(void);
 /// The modifier keys held right now, as CGEventFlags bits, on the keyboard
 /// or posted by another process.
 unsigned long long MimiModifierFlags(void);

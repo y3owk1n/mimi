@@ -89,6 +89,7 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 	e.logLeftOut(read, inputs)
 
 	e.carryReplacedLocked(inputs)
+	e.payOwedLocked(inputs)
 
 	e.seen = map[uint32]seenWindow{}
 
@@ -206,6 +207,36 @@ func (e *Engine) carryReplacedLocked(inputs []Input) {
 			e.handBackLocked(input)
 		}
 	}
+}
+
+// payOwedLocked adds the replacements an abandoned pass found to the inputs. A
+// window that has been replaced again since stands for the first one. The caller
+// holds the lock.
+func (e *Engine) payOwedLocked(inputs []Input) {
+	for _, owed := range e.owed {
+		for index := range inputs {
+			input := &inputs[index]
+
+			again := slices.IndexFunc(input.Replaced, func(replaced Replacement) bool {
+				return replaced.Was == owed.Window
+			})
+			if again >= 0 {
+				input.Replaced[again].Was = owed.Was
+
+				break
+			}
+
+			if slices.ContainsFunc(input.Windows, func(win action.WindowEntry) bool {
+				return win.Number == owed.Window
+			}) {
+				input.Replaced = append(input.Replaced, owed)
+
+				break
+			}
+		}
+	}
+
+	e.owed = nil
 }
 
 // lastFrame is where a window the last pass read was last known to be. That is
