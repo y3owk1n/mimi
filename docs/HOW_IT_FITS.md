@@ -75,6 +75,7 @@ core with `layout_mode = "oneshot"` and 1% with `"resident"`, so use it with
 
 A pause keeps everything the layout remembers, and a config reload does not end
 it. Resuming puts the windows back. Restarting the daemon ends a pause.
+`on_tiling_changed` runs a command at each change.
 
 ## What needs what
 

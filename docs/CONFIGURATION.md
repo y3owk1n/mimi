@@ -630,6 +630,20 @@ System hooks carry no application, so their `mimi_APP_NAME`, `mimi_BUNDLE_ID`
 and `mimi_PID` are empty. A hook on `on_system_sleep` has until the Mac
 sleeps to finish, which is a few seconds at most.
 
+### Tiling events
+
+| Hook | Fires when |
+| ---- | ---------- |
+| `on_tiling_changed` | You pause or resume tiling, or a config reload turns it on or off. Also once when mimi starts. `mimi_TILING` is `on`, `paused` or `off`, the mode now in effect |
+
+A status bar can follow a pause with it, whether it came from a hotkey or the
+menu:
+
+```toml
+[hooks]
+on_tiling_changed = ["sketchybar --trigger tiling MODE=$mimi_TILING"]
+```
+
 ### Hook entry format
 
 An entry is either a plain command string or an inline table with filters:
@@ -700,6 +714,7 @@ Every hook receives:
 | `mimi_SPACE_COUNT` | How many Mission Control spaces there are (space events only) |
 | `mimi_DISPLAY_INDEX` | The display the event happened on, as `move_window_to_display` counts them (window and space events) |
 | `mimi_APPEARANCE` | `dark` or `light`, the mode now in effect (`on_appearance_changed` only) |
+| `mimi_TILING` | `on`, `paused` or `off`, whether mimi tiles now (`on_tiling_changed` only) |
 | `mimi_DISPLAYS_COUNT` | How many displays are connected now (`on_display_changed` only) |
 | `mimi_DISPLAYS` | The connected displays as JSON, the list `mimi query displays` prints (`on_display_changed` only) |
 
@@ -719,6 +734,7 @@ extra variables below are set only on the hooks named.
 | `on_display_changed` | empty | empty | `mimi_DISPLAYS_COUNT`, `mimi_DISPLAYS` |
 | `on_appearance_changed` | empty | empty | `mimi_APPEARANCE` |
 | `on_screen_locked`, `on_screen_unlocked` | empty | empty | none |
+| `on_tiling_changed` | empty | empty | `mimi_TILING` |
 
 `mimi_INFO`, `mimi_SPACE_INDEX` and `mimi_SPACE_COUNT` are absent, not
 empty, when mimi could not read them. `mimi_DISPLAY_INDEX` is absent when the

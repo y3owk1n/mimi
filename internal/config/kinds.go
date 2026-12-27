@@ -3,9 +3,9 @@ package config
 import "github.com/y3owk1n/mimi/internal/events"
 
 // HookGroup classifies a hook kind by the macOS observer machinery it needs,
-// mirroring the four sections users already see in docs/CONFIGURATION.md:
+// mirroring the sections users already see in docs/CONFIGURATION.md:
 // "Application Lifecycle", "Window events (requires Accessibility)",
-// "Space events" and "System events".
+// "Space events", "System events" and "Tiling events".
 //
 // The group says which kinds belong together, not which observers the daemon
 // switches on for them — that mapping is a policy decision (window hooks also
@@ -25,6 +25,8 @@ const (
 	// GroupSystem covers sleep, wake, display and appearance changes, and
 	// the screen locking, which need no extra permission.
 	GroupSystem
+	// GroupMimi covers what mimi itself changes, which needs no observer.
+	GroupMimi
 )
 
 // HookKind describes one hookable event kind as it appears in config: the
@@ -193,6 +195,12 @@ var HookKinds = []HookKind{
 		TOMLKey: "on_screen_unlocked",
 		Group:   GroupSystem,
 		Entries: func(h *HooksConfig) *[]HookEntry { return &h.ScreenUnlocked },
+	},
+	{
+		Kind:    events.TilingChanged,
+		TOMLKey: "on_tiling_changed",
+		Group:   GroupMimi,
+		Entries: func(h *HooksConfig) *[]HookEntry { return &h.TilingChanged },
 	},
 }
 

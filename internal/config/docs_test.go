@@ -24,6 +24,7 @@ var hookTableHeadings = map[string]HookGroup{
 	"Window events (requires Accessibility)": GroupWindow,
 	"Space events":                           GroupWorkspace,
 	"System events":                          GroupSystem,
+	"Tiling events":                          GroupMimi,
 }
 
 var (

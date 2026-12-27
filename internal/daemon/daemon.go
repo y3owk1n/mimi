@@ -438,6 +438,10 @@ func setupEventPipeline(
 		)
 	}
 
+	// Hooks and the event log hear the mode once now, since a restart ends a
+	// pause. A subscriber added after this misses that.
+	parts.tiler.OnModeChange(func(mode tiling.Mode) { bus.Publish(tilingEvent(mode)) })
+
 	ctx, cancel := context.WithCancel(context.Background())
 
 	pipeline := &eventPipeline{

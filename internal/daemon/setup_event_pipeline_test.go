@@ -242,13 +242,16 @@ func TestSetupEventPipeline_LogSubscriber(t *testing.T) {
 
 		result.bus.Publish(events.Event{Kind: unhookedKind, At: time.Now()})
 
-		select {
-		case evt := <-result.logSub:
-			if evt.Kind != unhookedKind {
-				t.Errorf("expected kind %s, got %s", unhookedKind, evt.Kind)
+		// The mode mimi starts in comes first.
+		for _, want := range []events.EventKind{events.TilingChanged, unhookedKind} {
+			select {
+			case evt := <-result.logSub:
+				if evt.Kind != want {
+					t.Errorf("expected kind %s, got %s", want, evt.Kind)
+				}
+			case <-time.After(pipelineWaitWindow):
+				t.Fatalf("expected log subscriber to receive %s", want)
 			}
-		case <-time.After(pipelineWaitWindow):
-			t.Fatal("expected log subscriber to receive the published event")
 		}
 	})
 
@@ -329,5 +332,47 @@ func TestSetupEventPipeline_BuildsEveryEngineTheDaemonRuns(t *testing.T) {
 	if built.tiler == nil || built.borders == nil || built.zone == nil ||
 		built.bars == nil || built.follow == nil || built.placer == nil {
 		t.Fatalf("engines = %+v, want every engine built", built)
+	}
+}
+
+// TestSetupEventPipeline_HooksHearWhetherMimiTiles pins what on_tiling_changed
+// and the event log get: the mode as mimi starts, then each change.
+func TestSetupEventPipeline_HooksHearWhetherMimiTiles(t *testing.T) {
+	t.Parallel()
+
+	cfg := &config.Config{Settings: baseSettings()}
+	cfg.Settings.EventLogFile = "events.log"
+	cfg.Hooks.TilingChanged = []config.HookEntry{{Run: pipelineHookRun}}
+
+	pipeline, _, cancel, err := setupEventPipeline(cfg, zap.NewNop().Sugar(), true, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer cancel()
+
+	pipeline.engines.tiler.Update(
+		config.TilingConfig{Enabled: true, Layout: "cat", TimeoutSecs: 1},
+		"/bin/sh",
+	)
+
+	err = pipeline.engines.tiler.Pause()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, sub := range map[string]events.Subscriber{
+		"hook": pipeline.hookSub, "event log": pipeline.logSub,
+	} {
+		for _, want := range []string{"off", "on", "paused"} {
+			select {
+			case evt := <-sub:
+				if evt.Kind != events.TilingChanged || evt.Extra["tiling"] != want {
+					t.Errorf("the %s heard %s %v, want tiling %s", name, evt.Kind, evt.Extra, want)
+				}
+			case <-time.After(time.Second):
+				t.Errorf("the %s did not hear that tiling is %s", name, want)
+			}
+		}
 	}
 }
