@@ -2,8 +2,12 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/y3owk1n/mimi/internal/service"
@@ -260,4 +264,130 @@ func TestFormatStatus(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestServices_AnotherInstallersJob runs the commands while launchd runs mimi
+// for another installer. The ones that would add a second job, or miss the one
+// there, change nothing and name it.
+func TestServices_AnotherInstallersJob(t *testing.T) {
+	const other = "org.nix-community.home.mimi"
+
+	for _, test := range []struct {
+		verb  string
+		job   string
+		own   bool
+		wants string
+	}{
+		{"install", other, false, "Turn that one off first"},
+		{"start", other, false, "It is running already"},
+		{"start", other, true, "It is running already"},
+		{"stop", other, false, "launchctl bootout gui/$(id -u)/" + other},
+		{"restart", other, false, "launchctl kickstart -k gui/$(id -u)/" + other},
+		{"stop", other, true, ""},
+		{"install", "", false, ""},
+	} {
+		t.Run(
+			fmt.Sprintf("%s, job %q, own service %v", test.verb, test.job, test.own),
+			func(t *testing.T) {
+				state, plist, asked := servicesUnderTest(t, test.job)
+				if test.own {
+					writeConfigFile(t, plist, "a plist")
+				}
+
+				_, err := runCommandWith(t, state, "services", test.verb)
+
+				if test.wants == "" {
+					if err != nil {
+						t.Fatalf("services %s = %v, want it to go ahead", test.verb, err)
+					}
+
+					if len(asked()) == 0 {
+						t.Errorf("services %s asked launchd to change nothing", test.verb)
+					}
+
+					return
+				}
+
+				if err == nil || !strings.Contains(err.Error(), test.wants) ||
+					!strings.Contains(err.Error(), "launchd runs mimi as "+other) {
+					t.Errorf("services %s = %v, want the job and %q", test.verb, err, test.wants)
+				}
+
+				if changes := asked(); len(changes) > 0 {
+					t.Errorf("services %s asked launchd for %q, want no change", test.verb, changes)
+				}
+
+				_, statErr := os.Stat(plist)
+				if installed := statErr == nil; installed != test.own {
+					t.Errorf("plist installed = %v, want %v", installed, test.own)
+				}
+			},
+		)
+	}
+}
+
+// TestServicesStatus_NamesAnotherInstallersJob pins the last line of the
+// status, which is there only when another installer's job runs mimi.
+func TestServicesStatus_NamesAnotherInstallersJob(t *testing.T) {
+	const line = "launchd runs mimi as org.nix-community.home.mimi"
+
+	for job, want := range map[string]bool{
+		"org.nix-community.home.mimi": true,
+		service.Label:                 false,
+		"":                            false,
+	} {
+		state, _, _ := servicesUnderTest(t, job)
+
+		out, err := runCommandWith(t, state, "services", "status")
+		if err != nil {
+			t.Fatalf("services status = %v", err)
+		}
+
+		if got := strings.Contains(out, line); got != want {
+			t.Errorf("status with job %q = %q, names it = %v, want %v", job, out, got, want)
+		}
+	}
+}
+
+// servicesUnderTest is a home of its own with a running daemon that job runs,
+// and a launchctl that knows no service and does what it is told. It returns
+// the path of the service's plist and what launchctl was asked to change.
+func servicesUnderTest(t *testing.T, job string) (*cliState, string, func() []string) {
+	t.Helper()
+
+	home := t.TempDir()
+	bin := filepath.Join(home, "bin")
+	record := filepath.Join(home, "asked")
+	stub := filepath.Join(bin, "launchctl")
+
+	writeConfigFile(t, stub, "#!/bin/sh\n"+
+		"case $1 in list|print) exit 113 ;; esac\n"+
+		"echo \"$@\" >> "+record+"\n")
+
+	err := os.Chmod(stub, 0o755) //nolint:gosec // it has to run
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("PATH", bin)
+
+	pidFile := filepath.Join(home, "mimi.pid")
+	writeConfigFile(t, pidFile, strconv.Itoa(os.Getpid()))
+
+	writeConfigFile(t, filepath.Join(home, ".config/mimi/config.toml"), fmt.Sprintf(
+		"[settings]\npid_file = %q\nlog_file = %q\n", pidFile, filepath.Join(home, "mimi.log")))
+
+	state := &cliState{
+		agentForPID: func(context.Context, int) string { return job },
+	}
+
+	asked := func() []string {
+		data, _ := os.ReadFile(record)
+
+		return strings.Fields(string(data))
+	}
+
+	return state, filepath.Join(home, "Library/LaunchAgents", service.Label+".plist"), asked
 }

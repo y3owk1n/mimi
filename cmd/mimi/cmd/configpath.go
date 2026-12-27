@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"context"
+
 	"github.com/y3owk1n/mimi/internal/config"
 	"github.com/y3owk1n/mimi/internal/tiling"
 )
@@ -16,6 +18,8 @@ type cliState struct {
 	// tilingDesktop is the desktop a tiling engine in this process drives.
 	// nil means the live desktop.
 	tilingDesktop tiling.Desktop
+	// agentForPID is the launchd job that runs a pid. nil asks launchctl.
+	agentForPID func(ctx context.Context, pid int) string
 }
 
 // desktop is the desktop a tiling engine in this process drives.
