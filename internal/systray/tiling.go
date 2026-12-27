@@ -1,6 +1,9 @@
 package systray
 
-import "context"
+import (
+	"context"
+	"os/exec"
+)
 
 // MenuState is what the menu shows of the daemon. The menu asks for it each
 // time it opens.
@@ -15,6 +18,17 @@ type MenuState struct {
 	Paused bool
 	// Layout names the layout the window in front is in, or is "".
 	Layout string
+	// Broken is the layout that does not work now, or nil.
+	Broken *BrokenLayout
+}
+
+// BrokenLayout is a layout that gives mimi no answer.
+type BrokenLayout struct {
+	Name string
+	// File is its script, or "" when the config holds the whole command line.
+	File string
+	// Reason is the error, on one line.
+	Reason string
 }
 
 // Source is what the menu asks the daemon.
@@ -26,31 +40,49 @@ type Source struct {
 	// WatchPause runs tell with whether the user paused tiling, now and after
 	// each change.
 	WatchPause func(tell func(paused bool))
+	// WatchLayout runs tell with whether a layout is broken, now and after
+	// each change.
+	WatchLayout func(tell func(broken bool))
 }
 
 // SetSource gives the menu a daemon to ask.
 func (c *Component) SetSource(source Source) {
 	c.source.Store(&source)
 	source.WatchPause(c.setPaused)
+	source.WatchLayout(c.setBroken)
 }
 
 // setPaused dims the menu bar title while tiling is paused.
 func (c *Component) setPaused(paused bool) {
-	c.pausedMu.Lock()
-	defer c.pausedMu.Unlock()
+	c.lookMu.Lock()
+	defer c.lookMu.Unlock()
 
 	c.paused = paused
-	c.showPausedLocked()
+	c.showLookLocked()
 }
 
-// showPausedLocked queues the title's look for the main thread. The caller
-// holds pausedMu, so an older state is never queued after a newer one.
-func (c *Component) showPausedLocked() {
-	SetDimmed(c.paused)
+// setBroken puts a warning sign beside the menu bar title while a layout is
+// broken.
+func (c *Component) setBroken(broken bool) {
+	c.lookMu.Lock()
+	defer c.lookMu.Unlock()
 
-	if c.paused {
+	c.broken = broken
+	c.showLookLocked()
+}
+
+// showLookLocked queues the title's look for the main thread. The caller holds
+// lookMu, so an older state is never queued after a newer one.
+func (c *Component) showLookLocked() {
+	SetDimmed(c.paused)
+	SetWarning(c.broken)
+
+	switch {
+	case c.broken:
+		SetTooltip("Mimi, the layout is not working")
+	case c.paused:
 		SetTooltip("Mimi, tiling paused")
-	} else {
+	default:
 		SetTooltip("Mimi")
 	}
 }
@@ -67,6 +99,8 @@ func (c *Component) addTilingItems() {
 
 	c.mLayout = AddMenuItem("")
 	c.mLayout.Disable()
+
+	c.mFixLayout = AddMenuItem("")
 
 	c.showState(MenuState{Accessible: true})
 }
@@ -90,8 +124,39 @@ func (c *Component) showState(state MenuState) {
 	// Without the permission, there is nothing to pause or resume.
 	c.mTile.SetDisabled(!state.Accessible || (!state.Running && !state.Paused))
 
-	c.mLayout.SetHidden(!state.Tiling || state.Layout == "")
+	c.mLayout.SetHidden(!state.Tiling || state.Layout == "" || state.Broken != nil)
 	c.mLayout.SetTitle("Layout: " + state.Layout)
+
+	c.mFixLayout.SetHidden(state.Broken == nil)
+
+	if state.Broken != nil {
+		c.mFixLayout.SetTitle("Fix Layout “" + state.Broken.Name + "”…")
+		c.mFixLayout.SetSubtitle(state.Broken.Reason)
+	}
+}
+
+// fixLayout opens the script of the broken layout, or the config when the
+// command line is all there is.
+func (c *Component) fixLayout() {
+	source := c.source.Load()
+	if source == nil {
+		return
+	}
+
+	broken := source.State().Broken
+	if broken == nil || broken.File == "" {
+		c.openConfig()
+
+		return
+	}
+
+	go func() {
+		// As text, since opening a script may run it.
+		err := exec.CommandContext(c.ctx, "/usr/bin/open", "-t", "--", broken.File).Run()
+		if err != nil {
+			c.logger.Warnw("layout not opened", "err", err)
+		}
+	}()
 }
 
 // toggleTiling pauses or resumes tiling. Resuming runs the layout, so it does

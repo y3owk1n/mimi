@@ -171,6 +171,12 @@ does. The title in the menu bar is dimmed while tiling is paused. The line under
 Accessibility for Mimi** shows only when macOS does not let mimi control windows,
 and opens the setting. **Tile Windows** is gray then.
 
+When a layout crashes, times out or prints something mimi cannot read, the title
+gets a warning sign. **Fix Layout** then takes the place of the layout's name,
+with the last line of the error. Choosing it opens the layout's script in your
+text editor, or the config when the command line there is all there is. The
+warning goes away the next time the layout answers.
+
 **Open Config** in the menu opens the config file in the application macOS uses
 for `.toml` files, or in your default text editor when there is none. **About
 Mimi** shows the version.

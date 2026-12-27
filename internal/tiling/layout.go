@@ -105,6 +105,9 @@ func decodeOutput(data []byte) (Output, error) {
 	return out, nil
 }
 
+// stderrLineSep stands for a line break in a failed layout's error.
+const stderrLineSep = " | "
+
 // stderrSuffix is what a failed layout wrote, trimmed and on one line, for
 // its error; "" when it wrote nothing.
 func stderrSuffix(stderr string) string {
@@ -113,5 +116,5 @@ func stderrSuffix(stderr string) string {
 		return ""
 	}
 
-	return ": " + strings.ReplaceAll(stderr, "\n", " | ")
+	return ": " + strings.ReplaceAll(stderr, "\n", stderrLineSep)
 }

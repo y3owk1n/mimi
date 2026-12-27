@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/y3owk1n/mimi/internal/config"
+	"github.com/y3owk1n/mimi/internal/tiling"
 )
 
 // Status is what the daemon says about itself when asked over the socket:
@@ -24,6 +25,8 @@ type Status struct {
 	// LastReload is how the last reload went, nil until one has run or from
 	// a daemon too old to report it.
 	LastReload *Reload `json:"lastReload,omitempty"`
+	// LayoutFailure is the layout that does not work now, or nil.
+	LayoutFailure *tiling.Failure `json:"layoutFailure,omitempty"`
 }
 
 // Reload is the outcome of one reload, whatever triggered it: when it ran,
@@ -63,6 +66,7 @@ func statusAnswer(
 	version, configPath string,
 	started time.Time,
 	startedWith, holdsNow, paused bool,
+	failure *tiling.Failure,
 	current func() *config.Config,
 	lastReload func() *Reload,
 ) (json.RawMessage, error) {
@@ -86,5 +90,6 @@ func statusAnswer(
 		},
 		Accessibility: &holdsNow,
 		LastReload:    lastReload(),
+		LayoutFailure: failure,
 	})
 }

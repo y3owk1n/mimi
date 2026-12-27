@@ -50,6 +50,10 @@ func (e *Engine) tellModeLocked() {
 
 	e.toldMode = mode
 
+	if mode != ModeOn {
+		e.setFailureLocked(nil)
+	}
+
 	for _, tell := range e.modeListeners {
 		tell(mode)
 	}

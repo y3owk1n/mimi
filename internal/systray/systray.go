@@ -36,6 +36,7 @@ type MenuItem struct {
 	id        int
 	mu        sync.RWMutex
 	title     string
+	subtitle  string
 	disabled  bool
 	hidden    bool
 	checked   bool
@@ -47,6 +48,14 @@ func (m *MenuItem) Title() string {
 	defer m.mu.RUnlock()
 
 	return m.title
+}
+
+// Subtitle returns the small line under the title.
+func (m *MenuItem) Subtitle() string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+
+	return m.subtitle
 }
 
 // Disabled returns whether the menu item is disabled.
@@ -105,6 +114,9 @@ func SetTitle(title string) {
 func SetDimmed(dimmed bool) {
 	C.MimiSetDimmed(C.bool(dimmed))
 }
+
+// SetWarning puts a warning sign beside the menu bar title, or removes it.
+func SetWarning(warning bool) { C.MimiSetWarning(C.bool(warning)) }
 
 // SetTooltip sets the tooltip of the system tray icon.
 func SetTooltip(tooltip string) {
@@ -195,6 +207,17 @@ func (m *MenuItem) SetTitle(title string) {
 	cTitle := C.CString(title)
 	defer C.free(unsafe.Pointer(cTitle)) //nolint
 	C.MimiSetItemTitle(C.int(m.id), cTitle)
+}
+
+// SetSubtitle sets the small line under the title.
+func (m *MenuItem) SetSubtitle(subtitle string) {
+	m.mu.Lock()
+	m.subtitle = subtitle
+	m.mu.Unlock()
+
+	cSubtitle := C.CString(subtitle)
+	defer C.free(unsafe.Pointer(cSubtitle)) //nolint
+	C.MimiSetItemSubtitle(C.int(m.id), cSubtitle)
 }
 
 // SetShortcut sets the key that selects the item with Command held. It works

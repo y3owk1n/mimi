@@ -228,6 +228,10 @@ type Engine struct {
 	// one they heard.
 	modeListeners []func(Mode)
 	toldMode      Mode
+	// failure is the layout that failed on its last run, or nil, and
+	// failureListeners hear when that starts and ends.
+	failure          atomic.Pointer[Failure]
+	failureListeners []func(failing bool)
 
 	// wake carries the passes the engine asks of itself, on startup and on
 	// a reload that switches it on; Run drains it alongside the bus. It
@@ -372,6 +376,10 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 		)
 	case !cfg.Enabled && wasEnabled:
 		e.logger.Info("disabled")
+	}
+
+	if hadLayouts != layoutSignature(cfg) {
+		e.setFailureLocked(nil)
 	}
 
 	// The tab bar's height comes off the windows, and a rule may take one in or
@@ -763,27 +771,36 @@ func (e *Engine) reduceAll(ctx context.Context, inputs []Input) ([]Output, error
 	defer cancel()
 
 	outputs := make([]Output, len(inputs))
-	errs := make([]error, len(inputs))
 
-	var runs sync.WaitGroup
+	var (
+		runs   sync.WaitGroup
+		once   sync.Once
+		failed int
+		cause  error
+	)
 
 	for index, input := range inputs {
 		layout := e.programs[e.layouts.LayoutFor(input.Display.Index, input.Space)]
 
 		runs.Go(func() {
-			outputs[index], errs[index] = layout.Reduce(ctx, input)
-			if errs[index] != nil {
-				cancel()
+			var err error
+
+			outputs[index], err = layout.Reduce(ctx, input)
+			if err != nil {
+				// This stops the other layouts, whose errors then say nothing.
+				once.Do(func() {
+					failed, cause = index, err
+
+					cancel()
+				})
 			}
 		})
 	}
 
 	runs.Wait()
 
-	for index, err := range errs {
-		if err != nil {
-			return outputs[:index], err
-		}
+	if cause != nil {
+		return outputs[:failed], cause
 	}
 
 	return outputs, nil
@@ -827,7 +844,17 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 
 	outputs, err := e.reduceAll(ctx, inputs)
 	if err != nil {
+		// A pass the daemon or the CLI gave up on says nothing of the layout.
+		if ctx.Err() == nil {
+			input := inputs[len(outputs)]
+			e.failedLocked(e.layouts.LayoutFor(input.Display.Index, input.Space), err)
+		}
+
 		return err
+	}
+
+	if len(inputs) > 0 {
+		e.setFailureLocked(nil)
 	}
 
 	layoutMS := time.Since(layoutStart).Milliseconds()

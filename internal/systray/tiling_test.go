@@ -28,6 +28,7 @@ func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
 		State:        func() MenuState { return state },
 		ToggleTiling: func(context.Context) error { return nil },
 		WatchPause:   func(func(bool)) {},
+		WatchLayout:  func(func(bool)) {},
 	})
 	component.refresh()
 
@@ -73,5 +74,39 @@ func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
 	if !component.mTile.Hidden() || !component.mTileSeparator.Hidden() ||
 		component.mAccessibility.Hidden() {
 		t.Fatal("no tiling, no Accessibility: want only the way to the permission")
+	}
+}
+
+// TestComponent_Refresh_OffersToFixABrokenLayout pins that the menu names a
+// layout that does not work, and why, in place of the one that runs.
+func TestComponent_Refresh_OffersToFixABrokenLayout(t *testing.T) {
+	t.Parallel()
+
+	state := MenuState{Accessible: true, Tiling: true, Running: true, Layout: "grid"}
+
+	component := NewComponent("v0", "", nil, func() {}, false, nil)
+	defer component.Close()
+
+	component.addTilingItems()
+	component.SetSource(Source{
+		State:       func() MenuState { return state },
+		WatchPause:  func(func(bool)) {},
+		WatchLayout: func(func(bool)) {},
+	})
+	component.refresh()
+
+	if !component.mFixLayout.Hidden() {
+		t.Fatal("the menu offers to fix a layout that works")
+	}
+
+	state.Broken = &BrokenLayout{Name: "grid", Reason: "NameError: gap"}
+
+	component.refresh()
+
+	if component.mFixLayout.Hidden() || !component.mLayout.Hidden() ||
+		component.mFixLayout.Title() != "Fix Layout “grid”…" ||
+		component.mFixLayout.Subtitle() != "NameError: gap" {
+		t.Fatalf("broken: hidden %t, title %q, subtitle %q", component.mFixLayout.Hidden(),
+			component.mFixLayout.Title(), component.mFixLayout.Subtitle())
 	}
 }

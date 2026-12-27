@@ -36,13 +36,16 @@ type Component struct {
 	source atomic.Pointer[Source]
 	// paused is whether the title is dimmed. The daemon may say so before Cocoa
 	// has made the title.
-	pausedMu sync.Mutex
-	paused   bool
+	lookMu sync.Mutex
+	paused bool
+	// broken is whether the title has a warning sign.
+	broken bool
 
 	mAccessibility *MenuItem
 	mTileSeparator *MenuItem
 	mTile          *MenuItem
 	mLayout        *MenuItem
+	mFixLayout     *MenuItem
 
 	mAbout        *MenuItem
 	mOpenConfig   *MenuItem
@@ -118,9 +121,9 @@ func (c *Component) OnReady() {
 	c.mQuit.SetShortcut("q")
 
 	c.setTrayTitle()
-	c.pausedMu.Lock()
-	c.showPausedLocked()
-	c.pausedMu.Unlock()
+	c.lookMu.Lock()
+	c.showLookLocked()
+	c.lookMu.Unlock()
 
 	onMenuOpen.Store(c.refresh)
 
@@ -174,6 +177,8 @@ func (c *Component) handleEvents() {
 			)
 		case <-c.mTile.ClickedCh:
 			c.toggleTiling()
+		case <-c.mFixLayout.ClickedCh:
+			c.fixLayout()
 		case <-c.mReloadConfig.ClickedCh:
 			c.handleReloadConfig()
 		case <-c.mQuit.ClickedCh:
