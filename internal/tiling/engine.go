@@ -228,6 +228,11 @@ type Engine struct {
 	// one they heard.
 	modeListeners []func(Mode)
 	toldMode      Mode
+	// configLayouts is the config, for the menu to list its layouts from without
+	// the lock. chosen is the layouts the user switched spaces to since, by the
+	// window server's identifier for the space.
+	configLayouts atomic.Pointer[config.TilingConfig]
+	chosen        map[uint64]string
 	// failure is the layout that failed on its last run, or nil, and
 	// failureListeners hear when that starts and ends.
 	failure          atomic.Pointer[Failure]
@@ -293,6 +298,14 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
+	// A layout the user switched to gives way to a change of the layouts in the
+	// config, which would otherwise seem to do nothing.
+	if !cfg.Enabled || layoutSignature(e.layouts) != layoutSignature(cfg) {
+		e.chosen = nil
+	}
+
+	e.configLayouts.Store(&cfg)
+
 	wasEnabled, hadLayouts, hadConfig := e.configuredOn, layoutSignature(e.layouts), e.configured
 	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
 
@@ -315,8 +328,6 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	e.rules = rules
 
-	e.asks.named(cfg)
-
 	e.configuredAnimation = nil
 	if cfg.Animation.Enabled {
 		e.configuredAnimation = &action.Animation{
@@ -331,40 +342,7 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	e.onDrag.Store(cfg.RelayoutOnDrag)
 	e.settle = time.Duration(cfg.DebounceMS) * time.Millisecond
 
-	// A resident layout survives a reload that leaves it as it was: what it
-	// runs, and how. Anything else stops it, and the next pass starts what
-	// the config names now. Each distinct command line is one program.
-	timeout := time.Duration(cfg.TimeoutSecs) * time.Second
-	resident := cfg.Enabled && cfg.LayoutMode == config.LayoutModeResident
-
-	e.programs = make(map[string]Layout)
-
-	for _, command := range LayoutCommands(cfg) {
-		if !resident {
-			e.programs[command] = Program{Shell: shell, Command: command, Timeout: timeout}
-
-			continue
-		}
-
-		kept := e.residents[command]
-		if kept == nil || kept.Shell != shell || kept.Timeout != timeout {
-			if kept != nil {
-				kept.Stop()
-			}
-
-			kept = NewResident(shell, command, timeout, e.logger)
-			e.residents[command] = kept
-		}
-
-		e.programs[command] = kept
-	}
-
-	for command, held := range e.residents {
-		if _, wanted := e.programs[command]; !wanted || !resident {
-			held.Stop()
-			delete(e.residents, command)
-		}
-	}
+	e.setProgramsLocked()
 
 	switch {
 	case cfg.Enabled && (!wasEnabled || hadLayouts != layoutSignature(cfg)):
@@ -780,7 +758,7 @@ func (e *Engine) reduceAll(ctx context.Context, inputs []Input) ([]Output, error
 	)
 
 	for index, input := range inputs {
-		layout := e.programs[e.layouts.LayoutFor(input.Display.Index, input.Space)]
+		layout := e.programs[e.layoutOfLocked(input)]
 
 		runs.Go(func() {
 			var err error
@@ -847,7 +825,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		// A pass the daemon or the CLI gave up on says nothing of the layout.
 		if ctx.Err() == nil {
 			input := inputs[len(outputs)]
-			e.failedLocked(e.layouts.LayoutFor(input.Display.Index, input.Space), err)
+			e.failedLocked(e.layoutOfLocked(input), err)
 		}
 
 		return err

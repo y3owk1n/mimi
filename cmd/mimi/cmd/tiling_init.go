@@ -6,13 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/examples"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/paths"
+	"github.com/y3owk1n/mimi/internal/shellexec"
 )
 
 // layoutsDir is the directory inside examples.Layouts, and the name of the
@@ -62,7 +62,7 @@ Examples:
 			cobraCmd.Printf("Wrote %d files to %s\n\n", len(names), target)
 			cobraCmd.Printf("To tile, put this in %s:\n\n", state.configPath)
 			cobraCmd.Printf("  [tiling]\n  enabled = true\n  layout = %q\n\n",
-				shellWord(filepath.Join(target, "bsp.py")))
+				shellexec.Quote(filepath.Join(target, "bsp.py")))
 			cobraCmd.Printf("Layouts to choose from: %s\n", strings.Join(layoutsIn(names), ", "))
 			cobraCmd.Printf("%s says what each does.\n", filepath.Join(target, "README.md"))
 			cobraCmd.Println(
@@ -157,20 +157,6 @@ func isSymlink(path string) bool {
 	info, err := os.Lstat(path)
 
 	return err == nil && info.Mode()&fs.ModeSymlink != 0
-}
-
-// shellWord is path as one word of a shell command, which is what layout is.
-func shellWord(path string) string {
-	special := func(char rune) bool {
-		return !unicode.IsLetter(char) && !unicode.IsDigit(char) &&
-			!strings.ContainsRune("/._-+@%", char)
-	}
-
-	if !strings.ContainsFunc(path, special) {
-		return path
-	}
-
-	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
 // layoutsIn is the names of the layouts among the example files.

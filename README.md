@@ -249,6 +249,7 @@ https://github.com/user-attachments/assets/0d6d3b5d-d15f-4305-8a64-cf86025e4929
 mimi tiling preview | jq     # print the frames without applying them
 mimi tiling cmd swap left    # your layout decides what swap means
 mimi tiling toggle           # pause tiling, and resume it
+mimi tiling layout next      # try another layout on this space
 mimi tiling tab next         # or prev, out, close-others
 mimi tiling cmd togglemax    # temporary maximise, in every shipped layout but monocle
 ```

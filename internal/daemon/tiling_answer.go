@@ -30,6 +30,22 @@ func tilingAnswer(
 		return json.Marshal(tiler.State())
 	case action.TilingWindows:
 		return json.Marshal(tiler.Placement())
+	case action.TilingLayout:
+		if args.Name == "" {
+			choices, err := tiler.Choices()
+			if err != nil {
+				return nil, err
+			}
+
+			return json.Marshal(choices)
+		}
+
+		choices, err := tiler.ChooseLayout(ctx, args.Name)
+		if err != nil {
+			return nil, err
+		}
+
+		return json.Marshal(choices)
 	case action.TilingReset:
 		dropped, err := tiler.Reset(args.All)
 		if err != nil {

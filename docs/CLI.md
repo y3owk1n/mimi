@@ -677,6 +677,36 @@ while the mode is `paused` or `off`, so the lists are empty then. The lists
 come from the last run of the layout, which the daemon holds. Without a daemon
 the mode is `off`. Needs no Accessibility permission of its own.
 
+### `mimi tiling layout [name|next|prev|default]`
+
+Switch the space in front to another layout, and lay its windows out. Any other
+space keeps the one it has.
+
+```bash
+mimi tiling layout bsp        # the layout of that name
+mimi tiling layout next       # the next one, by name. prev goes the other way
+mimi tiling layout default    # back to the one the config names
+```
+
+The layouts are the ones the config names and the other scripts beside them that
+you can run, less `rules.py`, which the example layouts share. **Layout** in the
+menu bar menu lists the same ones. When two have the same name, the second is
+`bsp-2`.
+
+mimi does not change the config. The switch stays with the space when you add or
+remove others, and lasts until the daemon restarts or the config names other
+layouts. To keep it, set `layout`, or a
+`[[tiling.layouts]]` entry for the space.
+
+With no name, it prints the layouts as one line of JSON:
+
+```
+$ mimi tiling layout
+{"current":"bsp","default":"strip","layouts":["bsp","columns","strip"]}
+```
+
+It needs a running daemon.
+
 ### `mimi tiling state`
 
 Print, as one line of JSON, the state the running daemon's engine holds. There

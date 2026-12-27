@@ -515,7 +515,7 @@ func (e *Engine) buildInputsLocked(event Event, read desktopRead) []Input {
 			input.Windows = append(input.Windows, win)
 		}
 
-		if len(input.Windows) == 0 || e.layouts.LayoutFor(display.Index, input.Space) == "" {
+		if len(input.Windows) == 0 || e.layoutOfLocked(input) == "" {
 			continue
 		}
 

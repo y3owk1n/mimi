@@ -9,7 +9,6 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/y3owk1n/mimi/internal/config"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 )
 
@@ -74,7 +73,7 @@ func (e *Engine) keepAsksLocked(inputs []Input, outputs []Output) {
 	given, commands := map[uint32]string{}, map[string][]string{}
 
 	for index, input := range inputs {
-		layout := e.layouts.LayoutFor(input.Display.Index, input.Space)
+		layout := e.layoutOfLocked(input)
 		commands[layout] = outputs[index].Commands
 
 		for _, win := range input.Windows {
@@ -85,22 +84,17 @@ func (e *Engine) keepAsksLocked(inputs []Input, outputs []Output) {
 	e.asks.keep(e.listed, given, commands)
 }
 
-// named takes the layouts the config names now. A window that another layout had
-// is dropped, since that one no longer runs.
-func (a *asks) named(cfg config.TilingConfig) {
+// named takes the layouts that run now, and the one every window gets, if any. A
+// window that another layout had is dropped, since that one no longer runs.
+func (a *asks) named(layouts []string, only string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-
-	layouts := LayoutCommands(cfg)
 
 	maps.DeleteFunc(a.given, func(_ uint32, layout string) bool {
 		return !slices.Contains(layouts, layout)
 	})
 
-	a.only = ""
-	if len(cfg.Layouts) == 0 {
-		a.only = cfg.Layout
-	}
+	a.only = only
 }
 
 // layoutOf is the layout a window was given to and the commands it lists.
@@ -154,7 +148,7 @@ func (e *Engine) LayoutInFront() string {
 		e.asks.mu.Unlock()
 	}
 
-	return layoutName(layout)
+	return e.nameOf(layout)
 }
 
 // layoutName is what to call a layout's command line: the program's file name,

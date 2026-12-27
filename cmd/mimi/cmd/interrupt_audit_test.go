@@ -192,6 +192,8 @@ var interruptAudit = []auditEntry{
 		"as tiling relayout, which the daemon runs"),
 	audited("tiling toggle", interruptRunsOn,
 		"as tiling pause or tiling resume"),
+	audited("tiling layout", interruptRunsOn,
+		"as tiling tab: one request to the daemon, which runs the layout and answers"),
 	audited("tiling tab", interruptRunsOn,
 		"as tiling pause; the daemon focuses, moves or closes the windows"),
 	audited("services", interruptRunsOn,

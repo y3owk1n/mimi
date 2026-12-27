@@ -16,6 +16,7 @@ the frames to the windows.
 - [Stacking windows in one place](#stacking-windows-in-one-place)
 - [Keeping an edge clear](#keeping-an-edge-clear)
 - [More than one display](#more-than-one-display)
+- [Trying another layout](#trying-another-layout)
 - [Trying a layout without turning it on](#trying-a-layout-without-turning-it-on)
 - [When nothing happens](#when-nothing-happens)
 
@@ -717,6 +718,14 @@ the display id, the space, and the layout's `frames`, `state`, and
 `unmanaged`.
 
 ---
+
+## Trying another layout
+
+`mimi tiling layout stacked` switches the space in front to `stacked.py`, and
+`mimi tiling layout next` goes through all the layouts in that directory. The menu
+bar menu has the same list under **Layout**. Your config stays as it is, and
+`mimi tiling layout default` goes back to it. Each layout keeps its own state for
+each space, so going back picks up where that layout left off.
 
 ## Trying a layout without turning it on
 

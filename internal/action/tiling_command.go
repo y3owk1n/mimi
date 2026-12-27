@@ -9,8 +9,8 @@ import (
 // The kinds of tiling command a user sends: a plain relayout, a named command
 // the layout program gives meaning to, a read of the state the engine holds, a
 // read of who places each window,
-// a clearing of it, a pause and its end, and a command for the stack the window
-// in front is in.
+// a clearing of it, a pause and its end, a command for the stack the window
+// in front is in, and a switch to another layout.
 const (
 	TilingRelayout = "relayout"
 	TilingCommand  = "command"
@@ -21,6 +21,15 @@ const (
 	TilingResume   = "resume"
 	TilingToggle   = "toggle"
 	TilingTab      = "tab"
+	TilingLayout   = "layout"
+)
+
+// What a TilingLayout command takes for its Name besides a layout's. With no
+// name, it only reads.
+const (
+	LayoutNext    = "next"
+	LayoutPrev    = "prev"
+	LayoutDefault = "default"
 )
 
 // What a TilingTab command does, as its Name.
@@ -113,10 +122,17 @@ func validateTilingArgs(args TilingArgs) error {
 				"a tab command takes nothing after its name",
 			)
 		}
+	case TilingLayout:
+		if len(args.Args) > 0 || args.All {
+			return derrors.New(
+				derrors.CodeInvalidInput,
+				"a switch to another layout takes nothing after its name",
+			)
+		}
 	default:
 		return derrors.Newf(
 			derrors.CodeInvalidInput,
-			"unknown tiling command kind %q (supported: relayout, command, state, windows, reset, pause, resume, toggle, tab)",
+			"unknown tiling command kind %q (supported: relayout, command, state, windows, reset, pause, resume, toggle, tab, layout)",
 			args.Kind,
 		)
 	}
