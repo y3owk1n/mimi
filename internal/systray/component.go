@@ -36,7 +36,8 @@ type Component struct {
 	source atomic.Pointer[Source]
 	// paused is whether the title is dimmed. The daemon may say so before Cocoa
 	// has made the title.
-	paused atomic.Bool
+	pausedMu sync.Mutex
+	paused   bool
 
 	mAccessibility *MenuItem
 	mTileSeparator *MenuItem
@@ -117,7 +118,9 @@ func (c *Component) OnReady() {
 	c.mQuit.SetShortcut("q")
 
 	c.setTrayTitle()
-	c.showPaused()
+	c.pausedMu.Lock()
+	c.showPausedLocked()
+	c.pausedMu.Unlock()
 
 	onMenuOpen.Store(c.refresh)
 

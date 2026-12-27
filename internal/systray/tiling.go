@@ -36,15 +36,19 @@ func (c *Component) SetSource(source Source) {
 
 // setPaused dims the menu bar title while tiling is paused.
 func (c *Component) setPaused(paused bool) {
-	c.paused.Store(paused)
-	c.showPaused()
+	c.pausedMu.Lock()
+	defer c.pausedMu.Unlock()
+
+	c.paused = paused
+	c.showPausedLocked()
 }
 
-func (c *Component) showPaused() {
-	paused := c.paused.Load()
-	SetDimmed(paused)
+// showPausedLocked queues the title's look for the main thread. The caller
+// holds pausedMu, so an older state is never queued after a newer one.
+func (c *Component) showPausedLocked() {
+	SetDimmed(c.paused)
 
-	if paused {
+	if c.paused {
 		SetTooltip("Mimi, tiling paused")
 	} else {
 		SetTooltip("Mimi")
