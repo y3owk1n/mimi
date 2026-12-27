@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"go.uber.org/zap"
@@ -36,8 +37,10 @@ type reloader struct {
 	// reload compares against to decide whether to ask for a restart.
 	running *config.Config
 	// current is the config the last successful reload applied, and running
-	// until one has. It is what the daemon reports itself to be running.
-	current *config.Config
+	// until one has. It is what the daemon reports itself to be running. The
+	// menu reads it on the main thread while a reload waits for a layout, so
+	// reading it takes no lock.
+	current atomic.Pointer[config.Config]
 
 	pipeline *eventPipeline
 	logger   *zap.SugaredLogger
@@ -50,8 +53,8 @@ type reloader struct {
 	// outside tests.
 	updateObservers func(native.ObserverConfig)
 
-	// last is how the last reload went, nil until one has run. Guarded by mu.
-	last *Reload
+	// last is how the last reload went, nil until one has run.
+	last atomic.Pointer[Reload]
 }
 
 // newReloader returns the reloader for what the daemon built at startup.
@@ -68,13 +71,15 @@ func newReloader(
 		logger = zap.NewNop().Sugar()
 	}
 
-	return &reloader{
+	built := &reloader{
 		running:         running,
-		current:         running,
 		pipeline:        pipeline,
 		logger:          logger,
 		updateObservers: native.UpdateObservers,
 	}
+	built.current.Store(running)
+
+	return built
 }
 
 // Apply reloads hooks from cfg and, only once that succeeds, updates
@@ -125,7 +130,7 @@ func (rl *reloader) Apply(cfg *config.Config) (reloadChanges, error) {
 		rl.pipeline.engines.update(cfg, perm.Accessibility)
 	}
 
-	rl.current = cfg
+	rl.current.Store(cfg)
 
 	return reloadChanges{
 		restartOnly:   config.RestartOnlyChanges(rl.running, cfg),
@@ -141,40 +146,31 @@ func (rl *reloader) Listen() func() {
 	defer rl.mu.Unlock()
 
 	rl.listeners++
-	rl.observeLocked(rl.current, permissions.Check().Accessibility)
+	rl.observeLocked(rl.current.Load(), permissions.Check().Accessibility)
 
 	return func() {
 		rl.mu.Lock()
 		defer rl.mu.Unlock()
 
 		rl.listeners--
-		rl.observeLocked(rl.current, permissions.Check().Accessibility)
+		rl.observeLocked(rl.current.Load(), permissions.Check().Accessibility)
 	}
 }
 
 // Current is the config in effect: the last one a reload applied, or the one
 // the daemon started with.
 func (rl *reloader) Current() *config.Config {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-
-	return rl.current
+	return rl.current.Load()
 }
 
 // LastReload is how the last reload went, nil until one has run.
 func (rl *reloader) LastReload() *Reload {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-
-	return rl.last
+	return rl.last.Load()
 }
 
 // record keeps outcome as how the last reload went.
 func (rl *reloader) record(outcome Reload) {
-	rl.mu.Lock()
-	defer rl.mu.Unlock()
-
-	rl.last = &outcome
+	rl.last.Store(&outcome)
 }
 
 // observeLocked switches the native and window observers to what cfg needs,

@@ -63,7 +63,7 @@ func (c *Component) showState(state MenuState) {
 	c.mTile.SetHidden(!state.Tiling)
 	c.mTile.SetChecked(state.Running)
 	// Without the permission, there is nothing to pause or resume.
-	c.mTile.SetDisabled(!state.Running && !state.Paused)
+	c.mTile.SetDisabled(!state.Accessible || (!state.Running && !state.Paused))
 
 	c.mLayout.SetHidden(!state.Tiling || state.Layout == "")
 	c.mLayout.SetTitle("Layout: " + state.Layout)

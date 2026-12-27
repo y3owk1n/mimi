@@ -270,6 +270,52 @@ func TestReloader_Apply_WaitsForAReloadAlreadyInProgress(t *testing.T) {
 	}
 }
 
+// TestReloader_Current_DoesNotWaitForAReload pins that the menu and mimi status
+// get an answer while a reload is running, which can take as long as a layout.
+func TestReloader_Current_DoesNotWaitForAReload(t *testing.T) {
+	t.Parallel()
+
+	oldCfg := &config.Config{Settings: baseSettings()}
+	cfgReloader, _ := newTestReloader(t, oldCfg)
+
+	reached, release := make(chan struct{}), make(chan struct{})
+	cfgReloader.updateObservers = func(native.ObserverConfig) {
+		close(reached)
+		<-release
+	}
+
+	applied := make(chan error, 1)
+	go func() {
+		_, err := cfgReloader.Apply(&config.Config{Settings: baseSettings()})
+		applied <- err
+	}()
+
+	<-reached
+
+	answered := make(chan *config.Config, 1)
+	go func() {
+		cfgReloader.LastReload()
+
+		answered <- cfgReloader.Current()
+	}()
+
+	select {
+	case got := <-answered:
+		if got != oldCfg {
+			t.Error("a reload that has not finished already counts as the config in effect")
+		}
+	case <-time.After(time.Second):
+		t.Error("the config in effect could not be read while a reload ran")
+	}
+
+	close(release)
+
+	err := <-applied
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestReloader_Apply_ValidConfigReloadsHooksAndDependencies(t *testing.T) {
 	oldCfg := &config.Config{Settings: baseSettings()}
 	oldCfg.Hooks.WindowFocus = []config.HookEntry{{Run: reloaderHookRunOld}}
