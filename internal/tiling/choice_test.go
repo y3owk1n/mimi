@@ -20,8 +20,8 @@ const (
 	wideLayout  = "wide"
 )
 
-// layoutDir is a directory of layouts, each placing window 1 with a width of
-// its own, beside files that are no layouts.
+// layoutDir is a directory of layouts, each placing window 1 with another width,
+// beside files that are no layouts.
 func layoutDir(t *testing.T) string {
 	t.Helper()
 
