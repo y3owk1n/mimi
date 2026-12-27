@@ -131,14 +131,11 @@ func TestHooksFire_RejectsAnUnknownKind(t *testing.T) {
 	xdg := isolateConfigHome(t)
 	writeConfigFile(t, filepath.Join(xdg, "mimi", "config.toml"), hooksConfig)
 
-	_, err := runCommand(t, "hooks", "fire", "on_coffee")
-	if err == nil || !strings.Contains(err.Error(), "unknown hook kind") {
-		t.Fatalf("got %v", err)
-	}
-
-	_, err = runCommand(t, "hooks", "fire", "")
-	if err == nil {
-		t.Fatal("hooks fire with an empty kind = nil, want an error")
+	for _, kind := range []string{"on_coffee", ""} {
+		_, err := runCommand(t, "hooks", "fire", kind)
+		if err == nil || !strings.Contains(err.Error(), "unknown hook kind") {
+			t.Errorf("hooks fire %q: got %v", kind, err)
+		}
 	}
 }
 
