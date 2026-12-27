@@ -1,6 +1,9 @@
 package tiling //nolint:testpackage // sets the resize grace, as resize_test does
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -55,6 +58,267 @@ func TestEngine_Run_WaitsForTheMouseBeforeLayingOutADrag(t *testing.T) {
 
 	held.Store(false)
 	waitForCount(t, desktop, 2)
+}
+
+// TestEngine_Run_LeavesAWindowAloneWhileItIsDragged pins that an event raised
+// during a drag, such as the activation that grabbing the window causes, does
+// not pull the window back, and that the drop still reaches the layout as a
+// drag.
+func TestEngine_Run_LeavesAWindowAloneWhileItIsDragged(t *testing.T) {
+	t.Parallel()
+
+	seen := filepath.Join(t.TempDir(), "kinds")
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout:         `tee -a ` + seen + ` | ` + placeOneWindow,
+	}, "/bin/sh")
+
+	var held atomic.Bool
+
+	engine.SetMouse(held.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+	held.Store(true)
+	desktop.move(300)
+
+	sub <- events.Event{Kind: events.AppActivate, PID: 10}
+
+	time.Sleep(200 * time.Millisecond)
+
+	if applies := desktop.count(); applies != 1 {
+		t.Fatalf("laid out %d times while the window was dragged, want none", applies-1)
+	}
+
+	held.Store(false)
+	waitForCount(t, desktop, 2)
+
+	inputs, err := os.ReadFile(seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(inputs), `"kind":"window_move"`) {
+		t.Error("the drop reached the layout as another event, want window_move")
+	}
+}
+
+// TestEngine_Run_GivesWayToADragThatBeginsUnderAPass pins that a pass whose
+// layout was already running when the user began to drag writes nothing.
+func TestEngine_Run_GivesWayToADragThatBeginsUnderAPass(t *testing.T) {
+	t.Parallel()
+
+	started := filepath.Join(t.TempDir(), "started")
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout:         `echo >> ` + started + `; sleep 0.2; ` + placeOneWindow,
+	}, "/bin/sh")
+
+	var held atomic.Bool
+
+	engine.SetMouse(held.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+
+	sub <- events.Event{Kind: events.AppActivate, PID: 10}
+
+	deadline := time.Now().Add(2 * time.Second)
+
+	for runs := 0; runs < 2 && time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		lines, _ := os.ReadFile(started)
+		runs = strings.Count(string(lines), "\n")
+	}
+
+	held.Store(true)
+	desktop.move(300)
+	time.Sleep(400 * time.Millisecond)
+
+	if applies := desktop.count(); applies != 1 {
+		t.Fatalf("laid out %d times over the drag, want none", applies-1)
+	}
+
+	held.Store(false)
+	waitForCount(t, desktop, 2)
+}
+
+// numberedDesktop is snappingDesktop with a window whose number can change, as
+// it does when another native tab comes to the front.
+type numberedDesktop struct {
+	*snappingDesktop
+
+	number atomic.Uint32
+	// away is whether another space is in front, without the window.
+	away atomic.Bool
+}
+
+func (d *numberedDesktop) Windows() (action.WindowsInfo, error) {
+	windows, err := d.snappingDesktop.Windows()
+	windows.Windows[0].Number = d.number.Load()
+
+	if d.away.Load() {
+		return action.WindowsInfo{Focused: -1}, err
+	}
+
+	return windows, err
+}
+
+// TestEngine_Run_KeepsADropMadeWhileTheLayoutRuns pins that a drag which begins
+// and ends during one layout run still reaches the layout, along with the
+// window replacement the abandoned run was told of.
+func TestEngine_Run_KeepsADropMadeWhileTheLayoutRuns(t *testing.T) {
+	t.Parallel()
+
+	seen := filepath.Join(t.TempDir(), "inputs")
+	desktop := &numberedDesktop{
+		snappingDesktop: &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}},
+	}
+	desktop.number.Store(1)
+
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout: `(cat; echo) | tee -a ` + seen + ` | (sleep 0.2; jq -c '{frames: [.windows[] | ` +
+			`{number, frame: {x: 0, y: 0, width: 800, height: 800}}]}')`,
+	}, "/bin/sh")
+
+	var releasedAt atomic.Int64
+
+	engine.SetMouse(func() bool { return false })
+	engine.SetMouseUp(func() time.Duration {
+		return time.Since(time.UnixMilli(releasedAt.Load()))
+	})
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop.snappingDesktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+	desktop.number.Store(2)
+
+	sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+
+	waitForInputs(t, seen, 2)
+	desktop.move(300)
+	releasedAt.Store(time.Now().UnixMilli())
+	waitForCount(t, desktop.snappingDesktop, 2)
+
+	last := waitForInputs(t, seen, 3)
+	for _, want := range []string{
+		`"kind":"window_move"`, `"replaced":[{"window":2,"was":1}]`,
+	} {
+		if !strings.Contains(last, want) {
+			t.Errorf("the input after the drop lacks %s: %s", want, last)
+		}
+	}
+}
+
+// TestEngine_Run_TellsOfAReplacementAfterASpaceSwitch pins that a replacement
+// an abandoned run found waits for the window, when the next run is on a space
+// without it.
+func TestEngine_Run_TellsOfAReplacementAfterASpaceSwitch(t *testing.T) {
+	t.Parallel()
+
+	seen := filepath.Join(t.TempDir(), "inputs")
+	desktop := &numberedDesktop{
+		snappingDesktop: &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}},
+	}
+	desktop.number.Store(1)
+
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout: `(cat; echo) | tee -a ` + seen + ` | (sleep 0.2; jq -c '{frames: [.windows[] | ` +
+			`{number, frame: {x: 0, y: 0, width: 800, height: 800}}]}')`,
+	}, "/bin/sh")
+
+	var held atomic.Bool
+
+	engine.SetMouse(held.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop.snappingDesktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+	desktop.number.Store(2)
+
+	sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+
+	waitForInputs(t, seen, 2)
+	held.Store(true)
+	desktop.move(300)
+	time.Sleep(300 * time.Millisecond)
+	desktop.away.Store(true)
+	held.Store(false)
+	time.Sleep(400 * time.Millisecond)
+	desktop.away.Store(false)
+
+	sub <- events.Event{Kind: events.WorkspaceChanged}
+
+	waitForCount(t, desktop.snappingDesktop, 2)
+
+	inputs, err := os.ReadFile(seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(inputs), `"replaced":[{"window":2,"was":1}]`) ||
+		strings.Count(string(inputs), `"replaced"`) != 2 {
+		t.Errorf("want the replacement in the abandoned run and in the one after it: %s", inputs)
+	}
+}
+
+// waitForInputs waits until the layout has been given count inputs, and returns
+// the last one.
+func waitForInputs(t *testing.T, path string, count int) string {
+	t.Helper()
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		data, _ := os.ReadFile(path)
+
+		lines := strings.SplitAfter(string(data), "\n")
+		if len(lines) > count {
+			return lines[count-1]
+		}
+
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	t.Fatalf("the layout was not given %d inputs", count)
+
+	return ""
 }
 
 // TestEngine_Run_HoldsAPassWhileMissionControlIsUp pins that an event

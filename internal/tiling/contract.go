@@ -41,6 +41,8 @@ type Event struct {
 
 	// at is where the pointer let go of the tab, or holds it.
 	at *Point
+	// yields is whether the pass gives way to a drag that begins under it.
+	yields bool
 }
 
 // Input is everything the layout is told for one display: the event, the

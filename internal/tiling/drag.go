@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/y3owk1n/mimi/internal/action"
+	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/events"
 )
 
@@ -22,6 +23,64 @@ func (e *Engine) dragHeld() bool {
 	}
 
 	return held
+}
+
+// errDragBegan is what a pass that yields returns when the user began to drag a
+// window while the layout ran. It has applied nothing.
+var errDragBegan = derrors.New(derrors.CodeActionFailed, "a drag began during the pass")
+
+// dragging reports whether the user is holding a window away from where the
+// engine placed it.
+func (e *Engine) dragging() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	return e.draggingLocked()
+}
+
+// draggingLocked is dragging for a caller that holds the lock.
+func (e *Engine) draggingLocked() bool {
+	if e.mouseDown == nil || !e.mouseDown() || len(e.applied) == 0 {
+		return false
+	}
+
+	e.sampleModifiersLocked()
+
+	windows, _, ok := e.readForDragLocked()
+	if !ok {
+		return false
+	}
+
+	_, dragged := e.draggedLocked(windows)
+
+	return len(dragged) > 0
+}
+
+// dragBeganLocked reports whether the user began to drag a window since the
+// pass that started at start read the desktop, and may have dropped it already.
+// The caller holds the lock.
+func (e *Engine) dragBeganLocked(start time.Time) bool {
+	if e.draggingLocked() {
+		return true
+	}
+
+	if e.sinceMouseUp == nil || e.sinceMouseUp() > time.Since(start) {
+		return false
+	}
+
+	windows, _, ok := e.readForDragLocked()
+	if !ok {
+		return false
+	}
+
+	_, dragged := e.draggedLocked(windows)
+
+	// The button also comes up after a click, so the window has to have moved.
+	return slices.ContainsFunc(windows.Windows, func(win action.WindowEntry) bool {
+		was, read := e.seen[win.Number]
+
+		return read && slices.Contains(dragged, win.Number) && !sameFrame(was.frame, win.Frame)
+	})
 }
 
 // sampleModifiersLocked records the modifier keys held now as the drag's.

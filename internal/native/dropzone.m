@@ -206,6 +206,10 @@ int MimiLeftMouseButtonDown(void) {
 	return CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft) ? 1 : 0;
 }
 
+double MimiSecondsSinceLeftMouseUp(void) {
+	return CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateCombinedSessionState, kCGEventLeftMouseUp);
+}
+
 unsigned long long MimiModifierFlags(void) {
 	// The hardware state reads the keyboard. The session state adds keys
 	// other processes post, and an event posted without flags clears it.
