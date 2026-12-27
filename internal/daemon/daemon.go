@@ -28,6 +28,7 @@ import (
 	"github.com/y3owk1n/mimi/internal/observe"
 	"github.com/y3owk1n/mimi/internal/paths"
 	"github.com/y3owk1n/mimi/internal/permissions"
+	"github.com/y3owk1n/mimi/internal/service"
 	"github.com/y3owk1n/mimi/internal/systray"
 	"github.com/y3owk1n/mimi/internal/tiling"
 )
@@ -86,6 +87,16 @@ func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, versi
 		quitCh = quitChWritable
 
 		requestQuit := func() {
+			// launchd would start mimi again after a plain exit.
+			_, err := service.UnloadOwn(context.Background())
+			if err != nil {
+				logger.Warnw(
+					"launchd job not unloaded, so launchd may start mimi again",
+					"err",
+					err,
+				)
+			}
+
 			select {
 			case <-quitChWritable:
 			default:

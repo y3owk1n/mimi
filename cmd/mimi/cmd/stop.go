@@ -8,12 +8,18 @@ import (
 
 	"github.com/y3owk1n/mimi/internal/daemon"
 	derrors "github.com/y3owk1n/mimi/internal/errors"
+	"github.com/y3owk1n/mimi/internal/service"
 )
 
 func newStopCmd(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "stop",
 		Short: "Stop the daemon",
+		Long: `Stop the daemon.
+
+launchd starts a daemon it keeps running again a moment later. To stop that one,
+use "mimi services stop", or Quit Mimi in the menu bar menu, which lasts until
+the next login.`,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			pidPath, _ := state.runtimePaths()
 
@@ -23,6 +29,9 @@ func newStopCmd(state *cliState) *cobra.Command {
 
 				return nil
 			}
+
+			// Asked before the signal, since launchd forgets the pid after it.
+			label := service.AgentForPID(cmd.Context(), pid)
 
 			proc, err := os.FindProcess(pid)
 			if err != nil {
@@ -36,9 +45,24 @@ func newStopCmd(state *cliState) *cobra.Command {
 
 			cmd.Printf("Sent SIGTERM to mimi (pid %d)\n", pid)
 
+			if label != "" {
+				cmd.Println(startsAgain(label))
+			}
+
 			return nil
 		},
 	}
+}
+
+// startsAgain says that the launchd job label may bring the daemon back, and
+// what stops the job.
+func startsAgain(label string) string {
+	command := "launchctl bootout gui/$(id -u)/" + label
+	if label == service.Label {
+		command = "mimi services stop"
+	}
+
+	return "launchd runs it, and may start it again in a moment. To keep it stopped: " + command
 }
 
 // notRunning says why no daemon is running, from the pid daemon.RunningPID
