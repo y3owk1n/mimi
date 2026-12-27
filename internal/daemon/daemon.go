@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -29,6 +30,7 @@ import (
 	"github.com/y3owk1n/mimi/internal/paths"
 	"github.com/y3owk1n/mimi/internal/permissions"
 	"github.com/y3owk1n/mimi/internal/service"
+	"github.com/y3owk1n/mimi/internal/shellexec"
 	"github.com/y3owk1n/mimi/internal/systray"
 	"github.com/y3owk1n/mimi/internal/tiling"
 )
@@ -153,7 +155,7 @@ func runCore(
 	configPath string,
 	version string,
 	quitCh <-chan struct{},
-	reportReload func(systray.ReloadOutcome),
+	reportReload func(systray.ReloadOutcome, string),
 	showInMenu func(systray.Source),
 ) error {
 	started := time.Now()
@@ -519,14 +521,14 @@ const (
 // them stay out of the log.
 // The outcome also goes to reportReload, which is how a surface with no log in front
 // of it — the systray menu — can show what the last reload did. It travels one
-// way and carries the outcome alone: reporting is the daemon telling, never a
+// way and carries the outcome, with a hint for a failed one: reporting is the daemon telling, never a
 // caller asking, and no config content rides along
 // (docs/adr/0002-reload-is-signal-mediated.md).
 func reloadConfig(
 	configPath string,
 	cfgReloader *reloader,
 	trigger reloadTrigger,
-	reportReload func(systray.ReloadOutcome),
+	reportReload func(systray.ReloadOutcome, string),
 	logger *zap.SugaredLogger,
 ) {
 	newCfg, err := config.Load(configPath)
@@ -541,7 +543,7 @@ func reloadConfig(
 
 	if err != nil {
 		logger.Warnw(reloadFailedMessage, "trigger", trigger, "err", err)
-		reportReload(systray.ReloadOutcomeFailed)
+		reportReload(systray.ReloadOutcomeFailed, reloadHint(configPath, config.ErrorLine(err)))
 
 		outcome.Error = derrors.Message(err)
 		cfgReloader.record(outcome)
@@ -576,7 +578,29 @@ func reloadConfig(
 		)
 	}
 
-	reportReload(reloadOutcomeFor(changes))
+	reportReload(reloadOutcomeFor(changes), "")
+}
+
+// reloadHint says where a failed reload of the config at path stopped, when line
+// is not 0, and which command gives the reason. The command names the file when
+// it is not the default one, since the daemon may run with --config.
+func reloadHint(path string, line int) string {
+	// The terminal is likely in another directory than the daemon.
+	full, err := filepath.Abs(path)
+	if err == nil {
+		path = full
+	}
+
+	command := "mimi config validate"
+	if path != paths.ExpandHome(config.DefaultConfigPath) {
+		command += " --config " + shellexec.Quote(path)
+	}
+
+	if line == 0 {
+		return "Run " + command + " for the reason"
+	}
+
+	return fmt.Sprintf("Line %d, run %s for the reason", line, command)
 }
 
 // reloadOutcomeFor is the single outcome the tray's one status line gets for a
@@ -603,9 +627,9 @@ func reloadOutcomeFor(changes reloadChanges) systray.ReloadOutcome {
 // [systray] enabled = false there is no component and the outcome is dropped.
 // Every reload reports through one of these two, so the reload path never has
 // to know which of them it has.
-func reloadReporter(component *systray.Component) func(systray.ReloadOutcome) {
+func reloadReporter(component *systray.Component) func(systray.ReloadOutcome, string) {
 	if component == nil {
-		return func(systray.ReloadOutcome) {}
+		return func(systray.ReloadOutcome, string) {}
 	}
 
 	return component.ReportReload
@@ -680,7 +704,7 @@ func runSignalLoop(
 	pipeline *eventPipeline,
 	logger *zap.SugaredLogger,
 	configPath string,
-	reportReload func(systray.ReloadOutcome),
+	reportReload func(systray.ReloadOutcome, string),
 ) {
 	sigCh := make(chan os.Signal, 1)
 

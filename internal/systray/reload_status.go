@@ -43,6 +43,8 @@ const (
 type reloadStatus struct {
 	outcome ReloadOutcome
 	at      time.Time
+	// hint is what to do about it, or "".
+	hint string
 }
 
 // ReportReload records the outcome of the daemon's most recent reload and
@@ -54,14 +56,17 @@ type reloadStatus struct {
 // It is safe to call before Cocoa has built the menu, which is the normal case
 // for a reload that lands during startup: the outcome is held as state and
 // OnReady renders it.
-func (c *Component) ReportReload(outcome ReloadOutcome) {
+//
+// hint goes under the line in the menu, "" for none. It says what to do about a
+// failed reload and holds no text from the config.
+func (c *Component) ReportReload(outcome ReloadOutcome, hint string) {
 	c.reloadMu.Lock()
 	defer c.reloadMu.Unlock()
 
 	// Under the lock, so the sign and the line tell of the same reload.
 	c.setBadConfig(outcome == ReloadOutcomeFailed)
 
-	c.lastReload = &reloadStatus{outcome: outcome, at: c.now()}
+	c.lastReload = &reloadStatus{outcome: outcome, at: c.now(), hint: hint}
 	c.showReloadLocked()
 }
 
@@ -76,6 +81,7 @@ func (c *Component) showReloadLocked() {
 
 	if c.lastReload != nil {
 		c.mReloadStatus.SetTitle(formatReloadStatus(*c.lastReload))
+		c.mReloadStatus.SetSubtitle(c.lastReload.hint)
 	}
 }
 

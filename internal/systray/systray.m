@@ -609,7 +609,7 @@ void MimiSetItemTitle(int menuId, const char *title) {
 }
 
 void MimiSetItemSubtitle(int menuId, const char *subtitle) {
-	NSString *str = [NSString stringWithUTF8String:subtitle];
+	NSString *str = *subtitle ? [NSString stringWithUTF8String:subtitle] : nil;
 
 	runOnMainThread(^{
 		NSMenuItem *item = findItemByTag(menuId);
