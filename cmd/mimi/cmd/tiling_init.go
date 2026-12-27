@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -32,7 +33,7 @@ config (default: ~/.config/mimi/tiling), and print the config lines that turn
 one on. The copies are yours to change. mimi never writes to them again.
 
 It refuses when one of the files is already there. --force replaces those files
-and leaves any other file alone. To compare a newer version with your copy,
+and leaves any other file alone. It never writes through a symlink. To compare a newer version with your copy,
 write it somewhere else with --dir and use diff -r.
 
 The layouts need python3, which the Xcode Command Line Tools have.
@@ -46,19 +47,23 @@ Examples:
 				dir = filepath.Join(filepath.Dir(state.configPath), layoutsDir)
 			}
 
-			dir = paths.ExpandHome(dir)
+			// The printed config has to work from any directory.
+			target, err := filepath.Abs(paths.ExpandHome(dir))
+			if err != nil {
+				return derrors.Wrapf(err, derrors.CodeConfigIOFailed, "resolving %s", dir)
+			}
 
-			names, err := copyLayouts(dir, force)
+			names, err := copyLayouts(target, force)
 			if err != nil {
 				return err
 			}
 
-			cobraCmd.Printf("Wrote %d files to %s\n\n", len(names), dir)
+			cobraCmd.Printf("Wrote %d files to %s\n\n", len(names), target)
 			cobraCmd.Printf("To tile, put this in %s:\n\n", state.configPath)
 			cobraCmd.Printf("  [tiling]\n  enabled = true\n  layout = %q\n\n",
-				filepath.Join(dir, "bsp.py"))
+				shellWord(filepath.Join(target, "bsp.py")))
 			cobraCmd.Printf("Layouts to choose from: %s\n", strings.Join(layoutsIn(names), ", "))
-			cobraCmd.Printf("%s says what each does.\n", filepath.Join(dir, "README.md"))
+			cobraCmd.Printf("%s says what each does.\n", filepath.Join(target, "README.md"))
 			cobraCmd.Println(
 				"mimi tiling preview shows what a layout would do, before you enable it.",
 			)
@@ -85,22 +90,25 @@ func copyLayouts(dir string, force bool) ([]string, error) {
 	for _, entry := range entries {
 		names = append(names, entry.Name())
 
-		if force {
-			continue
-		}
-
 		// Looked at before anything is written, so a refusal changes nothing.
-		_, err = os.Lstat(filepath.Join(dir, entry.Name()))
-		if err == nil {
+		info, err := os.Lstat(filepath.Join(dir, entry.Name()))
+
+		switch {
+		case err == nil && info.Mode()&fs.ModeSymlink != 0:
+			return nil, derrors.Newf(
+				derrors.CodeInvalidInput,
+				"%s in %s is a symlink, and mimi does not write to the file it points to, pass --dir to write the layouts somewhere else",
+				entry.Name(),
+				dir,
+			)
+		case err == nil && !force:
 			return nil, derrors.Newf(
 				derrors.CodeInvalidInput,
 				"%s already exists in %s, pass --force to replace the example files there or --dir to write them somewhere else",
 				entry.Name(),
 				dir,
 			)
-		}
-
-		if !errors.Is(err, fs.ErrNotExist) {
+		case err != nil && !errors.Is(err, fs.ErrNotExist):
 			return nil, derrors.Wrapf(
 				err,
 				derrors.CodeConfigIOFailed,
@@ -126,13 +134,34 @@ func copyLayouts(dir string, force bool) ([]string, error) {
 			mode = 0o755
 		}
 
-		err = os.WriteFile(filepath.Join(dir, name), data, mode)
+		path := filepath.Join(dir, name)
+
+		err = os.WriteFile(path, data, mode)
+		if err == nil {
+			// WriteFile keeps the mode of a file that is there.
+			err = os.Chmod(path, mode)
+		}
+
 		if err != nil {
 			return nil, derrors.Wrapf(err, derrors.CodeConfigIOFailed, "writing %s", name)
 		}
 	}
 
 	return names, nil
+}
+
+// shellWord is path as one word of a shell command, which is what layout is.
+func shellWord(path string) string {
+	special := func(char rune) bool {
+		return !unicode.IsLetter(char) && !unicode.IsDigit(char) &&
+			!strings.ContainsRune("/._-+@%", char)
+	}
+
+	if !strings.ContainsFunc(path, special) {
+		return path
+	}
+
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
 }
 
 // layoutsIn is the names of the layouts among the example files.

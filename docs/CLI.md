@@ -605,8 +605,9 @@ turn one on. The copies are yours to change.
 
 mimi refuses when one of the files is already there, and writes nothing.
 `--force` replaces those files and leaves any other file in the directory alone.
-`--dir` writes them somewhere else, for example to compare a newer version with
-your copy.
+When one of them is a symlink, as a dotfiles manager makes, mimi refuses even
+with `--force`. `--dir` writes them somewhere else, for example to compare a
+newer version with your copy.
 
 ```bash
 mimi tiling init

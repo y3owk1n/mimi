@@ -3,13 +3,16 @@ package cmd
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/BurntSushi/toml"
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -243,7 +246,7 @@ func TestTilingInit_KeepsEditedLayouts(t *testing.T) {
 	}
 
 	for _, path := range []string{layout, own} {
-		err = os.WriteFile(path, []byte("mine"), 0o600)
+		err = errors.Join(os.WriteFile(path, []byte("mine"), 0o600), os.Chmod(path, 0o600))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -272,6 +275,55 @@ func TestTilingInit_KeepsEditedLayouts(t *testing.T) {
 
 	holds(layout, string(shipped))
 	holds(own, "mine")
+
+	info, err := os.Stat(layout)
+	if err != nil || info.Mode()&0o100 == 0 {
+		t.Fatalf("the replaced layout cannot be run: %v, %v", info.Mode(), err)
+	}
+
+	err = errors.Join(os.Remove(layout), os.Symlink(own, layout))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = runCommand(t, "tiling", "init", "--force")
+	if err == nil {
+		t.Fatal("tiling init --force over a symlink = nil, want a refusal")
+	}
+
+	holds(own, "mine")
+}
+
+// TestTilingInit_PrintsALayoutTheShellCanRun pins that the printed layout runs
+// from any directory, also when the path given is relative and has a space and
+// a quote in it.
+func TestTilingInit_PrintsALayoutTheShellCanRun(t *testing.T) {
+	isolateConfigHome(t)
+
+	out, err := runCommand(t, "tiling", "init", "--dir", "it's my layouts")
+	if err != nil {
+		t.Fatalf("tiling init: %v", err)
+	}
+
+	_, lines, _ := strings.Cut(out, "[tiling]")
+	lines, _, _ = strings.Cut(lines, "\n\n")
+
+	var printed struct {
+		Layout string `toml:"layout"`
+	}
+
+	err = toml.Unmarshal([]byte(lines), &printed)
+	if err != nil {
+		t.Fatalf("the printed config is not TOML: %v\n%s", err, lines)
+	}
+
+	t.Chdir(t.TempDir())
+
+	//nolint:gosec // the command under test
+	err = exec.CommandContext(t.Context(), "/bin/sh", "-c", "test -x "+printed.Layout).Run()
+	if err != nil {
+		t.Fatalf("the shell cannot run layout = %s: %v", printed.Layout, err)
+	}
 }
 
 func TestConfigReload_WithoutConfigFlag_GetsPastTheConfigPath(t *testing.T) {
