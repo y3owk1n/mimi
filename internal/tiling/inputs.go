@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -83,6 +84,11 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 	e.listed = make(map[uint32]bool, len(read.listed))
 	for _, win := range read.listed {
 		e.listed[win.Number] = true
+	}
+
+	e.ruledOut = maps.Clone(e.listed)
+	for _, win := range read.windows.Windows {
+		delete(e.ruledOut, win.Number)
 	}
 
 	inputs := e.buildInputsLocked(event, read)

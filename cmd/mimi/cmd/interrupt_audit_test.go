@@ -179,6 +179,8 @@ var interruptAudit = []auditEntry{
 	audited("tiling state", interruptRunsOn,
 		"one request written to the daemon and one reply awaited, then one line "+
 			"of output; with no daemon it reports an empty state and returns"),
+	audited("tiling windows", interruptRunsOn,
+		"as tiling state"),
 	audited("tiling reset", interruptRunsOn,
 		"as tiling state; the daemon clears what it holds either way, since the "+
 			"interrupt reaches this process and not that one"),

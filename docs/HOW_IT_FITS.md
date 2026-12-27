@@ -18,6 +18,9 @@ One thing places a window at a time.
 
 With tiling off or paused, you place every window.
 
+`mimi tiling windows` prints which windows are tiled, floating, stacked or kept
+out right now.
+
 ## One command, tiled or not
 
 A hotkey says what you want. mimi picks who does it.

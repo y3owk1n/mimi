@@ -98,13 +98,14 @@ server's action worker (`ipc.Server.Serialize`). A pass therefore never
 interleaves with an action arriving over the socket and never releases window
 references that action holds.
 
-`mimi tiling relayout`, `mimi tiling cmd <name>`, `mimi tiling state` and
-`mimi tiling reset` reach the engine over the same socket as the actions, as
-the `tiling` action. The server runs that action on the connection's
-goroutine (`ipc.Server.HandleDirect`) rather than the worker, because the
-engine queues its own work on the worker. With no daemon, `relayout` and `cmd`
-run an engine inside the CLI with no state, and `state` and `reset` print an
-empty answer. `mimi tiling preview` always runs in the CLI.
+`mimi tiling relayout`, `mimi tiling cmd <name>`, `mimi tiling windows`, `mimi
+tiling state` and `mimi tiling reset` reach the engine over the same socket as
+the actions, as the `tiling` action. The server runs that action on the
+connection's goroutine (`ipc.Server.HandleDirect`) rather than the worker,
+because the engine queues its own work on the worker. With no daemon,
+`relayout` and `cmd` run an engine inside the CLI with no state, and `windows`,
+`state` and `reset` print an empty answer. `mimi tiling preview` always runs in
+the CLI.
 
 Two helpers hang off the engine. `internal/dropzone` shows where a dragged
 window would land by asking the engine for a drop preview while the mouse
