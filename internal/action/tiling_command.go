@@ -7,13 +7,15 @@ import (
 )
 
 // The kinds of tiling command a user sends: a plain relayout, a named command
-// the layout program gives meaning to, a read of the state the engine holds,
+// the layout program gives meaning to, a read of the state the engine holds, a
+// read of who places each window,
 // a clearing of it, a pause and its end, and a command for the stack the window
 // in front is in.
 const (
 	TilingRelayout = "relayout"
 	TilingCommand  = "command"
 	TilingState    = "state"
+	TilingWindows  = "windows"
 	TilingReset    = "reset"
 	TilingPause    = "pause"
 	TilingResume   = "resume"
@@ -68,7 +70,13 @@ func newTilingCommand(payload TilingArgs) (Command, error) {
 // paths.
 func validateTilingArgs(args TilingArgs) error {
 	switch args.Kind {
-	case TilingRelayout, TilingState, TilingReset, TilingPause, TilingResume, TilingToggle:
+	case TilingRelayout,
+		TilingState,
+		TilingWindows,
+		TilingReset,
+		TilingPause,
+		TilingResume,
+		TilingToggle:
 		if args.Name != "" || len(args.Args) > 0 {
 			return derrors.Newf(
 				derrors.CodeInvalidInput,
@@ -108,7 +116,7 @@ func validateTilingArgs(args TilingArgs) error {
 	default:
 		return derrors.Newf(
 			derrors.CodeInvalidInput,
-			"unknown tiling command kind %q (supported: relayout, command, state, reset, pause, resume, toggle, tab)",
+			"unknown tiling command kind %q (supported: relayout, command, state, windows, reset, pause, resume, toggle, tab)",
 			args.Kind,
 		)
 	}

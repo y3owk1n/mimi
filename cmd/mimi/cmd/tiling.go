@@ -33,6 +33,7 @@ Available subcommands:
   preview   run the layout once against the desktop and print what it would apply
   relayout  run the layout once and apply it
   cmd       send a named command to the layout, for it to give meaning to
+  windows   say which windows are tiled, floating or stacked
   state     print the state the running daemon is holding for each space
   reset     forget that state, so the next pass starts the layout over
   pause     leave every window where it is, and place none
@@ -47,6 +48,7 @@ Examples:
   mimi tiling relayout
   mimi tiling cmd swap
   mimi tiling cmd ratio +0.05
+  mimi tiling windows
   mimi tiling state
   mimi tiling reset
   mimi tiling reset --all
@@ -66,6 +68,7 @@ Examples:
 	cmd.AddCommand(buildTilingPreviewCommand(state))
 	cmd.AddCommand(buildTilingRelayoutCommand(state))
 	cmd.AddCommand(buildTilingCmdCommand(state))
+	cmd.AddCommand(buildTilingWindowsCommand(state))
 	cmd.AddCommand(buildTilingStateCommand(state))
 	cmd.AddCommand(buildTilingResetCommand(state))
 	cmd.AddCommand(buildTilingPauseCommand(state, action.TilingPause,
@@ -86,6 +89,41 @@ It does nothing when tiling is not paused.`))
 	cmd.AddCommand(buildTilingTabCommand(state))
 
 	return cmd
+}
+
+func buildTilingWindowsCommand(state *cliState) *cobra.Command {
+	return &cobra.Command{
+		Use:   "windows",
+		Short: "Say which windows are tiled, floating or stacked",
+		Long: `Print, as one line of JSON, whether mimi tiles now and who places each window on
+the spaces in front.
+
+  {"mode":"on","layout":"bsp","tiled":[4242,4243,4244],"floating":[4245],
+   "keptOut":[4246],"stacks":[[4242,4243]]}
+
+mode is "on", "paused" or "off". layout is the one the window in front is in.
+tiled is the windows a layout places, stacked ones among them. floating is the
+windows a layout leaves alone, and keptOut the ones a rule with manage = false
+keeps from it. stacks has the windows of each stack, in the order of its tabs.
+The numbers are the ones "mimi query windows" reports.
+
+You place every window yourself while the mode is "paused" or "off", so the
+lists are empty then. They come from the last run of the layout, which the
+daemon holds. Without a daemon the mode is "off".
+
+Examples:
+  mimi tiling windows | jq -r .mode
+  mimi tiling windows | jq '.floating | length'`,
+		Args: cobra.NoArgs,
+		RunE: func(cobraCmd *cobra.Command, _ []string) error {
+			tilingCmd, err := action.NewTilingCommand(action.TilingWindows, "", nil)
+			if err != nil {
+				return err
+			}
+
+			return state.printTiling(cobraCmd, tilingCmd, tiling.NoPlacement())
+		},
+	}
 }
 
 func buildTilingStateCommand(state *cliState) *cobra.Command {

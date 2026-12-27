@@ -1,0 +1,91 @@
+package tiling
+
+import (
+	"maps"
+	"slices"
+)
+
+// Mode is whether the engine places windows.
+type Mode string
+
+const (
+	// ModeOn is an engine that places windows.
+	ModeOn Mode = "on"
+	// ModePaused is an engine the user paused.
+	ModePaused Mode = "paused"
+	// ModeOff is an engine the config, or a missing permission, turns off.
+	ModeOff Mode = "off"
+)
+
+// Mode is whether the engine places windows now.
+func (e *Engine) Mode() Mode {
+	switch {
+	case e.enabled.Load():
+		return ModeOn
+	case e.paused.Load():
+		return ModePaused
+	default:
+		return ModeOff
+	}
+}
+
+// Placement is who places each window on the spaces in front, by window
+// number. The lists are empty unless Mode is ModeOn, since the user places
+// every window then.
+type Placement struct {
+	Mode Mode `json:"mode"`
+	// Layout names the layout the window in front is in, or is "".
+	Layout string `json:"layout"`
+	// Tiled is the windows a layout places, the stacked ones among them.
+	Tiled []uint32 `json:"tiled"`
+	// Floating is the windows a layout was given and leaves alone.
+	Floating []uint32 `json:"floating"`
+	// KeptOut is the windows a rule keeps from the layout.
+	KeptOut []uint32 `json:"keptOut"`
+	// Stacks is the windows of each stack, in the order of its tabs.
+	Stacks [][]uint32 `json:"stacks"`
+}
+
+// NoPlacement is what there is to say with no engine running.
+func NoPlacement() Placement {
+	return Placement{
+		Mode: ModeOff, Tiled: []uint32{}, Floating: []uint32{}, KeptOut: []uint32{},
+		Stacks: [][]uint32{},
+	}
+}
+
+// Placement is who places each window, as of the last run of the layout.
+func (e *Engine) Placement() Placement {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	placed := NoPlacement()
+	placed.Mode = e.Mode()
+
+	if placed.Mode != ModeOn {
+		return placed
+	}
+
+	placed.Layout = e.LayoutInFront()
+
+	for _, number := range slices.Sorted(maps.Keys(e.listed)) {
+		_, _, given := e.asks.layoutOf(number)
+
+		switch {
+		case !given:
+			placed.KeptOut = append(placed.KeptOut, number)
+		case e.unmanaged[number]:
+			placed.Floating = append(placed.Floating, number)
+		default:
+			placed.Tiled = append(placed.Tiled, number)
+		}
+	}
+
+	for _, display := range slices.Sorted(maps.Keys(e.stacks)) {
+		for _, stack := range e.stacks[display] {
+			placed.Stacks = append(placed.Stacks, slices.Clone(stack.Windows))
+		}
+	}
+
+	return placed
+}

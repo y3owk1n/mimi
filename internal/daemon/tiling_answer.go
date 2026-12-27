@@ -28,6 +28,8 @@ func tilingAnswer(
 	switch args.Kind {
 	case action.TilingState:
 		return json.Marshal(tiler.State())
+	case action.TilingWindows:
+		return json.Marshal(tiler.Placement())
 	case action.TilingReset:
 		dropped, err := tiler.Reset(args.All)
 		if err != nil {

@@ -64,7 +64,7 @@ the first one does depends on the command:
 | `mimi query *`               | Does not reach the command, which finishes. Each is a few desktop reads and one line of output. |
 | `mimi tiling preview`        | Kills the layout program if it is still running. Nothing is applied either way. |
 | `mimi tiling relayout`/`cmd` | With a daemon, as `mimi action *`. Without one, as `preview`, then the frames are applied. |
-| `mimi tiling state`/`reset`  | Does not reach the command, which finishes. Each is one request to the daemon.  |
+| `mimi tiling windows`/`state`/`reset` | Does not reach the command, which finishes. Each is one request to the daemon.  |
 
 A command the first Ctrl-C did not reach still finishes and exits 0.
 
@@ -648,6 +648,30 @@ as `relayout`. mimi rejects a blank name. Accessibility permission is required.
 mimi tiling cmd swap
 mimi tiling cmd ratio +0.05
 ```
+
+### `mimi tiling windows`
+
+Print whether mimi tiles now and who places each window on the spaces in front,
+as one line of JSON.
+
+```
+$ mimi tiling windows
+{"mode":"on","layout":"bsp","tiled":[4242,4243,4244],"floating":[4245],"keptOut":[4246],"stacks":[[4242,4243]]}
+```
+
+| Field | Description |
+| --- | --- |
+| `mode` | `on`, `paused` or `off` |
+| `layout` | The layout the window in front is in |
+| `tiled` | The windows a layout places, stacked ones among them |
+| `floating` | The windows a layout leaves alone, as after `float_window` |
+| `keptOut` | The windows a rule with `manage = false` keeps from the layout |
+| `stacks` | The windows of each stack, in the order of its tabs |
+
+The numbers are the ones `mimi query windows` reports. You place every window
+yourself while the mode is `paused` or `off`, so the lists are empty then. They
+come from the last run of the layout, which the daemon holds. Without a daemon
+the mode is `off`. Needs no Accessibility permission of its own.
 
 ### `mimi tiling state`
 
