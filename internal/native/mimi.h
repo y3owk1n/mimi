@@ -106,6 +106,8 @@ int MimiReopenApplication(int pid);
 
 /// Whether Reduce Motion is on in System Settings.
 bool MimiReduceMotion(void);
+/// Whether Increase Contrast is on in System Settings.
+bool MimiIncreaseContrast(void);
 
 /// Doubles per display in MimiCopyScreenFrames' result.
 #define MIMI_SCREEN_DOUBLES 9

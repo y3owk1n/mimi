@@ -70,3 +70,19 @@ it. Resuming puts the windows back. Restarting the daemon ends a pause.
 | `space recent`, `resize_window restore`, the second `maximize_window` | The daemon, which remembers what was there before |
 | `focus_window recent` | Nothing else |
 | Everything that focuses or moves a window | Accessibility |
+
+## One look
+
+`[appearance] accent` sets one colour for the border of the focused window and
+the drop zone. A colour you write out in either section wins. The tab bar has the
+greys of a macOS tab bar.
+
+| In System Settings | Borders | Drop zone | Tab bar |
+| --- | --- | --- | --- |
+| Accent colour | Follow it, unless `accent` is set | Follows it, unless `accent` is set | Has none |
+| Increase Contrast | No transparency | Solid outline, at least 4 points | Solid |
+| Reduce Transparency | The same | No blur | The same |
+| Reduce Motion | The same | Does not slide | Does not fade or slide |
+
+With Reduce Motion on, tiled windows also move at once, whatever
+`[tiling.animation]` says.

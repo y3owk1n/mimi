@@ -19,6 +19,9 @@ typedef struct {
 MimiColor MimiResolveColor(MimiColor color);
 /// The same as a CGColor. The caller releases it.
 CGColorRef MimiCreateColor(MimiColor color);
+/// MimiCreateColor for a border or an outline. With Increase Contrast on it is
+/// solid, unless it is fully transparent. The caller releases it.
+CGColorRef MimiCreateLineColor(MimiColor color);
 
 /// How borders are drawn: how wide, whether the ring sits inside the
 /// window's edge rather than around it, whether a window alone on its space

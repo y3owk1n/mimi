@@ -237,6 +237,12 @@ CGColorRef MimiCreateColor(MimiColor color) {
 	return CGColorCreateSRGB(now.red, now.green, now.blue, now.alpha);
 }
 
+CGColorRef MimiCreateLineColor(MimiColor color) {
+	if (color.alpha > 0 && MimiIncreaseContrast())
+		color.alpha = 1;
+	return MimiCreateColor(color);
+}
+
 // The space ids in front on every display. displays and front get each
 // display's bounds and the id of the space in front of it, and fullScreen
 // whether that space is a full-screen application's.
@@ -527,7 +533,7 @@ static void mimiDrawBorder(MimiBorder *border, CGRect bounds, BOOL active) {
 	mimiEdgeFrames(outer, depth, NULL, strips, strips);
 	double scale = mimiScaleUnder(outer);
 	CGPathRef ring = MimiBorderRingPath(bounds.size, gStyle.width, radius, gStyle.inside);
-	CGColorRef color = MimiCreateColor(active ? gStyle.active : gStyle.inactive);
+	CGColorRef color = MimiCreateLineColor(active ? gStyle.active : gStyle.inactive);
 
 	// An edge whose size changes gets a new window, drawn and put in place
 	// before the old one goes. A window reshaped in place shows its last
@@ -891,8 +897,9 @@ static void mimiRepaintAll(void) {
 	}
 }
 
-// Repaint the borders when the accent colour changes in System Settings.
-static void mimiWatchAccent(void) {
+// Repaint the borders when the accent colour or Increase Contrast changes in
+// System Settings.
+static void mimiWatchAppearance(void) {
 	static dispatch_once_t once;
 	dispatch_once(&once, ^{
 		[[NSNotificationCenter defaultCenter] addObserverForName:NSSystemColorsDidChangeNotification
@@ -902,13 +909,20 @@ static void mimiWatchAccent(void) {
 			                                              if (gStyle.active.accent || gStyle.inactive.accent)
 				                                              mimiRepaintAll();
 		                                              }];
+		[[NSWorkspace sharedWorkspace].notificationCenter
+		    addObserverForName:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
+		                object:nil
+		                 queue:[NSOperationQueue mainQueue]
+		            usingBlock:^(NSNotification *note) {
+			            mimiRepaintAll();
+		            }];
 	});
 }
 
 void MimiBordersSetStyle(const MimiBorderStyle *style) {
 	MimiBorderStyle copy = *style;
 	dispatch_async(dispatch_get_main_queue(), ^{
-		mimiWatchAccent();
+		mimiWatchAppearance();
 		if (!gBorders)
 			gBorders = [NSMutableDictionary new];
 		// A border drawn on the other side of its window has to change

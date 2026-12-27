@@ -147,12 +147,13 @@ func (e *engines) update(cfg *config.Config, accessibilityGranted bool) {
 	e.placer.Update(usable.Tiling.Rules)
 }
 
-// usableConfig is cfg with everything that cannot run turned off. Without
+// usableConfig is cfg as the engines take it: appearance.accent in place of
+// every accent color, and everything that cannot run turned off. Without
 // Accessibility no engine can read or move a window, and it would fail on
 // every event. Without tiling there is no drop to preview and no stack to
 // mark.
 func usableConfig(cfg *config.Config, accessibilityGranted bool) *config.Config {
-	usable := *cfg
+	usable := cfg.WithAccent()
 
 	if !accessibilityGranted {
 		usable.Tiling.Enabled = false
