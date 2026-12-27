@@ -33,8 +33,9 @@ config (default: ~/.config/mimi/tiling), and print the config lines that turn
 one on. The copies are yours to change. mimi never writes to them again.
 
 It refuses when one of the files is already there. --force replaces those files
-and leaves any other file alone. It never writes through a symlink. To compare a newer version with your copy,
-write it somewhere else with --dir and use diff -r.
+and leaves any other file alone. It refuses to replace a file that is a symlink
+or is in a symlinked directory. To compare a newer version with your copy, write
+it somewhere else with --dir and use diff -r.
 
 The layouts need python3, which the Xcode Command Line Tools have.
 
@@ -85,21 +86,23 @@ func copyLayouts(dir string, force bool) ([]string, error) {
 		return nil, derrors.Wrapf(err, derrors.CodeInternal, "reading the example layouts")
 	}
 
+	// A dotfiles manager may link the directory, the files, or both.
+	linkedDir := isSymlink(dir)
 	names := make([]string, 0, len(entries))
 
 	for _, entry := range entries {
 		names = append(names, entry.Name())
 
 		// Looked at before anything is written, so a refusal changes nothing.
-		info, err := os.Lstat(filepath.Join(dir, entry.Name()))
+		path := filepath.Join(dir, entry.Name())
+		_, err = os.Lstat(path)
 
 		switch {
-		case err == nil && info.Mode()&fs.ModeSymlink != 0:
+		case err == nil && (linkedDir || isSymlink(path)):
 			return nil, derrors.Newf(
 				derrors.CodeInvalidInput,
-				"%s in %s is a symlink, and mimi does not write to the file it points to, pass --dir to write the layouts somewhere else",
-				entry.Name(),
-				dir,
+				"%s is there through a symlink, and mimi does not replace what a symlink points to, pass --dir to write the layouts somewhere else",
+				path,
 			)
 		case err == nil && !force:
 			return nil, derrors.Newf(
@@ -148,6 +151,12 @@ func copyLayouts(dir string, force bool) ([]string, error) {
 	}
 
 	return names, nil
+}
+
+func isSymlink(path string) bool {
+	info, err := os.Lstat(path)
+
+	return err == nil && info.Mode()&fs.ModeSymlink != 0
 }
 
 // shellWord is path as one word of a shell command, which is what layout is.
