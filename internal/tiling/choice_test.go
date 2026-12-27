@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/y3owk1n/mimi/internal/action"
 	"github.com/y3owk1n/mimi/internal/config"
 	"github.com/y3owk1n/mimi/internal/tiling"
 )
@@ -319,5 +320,31 @@ func TestEngine_Choices_KeepTheCommandWordsFree(t *testing.T) {
 	got, err := engine.ChooseLayout(context.Background(), "next-2")
 	if err != nil || got.Current != "next-2" {
 		t.Fatalf("ChooseLayout(next-2) = %+v, %v, want the script named next", got, err)
+	}
+}
+
+// TestEngine_LayoutInFront_NamesTheLayoutOfTheSpace pins the name the menu shows
+// after a switch when no tiled window is in front, as on an empty space.
+func TestEngine_LayoutInFront_NamesTheLayoutOfTheSpace(t *testing.T) {
+	t.Parallel()
+
+	desktop := newDesktop()
+	desktop.windows = action.WindowsInfo{Focused: -1}
+
+	cfg := enabled(filepath.Join(layoutDir(t), rowsLayout+".sh"))
+	engine := tiling.New(desktop, nil, nil)
+	engine.SetFrontmost(func() uint32 { return 0 })
+	engine.Update(cfg, shell)
+
+	_, err := engine.ChooseLayout(context.Background(), wideLayout)
+	if err != nil || engine.LayoutInFront() != wideLayout {
+		t.Fatalf("after a switch: %v, with %q in front, want wide", err, engine.LayoutInFront())
+	}
+
+	cfg.TimeoutSecs = 9
+	engine.Update(cfg, shell)
+
+	if got := engine.LayoutInFront(); got != wideLayout {
+		t.Fatalf("after a reload that keeps the switch: %q in front, want wide", got)
 	}
 }

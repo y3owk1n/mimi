@@ -377,6 +377,11 @@ func (e *Engine) readInputsLocked(quick bool) (desktopRead, error) {
 		return desktopRead{}, err
 	}
 
+	if !quick {
+		front := placeOf(read.displays, read.spaces, read.spaceIDs, read.windows)
+		e.asks.setHere(e.layoutAtLocked(front))
+	}
+
 	read.listed = read.windows.Windows
 	read.windows, read.focusKeptOut = e.managedLocked(read.windows)
 

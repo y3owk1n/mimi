@@ -32,9 +32,9 @@ type asks struct {
 	mu       sync.Mutex
 	given    map[uint32]string
 	commands map[string][]string
-	// only is the layout every window gets, or "" when that depends on the
-	// display or space.
-	only string
+	// here is the layout of the space in front, as the last pass found it, for
+	// a window that no layout was given.
+	here string
 	// front is the window in front. SetFrontmost sets it before the engine
 	// runs.
 	front func() uint32
@@ -94,7 +94,9 @@ func (a *asks) named(layouts []string, only string) {
 		return !slices.Contains(layouts, layout)
 	})
 
-	a.only = only
+	if only != "" || !slices.Contains(layouts, a.here) {
+		a.here = only
+	}
 }
 
 // layoutOf is the layout a window was given to and the commands it lists.
@@ -105,6 +107,14 @@ func (a *asks) layoutOf(number uint32) (string, []string, bool) {
 	layout, ok := a.given[number]
 
 	return layout, a.commands[layout], ok
+}
+
+// setHere takes the layout of the space in front, or "" when it has none.
+func (a *asks) setHere(layout string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.here = layout
 }
 
 // commandsOf is the commands layout listed when it last ran.
@@ -152,7 +162,7 @@ func (e *Engine) LayoutInFront() string {
 	layout, _, given := e.asks.layoutOf(e.asks.front())
 	if !given {
 		e.asks.mu.Lock()
-		layout = e.asks.only
+		layout = e.asks.here
 		e.asks.mu.Unlock()
 	}
 
