@@ -59,7 +59,7 @@ the table in the guide describe each in full. In short:
 | Columns where several windows can share one slot, as yabai stacks | `stacked.py` |
 | A strip wider than the screen that scrolls with focus, as niri | `strip.py` |
 
-`stacked.py` needs `[tiling.stackbar]` enabled to show a tab for each window.
+`stacked.py` shows a tab for each window unless `[tiling.stackbar]` is off.
 `monocle.py` is the one to copy when they want to write their own.
 
 Ask which apps they never want tiled and write one `[[tiling.rules]]`

@@ -233,6 +233,14 @@ func applyDefaults(cfg *Config, defined func(key ...string) bool) {
 		cfg.Tiling.Animation.Easing = defaultTilingAnimationEasing
 	}
 
+	if !defined("tiling", "relayout_on_drag") {
+		cfg.Tiling.RelayoutOnDrag = true
+	}
+
+	if !defined("tiling", "stackbar", "enabled") {
+		cfg.Tiling.Stackbar.Enabled = true
+	}
+
 	if cfg.Tiling.Dropzone.Color == "" {
 		cfg.Tiling.Dropzone.Color = defaultDropzoneColor
 	}

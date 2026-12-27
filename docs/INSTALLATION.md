@@ -375,7 +375,6 @@ Name the interpreter and the layout by store path so that neither depends on
       [tiling]
       enabled = true
       layout = "${pkgs.python3}/bin/python3 ${pkgs.mimi}/share/mimi/examples/tiling/bsp.py"
-      relayout_on_drag = true
     '';
   };
 }
@@ -401,7 +400,6 @@ their own directory, so ship the whole directory:
       [tiling]
       enabled = true
       layout = "${config.xdg.configHome}/mimi/tiling/bsp.py"
-      relayout_on_drag = true
     '';
   };
 }

@@ -83,8 +83,9 @@ show_workspace_number = true
 # to the front, a display is plugged in, unplugged or rearranged, or (with
 # relayout_on_drag) a window is dragged. The program gets every window on one
 # display as JSON on stdin and prints the frames to apply on stdout; the daemon
-# keeps whatever state it returns, per display and space. Guide: docs/TILING.md. mimi tiling init copies some to
-# start from (on Nix, also share/mimi/examples/tiling in the package). Every key here is reloadable.
+# keeps whatever state it returns, per display and space. Guide: docs/TILING.md.
+# mimi tiling init copies some to start from (on Nix, also
+# share/mimi/examples/tiling in the package). Every key here is reloadable.
 # =============================================================================
 
 [tiling]
@@ -102,8 +103,9 @@ timeout_secs = 5
 # Kill a before or after line the layout returned past this.
 command_timeout_secs = 1
 # A window you move or resize runs the layout too: drag an edge to resize a
-# split, drop a window on another to swap, in the shipped layouts.
-relayout_on_drag = false
+# split, drop a window on another to swap, in the shipped layouts. Set to false
+# to leave a dragged window where you drop it until the next pass.
+relayout_on_drag = true
 # Points between tiled windows and at the display's edges. Leave unset to
 # follow the macOS tiled-window margin, the setting resize_window honours.
 # gap = 12
@@ -156,8 +158,10 @@ duration_ms = 150
 easing = "ease-out"
 
 # While you drag a tiled window, show where the layout would put it if you
-# let go. Needs relayout_on_drag. Colours are #rrggbb or #aarrggbb, and accent
-# in place of rrggbb is the accent colour from System Settings.
+# let go. Needs relayout_on_drag. It runs the layout up to 25 times a second
+# through a drag, so use it with layout_mode = "resident". Colours are #rrggbb
+# or #aarrggbb, and accent in place of rrggbb is the accent colour from System
+# Settings.
 [tiling.dropzone]
 enabled = false
 color = "#30accent"
@@ -180,7 +184,7 @@ target_outline_color = "#f5a623"
 # off the top of every window in the stack, so switching windows moves none of
 # them. A stack less than four bars tall gets no bar.
 [tiling.stackbar]
-enabled = false
+enabled = true
 # The room the bar takes, in points, from 24 to 60, the space under it included.
 height = 32
 

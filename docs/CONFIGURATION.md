@@ -219,7 +219,7 @@ layout_mode = "oneshot"   # or "resident", one process kept running between pass
 debounce_ms = 100     # settle a burst of window events into one pass
 timeout_secs = 5      # kill the layout past this
 command_timeout_secs = 1     # kill a before or after line the layout returned past this
-relayout_on_drag = false     # a window the user moves or resizes runs a pass too
+relayout_on_drag = true      # a window you move or resize runs a pass too
 # gap = 12                   # points between windows; unset follows the macOS tiled-window margin
 
 [[tiling.layouts]]
@@ -282,12 +282,13 @@ application activates, hides, unhides or quits, the space changes, or a
 display is plugged in, unplugged or rearranged. It runs the layout once per
 display that has a window on it.
 
-Moves and resizes run a pass only with `relayout_on_drag = true`, because the
-engine's own writes are moves too. The engine remembers where it placed each
-window. It treats a move or resize as the user's only when a placed window is
-somewhere else, so a layout can read a dragged edge as a new split ratio or a
-drop as a swap. A move within a second of the engine's write counts as that
-write settling.
+A window you move or resize runs a pass too. The engine's own writes are moves
+as well, so the engine remembers where it placed each window. It treats a move
+or resize as the user's only when a placed window is somewhere else, so a layout
+can read a dragged edge as a new split ratio or a drop as a swap. A move within
+a second of the engine's write counts as that write settling. With
+`relayout_on_drag = false`, moves and resizes run nothing, and a dragged window
+stays where you drop it until the next pass.
 
 `mimi tiling cmd` runs one pass. While that pass runs, one more command of the
 same name may wait, and the daemon drops any further copies. A held key
@@ -400,11 +401,14 @@ translucent rounded frame, right behind the window you drag, that moves ahead
 of the drag as the answer changes. It fades in and out, and blurs what is
 behind it. `blur = false` turns the blur off, and so does Reduce Transparency
 in System Settings.
-While the button is down, mimi runs the layout the same way the drop will,
-with a `window_move` or `window_resize` event naming the window, at most once
-every 40 ms. It draws the frame the layout returns for that window. Nothing is
-applied and no state is kept until the drop. The zone disappears when you
-release the button, and the settled drag then runs the layout for real.
+
+While the button is down, mimi runs the layout the same way the drop will, with
+a `window_move` or `window_resize` event naming the window, at most once every
+40 ms. Use `layout_mode = "resident"` with the zone, since `"oneshot"` starts
+the program again for each of those runs. mimi draws the frame the layout returns
+for that window. Nothing is applied and no state is kept until the drop. The
+zone disappears when you release the button, and the settled drag then runs the
+layout for real.
 
 A layout that ignores drags shows the window's own frame. A layout whose
 answer depends on where the window is dropped, like the shipped `strip.py`,
@@ -427,7 +431,7 @@ height = 32
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Draw a tab bar over the stacks a layout names |
+| `enabled` | `true` | Draw a tab bar over the stacks a layout names |
 | `height` | `32` | The room the bar takes, in points, from 24 to 60. It includes the space between the bar and the window |
 
 A layout can put several windows in one frame, so that only the one with
