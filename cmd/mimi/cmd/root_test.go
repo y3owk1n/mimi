@@ -294,6 +294,32 @@ func TestTilingInit_KeepsEditedLayouts(t *testing.T) {
 	holds(own, "mine")
 }
 
+// TestTilingInit_KeepsLayoutsInALinkedDirectory pins that --force does not
+// replace layouts when the directory itself is a symlink into a dotfiles repo.
+func TestTilingInit_KeepsLayoutsInALinkedDirectory(t *testing.T) {
+	xdg, repo := isolateConfigHome(t), t.TempDir()
+	layout := filepath.Join(repo, "bsp.py")
+
+	err := errors.Join(
+		os.WriteFile(layout, []byte("mine"), testFilePerm),
+		os.MkdirAll(filepath.Join(xdg, "mimi"), testDirPerm),
+		os.Symlink(repo, filepath.Join(xdg, "mimi", "tiling")),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = runCommand(t, "tiling", "init", "--force")
+	if err == nil {
+		t.Error("tiling init --force in a linked directory = nil, want a refusal")
+	}
+
+	data, err := os.ReadFile(layout) //nolint:gosec // test-controlled path
+	if err != nil || string(data) != "mine" {
+		t.Errorf("the layout holds %.20q, %v, want it untouched", data, err)
+	}
+}
+
 // TestTilingInit_PrintsALayoutTheShellCanRun pins that the printed layout runs
 // from any directory, also when the path given is relative and has a space and
 // a quote in it.
