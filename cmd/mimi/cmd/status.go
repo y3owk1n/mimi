@@ -147,10 +147,16 @@ func printProbe(cmd *cobra.Command, socketPath string) {
 		time.Duration(status.UptimeSecs)*time.Second,
 		status.ConfigPath,
 	)
+
+	tilingState := onOff(status.Features.Tiling)
+	if status.Features.TilingPaused {
+		tilingState = "paused"
+	}
+
 	cmd.Printf(
 		"features: %d hook(s), tiling %s, drop zone %s, tab bar %s, borders %s, focus follows mouse %s, systray %s\n",
 		status.Features.Hooks,
-		onOff(status.Features.Tiling),
+		tilingState,
 		onOff(status.Features.Dropzone),
 		onOff(status.Features.Stackbar),
 		onOff(status.Features.Borders),

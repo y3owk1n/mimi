@@ -44,8 +44,10 @@ type Reload struct {
 // Features is what the running config turns on, as far as the permission
 // the daemon started with lets it.
 type Features struct {
-	Hooks             int  `json:"hooks"`
-	Tiling            bool `json:"tiling"`
+	Hooks  int  `json:"hooks"`
+	Tiling bool `json:"tiling"`
+	// TilingPaused is tiling that the config turns on and the user paused.
+	TilingPaused      bool `json:"tilingPaused,omitempty"`
 	Dropzone          bool `json:"dropzone"`
 	Stackbar          bool `json:"stackbar"`
 	Borders           bool `json:"borders"`
@@ -60,7 +62,7 @@ type Features struct {
 func statusAnswer(
 	version, configPath string,
 	started time.Time,
-	startedWith, holdsNow bool,
+	startedWith, holdsNow, paused bool,
 	current func() *config.Config,
 	lastReload func() *Reload,
 ) (json.RawMessage, error) {
@@ -72,8 +74,9 @@ func statusAnswer(
 		UptimeSecs: int(time.Since(started).Seconds()),
 		ConfigPath: configPath,
 		Features: Features{
-			Hooks:  cfg.Hooks.Count(),
-			Tiling: inEffect.Tiling.Enabled,
+			Hooks:        cfg.Hooks.Count(),
+			Tiling:       inEffect.Tiling.Enabled,
+			TilingPaused: paused,
 			// The zone needs relayout_on_drag.
 			Dropzone:          inEffect.Tiling.Dropzone.Enabled && inEffect.Tiling.RelayoutOnDrag,
 			Stackbar:          inEffect.Tiling.Stackbar.Enabled,

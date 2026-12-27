@@ -123,6 +123,7 @@ mimi action focus_window left
 | `next`, or no word | Cycle to the next window |
 | `prev` | Cycle to the previous window |
 | `left`, `right`, `up`, `down` | Focus the nearest window on that side |
+| `recent` | Go back to the window that was in front before this one. Run again, it returns |
 
 | Flag | Description |
 | --- | --- |
@@ -320,6 +321,7 @@ with no margins.
 | `right-two-thirds` | Fill the right two thirds of the screen |
 | `center`       | Center window at 60% x 80% of screen |
 | `fill`         | Fill entire screen                   |
+| `restore`      | Not a size. Puts the window back where it was before mimi resized it, until you move or resize it yourself. Needs the daemon, and takes no flag but `--number` |
 
 **Cycling.** With `--cycle`, repeated presses of `left-half` or `right-half`
 step through half, two thirds, a third, then half again. mimi picks the step
@@ -657,6 +659,34 @@ This reads the daemon's memory, not the desktop, so it needs a running daemon.
 With none, it prints an empty state and says so on stderr, because a layout
 run from the CLI gets a null state and keeps none. Needs no Accessibility
 permission of its own.
+
+### `mimi tiling pause`, `resume`, `toggle`
+
+`pause` stops mimi from placing windows until `resume`. Every window stays
+where it is, the tab bars and the drop zone go away, and `move_window`,
+`maximize_window` and `focus_window` treat every window as untiled. `toggle`
+pauses, or resumes when paused, so one hotkey does both.
+
+mimi keeps what the layout remembers, and `resume` puts the windows back where
+the layout had them. Reloading the config does not end a pause. Restarting the
+daemon does. `mimi status` shows `tiling paused`, and its JSON has
+`tilingPaused`. While paused, `mimi tiling cmd` and `mimi tiling relayout` are
+errors. Needs a running daemon.
+
+### `mimi tiling tab <next|prev|out|close-others>`
+
+Do with the keyboard what the tab bar does with the mouse, for the stack the
+window in front is in.
+
+| Word | Description |
+| --- | --- |
+| `next` | Show the next tab, and the first after the last |
+| `prev` | Show the previous tab |
+| `out` | Take the window in front out of the stack |
+| `close-others` | Close every other window in the stack. One that asks whether to save comes to the front |
+
+They work with any layout that names its stacks, and with the tab bar off. The
+command fails when the window in front is in no stack. Needs a running daemon.
 
 ### `mimi tiling reset [--all]`
 

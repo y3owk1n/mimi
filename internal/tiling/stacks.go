@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/y3owk1n/mimi/internal/action"
+	derrors "github.com/y3owk1n/mimi/internal/errors"
 )
 
 // Stacker draws the stacks a layout named, and says how much of their frame
@@ -203,4 +204,26 @@ func (e *Engine) tellStacks(focused uint32) {
 	}
 
 	e.stacker.Show(all, e.animation)
+}
+
+// StackOf is the windows stacked with number, in tab order and with number
+// among them.
+func (e *Engine) StackOf(number uint32) ([]uint32, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	err := e.refusalLocked()
+	if err != nil {
+		return nil, err
+	}
+
+	for _, stacks := range e.stacks {
+		for _, stack := range stacks {
+			if slices.Contains(stack.Windows, number) {
+				return slices.Clone(stack.Windows), nil
+			}
+		}
+	}
+
+	return nil, derrors.New(derrors.CodeActionFailed, "the window in front is in no stack")
 }

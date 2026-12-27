@@ -16,6 +16,8 @@ import (
 // engine is the real one.
 type Previewer interface {
 	DropPreview(ctx context.Context) (tiling.DropTarget, bool, error)
+	// Paused reports whether tiling is paused, so a drop lands nowhere.
+	Paused() bool
 }
 
 // Drawer puts the zone on screen and takes it off, and marks the window a
@@ -202,7 +204,7 @@ func (t *Tracker) logLanding(target tiling.DropTarget) {
 		"window", target.Number, "target", target.Target.Number, "action", target.Target.Action)
 }
 
-// watchRelease hides the zone once the button comes up.
+// watchRelease hides the zone once the button comes up or tiling is paused.
 func (t *Tracker) watchRelease() {
 	for {
 		time.Sleep(releasePoll)
@@ -215,7 +217,7 @@ func (t *Tracker) watchRelease() {
 			return
 		}
 
-		if !t.mouse.LeftButtonDown() {
+		if !t.mouse.LeftButtonDown() || t.previewer.Paused() {
 			t.hideLocked()
 			t.mu.Unlock()
 

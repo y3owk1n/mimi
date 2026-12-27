@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"strings"
+
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -140,15 +142,16 @@ func buildFocusWindowCommand(state *cliState) *cobra.Command {
 	)
 
 	cmd := &cobra.Command{
-		Use:   "focus_window [left|right|up|down|next|prev]",
+		Use:   "focus_window [left|right|up|down|next|prev|recent]",
 		Short: "Cycle or navigate focus through windows on the active space",
 		Long: `Cycle keyboard focus through all focusable windows on the current space,
 or move focus to the nearest window on one side.
 
 With no word, or with next, it cycles forward, wrapping at the end. prev
 cycles backward. left, right, up and down move focus to the nearest window
-that way based on screen position. The flags --backward, --left, --right,
---up and --down do the same as the words.
+that way based on screen position. recent goes back to the window that was in
+front before this one, so running it again returns. The flags --backward,
+--left, --right, --up and --down do the same as the words.
 
 Only windows that are focusable (not minimized, not hidden) and on the
 current space are included. With --same-app, only the windows of the
@@ -168,9 +171,10 @@ sends it left, right, up and down, and the layout picks the window.
 Examples:
   mimi action focus_window left
   mimi action focus_window next
+  mimi action focus_window recent
   mimi action focus_window --same-app
   mimi action focus_window --number 4242`,
-		ValidArgs: []string{"left", "right", "up", "down", "next", "prev"},
+		ValidArgs: []string{"left", "right", "up", "down", "next", "prev", "recent"},
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			focusCmd, err := action.NewFocusWindowCommand(
 				backward,
@@ -576,6 +580,10 @@ Presets provide quick tiling:
   center         Center the window at 60% x 80% of screen
   fill           Fill the entire screen (respecting margins)
 
+restore puts the window back where it was before mimi resized it. The daemon
+remembers that until you move or resize the window yourself. It combines with
+--number only.
+
 With --cycle, left-half and right-half step through their sizes on
 repeated presses: half, then two thirds, then a third, then back to
 half. A window at none of those sizes starts at the half. --cycle takes
@@ -610,6 +618,7 @@ the window has to be on the active space.
 
 Examples:
   mimi action resize_window left-half
+  mimi action resize_window restore
   mimi action resize_window --dx -50
   mimi action resize_window --dw 100 --dh -40
   mimi action resize_window --width 800 --height 600 --anchor cc
@@ -751,6 +760,10 @@ func validateResizePresetArg(cobraCmd *cobra.Command, args []string) error {
 	err := cobra.MaximumNArgs(1)(cobraCmd, args)
 	if err != nil {
 		return err
+	}
+
+	if strings.TrimSpace(presetArg(args)) == action.RestoreSize {
+		return nil
 	}
 
 	_, err = action.ParseResizePresetArg(presetArg(args))

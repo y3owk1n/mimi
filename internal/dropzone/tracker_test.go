@@ -18,6 +18,7 @@ type fakes struct {
 	target tiling.DropTarget
 	ok     bool
 	down   bool
+	paused bool
 	shown  []geometry.Rect
 	hidden int
 	// marked is every target frame shown, and unmarked how often the
@@ -64,6 +65,13 @@ func (f *fakes) HideTarget() {
 	defer f.mu.Unlock()
 
 	f.unmarked++
+}
+
+func (f *fakes) Paused() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return f.paused
 }
 
 func (f *fakes) LeftButtonDown() bool {
@@ -155,6 +163,25 @@ func TestTracker_ShowsWhereTheDragWouldLandAndHidesOnRelease(t *testing.T) {
 	}
 
 	fake.release()
+	waitFor(t, "the zone to hide", func() bool { return fake.hiddenCount() == 1 })
+}
+
+// TestTracker_HidesWhenTilingIsPausedMidDrag pins that a pause takes the zone
+// down while the button is still held and the window is still.
+func TestTracker_HidesWhenTilingIsPausedMidDrag(t *testing.T) {
+	t.Parallel()
+
+	fake := &fakes{ok: true, down: true}
+	tracker := dropzone.New(fake, fake, fake, nil)
+	tracker.Update(enabledConfig())
+
+	tracker.Nudge()
+	waitFor(t, "the zone to show", func() bool { return fake.shownCount() == 1 })
+
+	fake.mu.Lock()
+	fake.paused = true
+	fake.mu.Unlock()
+
 	waitFor(t, "the zone to hide", func() bool { return fake.hiddenCount() == 1 })
 }
 

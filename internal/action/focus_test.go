@@ -34,6 +34,24 @@ func TestExecutor_FocusWindow_ForwardCyclingWrapsToFirst(t *testing.T) {
 	wantFocused(t, desktop, 1)
 }
 
+// TestExecutor_FocusWindow_RecentGoesBack pins that recent focuses the window
+// that was in front before the focused one, wherever it is in the cycle.
+func TestExecutor_FocusWindow_RecentGoesBack(t *testing.T) {
+	t.Parallel()
+
+	desktop := desktopWithWindows(4, 1)
+	for index, order := range []int{3, 0, 2, 1} {
+		desktop.windows[index].order = order
+	}
+
+	err := action.NewExecutor(desktop).FocusWindow(action.FocusWindowArgs{Recent: true})
+	if err != nil {
+		t.Fatalf("FocusWindow(recent) error = %v, want nil", err)
+	}
+
+	wantFocused(t, desktop, 4)
+}
+
 func TestExecutor_FocusWindow_BackwardCyclingWrapsToLast(t *testing.T) {
 	t.Parallel()
 

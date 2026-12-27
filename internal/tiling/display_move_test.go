@@ -115,7 +115,7 @@ func runMoving(t *testing.T, desktop *movingDesktop, layout string) chan events.
 		TimeoutSecs:    5,
 		Layout:         layout,
 		// The engine reads its frames back after twice this.
-		Animation: config.AnimationConfig{Enabled: true, DurationMS: 100, Easing: "ease-out"},
+		Animation: config.AnimationConfig{Enabled: true, DurationMS: 100, Easing: easeOut},
 	}, "/bin/sh")
 
 	sub := make(chan events.Event, 4)

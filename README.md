@@ -156,7 +156,7 @@ mimi action move_window_to_space <n|next|prev> [--follow] [--same-display] [--nu
 mimi action move_window_to_display <n|next|prev> [--number <id>]
 
 # Focus
-mimi action focus_window [left | right | up | down | next | prev] [--same-app | --number <id>]
+mimi action focus_window [left | right | up | down | next | prev | recent] [--same-app | --number <id>]
 mimi action focus_app Safari                  # switches to the app's space first
 mimi action focus_display next                # the window in front on the next display
 
@@ -249,6 +249,8 @@ https://github.com/user-attachments/assets/0d6d3b5d-d15f-4305-8a64-cf86025e4929
 ```bash
 mimi tiling preview | jq     # print the frames without applying them
 mimi tiling cmd swap left    # your layout decides what swap means
+mimi tiling toggle           # pause tiling, and resume it
+mimi tiling tab next         # or prev, out, close-others
 mimi tiling cmd togglemax    # temporary maximise, in every shipped layout but monocle
 ```
 
