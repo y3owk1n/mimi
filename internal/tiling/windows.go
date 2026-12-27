@@ -30,8 +30,8 @@ func (e *Engine) Mode() Mode {
 }
 
 // Placement is who places each window on the spaces in front, by window
-// number. The lists are empty unless Mode is ModeOn, since the user places
-// every window then.
+// number. A window in full screen, or on a display with no layout, is in no
+// list. The lists are empty unless Mode is ModeOn.
 type Placement struct {
 	Mode Mode `json:"mode"`
 	// Layout names the layout the window in front is in, or is "".
@@ -72,8 +72,10 @@ func (e *Engine) Placement() Placement {
 		_, _, given := e.asks.layoutOf(number)
 
 		switch {
-		case !given:
+		case e.ruledOut[number]:
 			placed.KeptOut = append(placed.KeptOut, number)
+		case !given:
+			// In full screen, or on a display with no layout.
 		case e.unmanaged[number]:
 			placed.Floating = append(placed.Floating, number)
 		default:
@@ -83,7 +85,14 @@ func (e *Engine) Placement() Placement {
 
 	for _, display := range slices.Sorted(maps.Keys(e.stacks)) {
 		for _, stack := range e.stacks[display] {
-			placed.Stacks = append(placed.Stacks, slices.Clone(stack.Windows))
+			// The stacks of a space that is no longer in front stay until a
+			// layout runs for that display again.
+			here := slices.DeleteFunc(slices.Clone(stack.Windows), func(number uint32) bool {
+				return !slices.Contains(placed.Tiled, number)
+			})
+			if len(here) >= stackNeeds {
+				placed.Stacks = append(placed.Stacks, here)
+			}
 		}
 	}
 

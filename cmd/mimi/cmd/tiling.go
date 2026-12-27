@@ -105,7 +105,8 @@ mode is "on", "paused" or "off". layout is the one the window in front is in.
 tiled is the windows a layout places, stacked ones among them. floating is the
 windows a layout leaves alone, and keptOut the ones a rule with manage = false
 keeps from it. stacks has the windows of each stack, in the order of its tabs.
-The numbers are the ones "mimi query windows" reports.
+The numbers are the ones "mimi query windows" reports. A window in full screen,
+or on a display with no layout, is in no list.
 
 You place every window yourself while the mode is "paused" or "off", so the
 lists are empty then. They come from the last run of the layout, which the

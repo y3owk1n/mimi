@@ -668,8 +668,9 @@ $ mimi tiling windows
 | `keptOut` | The windows a rule with `manage = false` keeps from the layout |
 | `stacks` | The windows of each stack, in the order of its tabs |
 
-The numbers are the ones `mimi query windows` reports. You place every window
-yourself while the mode is `paused` or `off`, so the lists are empty then. They
+The numbers are the ones `mimi query windows` reports. A window in full screen,
+or on a display with no layout, is in no list. You place every window yourself
+while the mode is `paused` or `off`, so the lists are empty then. The lists
 come from the last run of the layout, which the daemon holds. Without a daemon
 the mode is `off`. Needs no Accessibility permission of its own.
 
