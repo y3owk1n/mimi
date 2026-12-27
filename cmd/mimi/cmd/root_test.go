@@ -322,6 +322,15 @@ func TestTilingInit_FitsTheConfigThereIs(t *testing.T) {
 			out,
 		)
 	}
+
+	for _, section := range []string{"\t[tiling]\nenabled = false\n", "[\"tiling\"]\n"} {
+		writeConfigFile(t, configPath, section)
+
+		out, err = runCommand(t, "tiling", "init", "--force", "--config", configPath)
+		if err != nil || strings.Contains(out, header) {
+			t.Errorf("with %q: %v, output %q, want no second section", section, err, out)
+		}
+	}
 }
 
 // TestTilingInit_KeepsLayoutsInALinkedDirectory pins that --force does not

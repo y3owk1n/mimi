@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/BurntSushi/toml"
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/examples"
@@ -88,18 +89,11 @@ Examples:
 
 // hasTilingSection reports whether the config at path has a [tiling] section.
 func hasTilingSection(path string) bool {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
+	var sections map[string]any
 
-	for line := range strings.Lines(string(data)) {
-		if strings.HasPrefix(strings.ReplaceAll(line, " ", ""), "[tiling]") {
-			return true
-		}
-	}
+	_, err := toml.DecodeFile(path, &sections)
 
-	return false
+	return err == nil && sections["tiling"] != nil
 }
 
 // copyLayouts writes the example layouts to dir and returns their names.
