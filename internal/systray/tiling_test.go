@@ -49,6 +49,14 @@ func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
 		)
 	}
 
+	state = MenuState{Tiling: true, Paused: true}
+
+	component.refresh()
+
+	if !component.mTile.Disabled() {
+		t.Fatal("paused without Accessibility: want the item grayed out, so the pause stays")
+	}
+
 	state = MenuState{Tiling: true}
 
 	component.refresh()
