@@ -181,11 +181,7 @@ const (
 	defaultDropzoneTargetColor        = "#30f5a623"
 	defaultDropzoneTargetOutlineColor = "#f5a623"
 	defaultDropzoneRadius             = FollowWindowRadius
-	defaultStackbarColor              = "#b0636366"
-	defaultStackbarFarColor           = "#30636366"
-	defaultStackbarStep               = 10.0
-	defaultStackbarTaper              = 6.0
-	defaultStackbarRadius             = -1.0
+	defaultStackbarHeight             = 32.0
 )
 
 // applyDefaults fills in what the file left out. defined reports whether the
@@ -264,24 +260,8 @@ func applyDefaults(cfg *Config, defined func(key ...string) bool) {
 		cfg.Tiling.Dropzone.Blur = true
 	}
 
-	if cfg.Tiling.Stackbar.Color == "" {
-		cfg.Tiling.Stackbar.Color = defaultStackbarColor
-	}
-
-	if cfg.Tiling.Stackbar.FarColor == "" {
-		cfg.Tiling.Stackbar.FarColor = defaultStackbarFarColor
-	}
-
-	if cfg.Tiling.Stackbar.Step == 0 {
-		cfg.Tiling.Stackbar.Step = defaultStackbarStep
-	}
-
-	if !defined("tiling", "stackbar", "taper") {
-		cfg.Tiling.Stackbar.Taper = defaultStackbarTaper
-	}
-
-	if !defined("tiling", "stackbar", "radius") {
-		cfg.Tiling.Stackbar.Radius = defaultStackbarRadius
+	if cfg.Tiling.Stackbar.Height == 0 {
+		cfg.Tiling.Stackbar.Height = defaultStackbarHeight
 	}
 
 	if cfg.Border.Width == 0 {
@@ -478,38 +458,26 @@ func validateDropzone(tiling TilingConfig) []string {
 	return errs
 }
 
-// validateStackbar holds the [tiling.stackbar] section to its rules: its
-// colors parse and its sizes are sane. It needs nothing else switched on,
-// since a layout that names no stack simply has nothing marked.
+// The least and the most a tab bar may take. Less has no room for a title, and
+// more takes too much of the window.
+const (
+	minStackbarHeight = 24.0
+	maxStackbarHeight = 60.0
+)
+
+// validateStackbar holds the [tiling.stackbar] section to its rules. It needs
+// nothing else switched on, since a layout that names no stack has no bar.
 func validateStackbar(tiling TilingConfig) []string {
-	var errs []string
-
-	bar := tiling.Stackbar
-
-	errs = appendColorProblem(errs, "tiling.stackbar.color", bar.Color)
-	errs = appendColorProblem(errs, "tiling.stackbar.far_color", bar.FarColor)
-
-	if bar.Step <= 0 || bar.Step > maxStackbarStep {
-		errs = append(
-			errs,
-			fmt.Sprintf("tiling.stackbar.step must be between 0 and %d", int(maxStackbarStep)),
-		)
+	height := tiling.Stackbar.Height
+	if height >= minStackbarHeight && height <= maxStackbarHeight {
+		return nil
 	}
 
-	if bar.Taper < 0 || bar.Taper > maxStackbarStep {
-		errs = append(
-			errs,
-			fmt.Sprintf("tiling.stackbar.taper must be between 0 and %d", int(maxStackbarStep)),
-		)
-	}
-
-	return errs
+	return []string{fmt.Sprintf(
+		"tiling.stackbar.height must be between %d and %d",
+		int(minStackbarHeight), int(maxStackbarHeight),
+	)}
 }
-
-// maxStackbarStep is as much of a window behind as may show, and as much
-// narrower as it may be drawn. Past this the cards take more of the frame
-// than the window in front can spare.
-const maxStackbarStep = 40.0
 
 func validateBorder(border BorderConfig) []string {
 	var errs []string

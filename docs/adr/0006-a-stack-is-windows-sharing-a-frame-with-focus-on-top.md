@@ -63,26 +63,32 @@ then `kAXRaiseAction`. There is no way to reach the last step alone.
   in front, through `focused` and each window's `order`, so a layout that
   cares can reconcile on the next pass. mimi does not reconcile for it, since
   which of the two is right is the layout's business.
-- **Drawing the windows behind is the feature.** Windows sharing a frame was
-  always possible and always invisible. `[tiling.stackbar]` draws the ones
-  behind as a deck of cards inside the shared frame, so a stack of four does
-  not look like a window of one. A layout that names no stack draws nothing.
-- **The cards come out of the window in front.** They are drawn inside the
-  frame the layout set aside rather than around it, because anything outside
-  lands on a neighbour or off the screen. The engine shortens the window in
-  front by what they take, so a stack occupies exactly what one window would.
-  That is the one place mimi changes a frame a layout returned, and it is zero
-  while the setting is off.
-- **Where the window in front sits is where it sits in the stack.** The
-  members before it are drawn above and the ones after it below, so the deck
-  reports position as well as depth. Without that it would say how many
-  windows are there but not which one is being looked at, and focusing up and
-  down would have nothing to point at.
+- **Drawing the tab bar is the feature.** Windows sharing a frame was always
+  possible and always invisible. `[tiling.stackbar]` draws a tab bar over
+  them, so a stack of four does not look like a window of one. A layout that
+  names no stack draws nothing.
+- **The bar comes out of the stack's frame.** It is drawn inside the frame the
+  layout set aside rather than around it, because anything outside lands on a
+  neighbour or off the screen. The engine takes the bar's height off every
+  window in the stack, so a stack takes the space one window would. That
+  is the one place mimi changes a frame a layout returned, and it is zero while
+  the setting is off.
+- **The bar's height never depends on which window is in front.** The first
+  drawing was a deck of cards, with the windows before the one in front above
+  it and the ones after it below. Every switch then moved every window in the
+  stack, and a card did not say which window it was. Tabs are how macOS shows
+  several windows in one frame, so the bar follows them.
+- **A click on a tab is a focus, and the layout is not asked.** The layout hears
+  of it as it hears of Cmd-Tab, through the pass the focus wakes.
+- **The layout decides where a dragged tab goes.** A tab dropped outside every
+  bar is a `window_move`, so a layout that handles a dragged window needs no
+  change. A tab dropped among tabs is the new `tab_move`. When a layout ignores
+  it, the tab goes back to its place.
 - **The engine refuses a stack it cannot draw.** Fewer than two windows is
-  every window in every layout, and a member with no frame in the same output
-  would put a mark where nothing is. Either is dropped with a debug line, and
-  the frames still apply, which is the containment the rest of the engine
-  uses.
+  every window in every layout, and a member with no frame or a different one
+  would have a tab for a window that is somewhere else. Either is dropped with
+  a debug line, and the frames still apply, which is the containment the rest
+  of the engine uses.
 - **A real `mimi action lower_window` stays impossible.** The same measurement
   rules it out, so the z-order verb considered alongside this is not a matter
   of implementing it, and will not become one unless macOS changes.

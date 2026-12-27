@@ -34,7 +34,7 @@ internal/
   mousefocus/          Focus follows the mouse
   border/              Window borders
   dropzone/            Drop preview while dragging
-  stackbar/            Stack indicator
+  stackbar/            Tab bar over stacked windows
   config/              TOML config
   daemon/              Daemon lifecycle
   service/             launchd service management

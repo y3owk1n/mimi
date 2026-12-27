@@ -113,8 +113,8 @@ type TilingConfig struct {
 	// Dropzone shows, while the user drags a window, where the layout would
 	// put it.
 	Dropzone DropzoneConfig `json:"dropzone" toml:"dropzone"`
-	// Stackbar marks the places where a layout stacked several windows, so
-	// the ones hidden behind the top one can be seen to be there.
+	// Stackbar draws a tab bar over the windows a layout stacked, with a tab
+	// for the ones hidden behind the top one too.
 	Stackbar StackbarConfig `json:"stackbar" toml:"stackbar"`
 	// Rules says which windows the layout never sees. Each names windows by
 	// application, bundle identifier, title or size. The last matching rule
@@ -155,29 +155,14 @@ func (c TilingConfig) LayoutFor(display, space int) string {
 	return layout
 }
 
-// StackbarConfig holds the [tiling.stackbar] section: whether mimi marks the
-// stacks a layout names, and how that mark is drawn. Windows in a stack share
-// one frame, so without a mark there is nothing to say how many are there.
-// Colors are #rrggbb or #aarrggbb.
+// StackbarConfig holds the [tiling.stackbar] section: whether mimi draws a tab
+// bar over the stacks a layout names. Windows in a stack share one frame, so
+// without a bar there is nothing to say the others are there.
 type StackbarConfig struct {
 	Enabled bool `json:"enabled" toml:"enabled"`
-	// Step is how much of each window behind the one in front shows above
-	// it, in points. It is taken out of the window in front rather than
-	// added around the frame, so a stack of four with a step of 10 makes
-	// that window 30 points shorter and never grows past its frame.
-	Step float64 `json:"step" toml:"step"`
-	// Taper is how much narrower each window behind is drawn than the one
-	// in front of it, on either side, in points. It is what makes the
-	// stack read as a deck going back rather than as lines above a window.
-	Taper float64 `json:"taper" toml:"taper"`
-	// Radius is the corner radius the cards follow, or -1 to follow the
-	// window's own as the border does.
-	Radius float64 `json:"radius" toml:"radius"`
-	// Color is the card nearest the window in front, and FarColor the
-	// furthest, so a deep stack fades away rather than ending on a hard
-	// edge.
-	Color    string `json:"color"    toml:"color"`
-	FarColor string `json:"farColor" toml:"far_color"`
+	// Height is the room the bar takes, in points, the space under it
+	// included. It comes off the top of every window in the stack.
+	Height float64 `json:"height" toml:"height"`
 }
 
 // DropzoneConfig holds the [tiling.dropzone] section: whether, while the

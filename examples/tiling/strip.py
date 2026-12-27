@@ -46,8 +46,8 @@ app's others. Anything else opens right of the focused column.
 A column holds its windows as rows by default, each with a share of the
 height. togglestack makes it hold them in one place instead, the way niri
 tabs a column: every window fills the column and only the focused one is
-seen. With [tiling.stackbar] enabled mimi draws the others as cards behind
-it, which is the only thing that says how many are in there. focus
+seen. With [tiling.stackbar] enabled mimi draws a tab bar over them,
+which is the only thing that says what is in there. focus
 up and down still move between them, and move up and down still reorder
 them.
 
@@ -56,8 +56,9 @@ and dropping a window on another column moves it into that column. A window
 sharing a column, dropped on empty strip or in the outer quarter of its own
 column, gets a column of its own on that side. Dropped higher or lower in a
 column of rows, it takes that row. A tabbed column has no rows, so it stays
-where it is. Use the
-focus command rather than mimi action focus_window --left/--right: the
+where it is. A tab dragged out of the bar counts as its window dropped there,
+and one dropped among tabs goes to that place in that column. Use the focus
+command rather than mimi action focus_window --left/--right: the
 parked columns all sit at the edge, so spatial focus cannot tell them apart.
 
 A layout program: reads the tiling input on stdin, prints the output on
@@ -429,6 +430,17 @@ def main(inp):
                 stacks=stacks_of(inp, columns, None),
             )
             return
+    elif event["kind"] == "tab_move":
+        # A tab was dropped among the tabs of a column, its own or another.
+        into = column_of(columns, event["into"])
+        number = event["windows"][0]
+        index = column_of(columns, number)
+        if into is not None and index is not None:
+            target = columns[into]
+            columns[index]["windows"].remove(number)
+            target["windows"].insert(event["index"], number)
+            columns[:] = [c for c in columns if c["windows"]]
+            at = column_of(columns, focused)
     elif option_drag:
         # An option-drag floats the window where it was dropped.
         for number in event.get("windows", []):

@@ -1,55 +1,66 @@
 #ifndef MIMI_STACKBAR_H
 #define MIMI_STACKBAR_H
 
-#import "border.h"
-
+#include <stdbool.h>
 #include <stdint.h>
 
-/// How the windows behind the one in front are drawn: how much of each shows
-/// above the one in front of it, how much narrower each is on either side,
-/// the corner radius, negative to follow the window's own, and the colours of
-/// the nearest card and of the furthest. Sizes are in points.
+/// One window in a stack, as its tab shows it.
 typedef struct {
-	double step;
-	double taper;
-	double radius;
-	MimiColor color;
-	MimiColor farColor;
-} MimiStackbarStyle;
+	uint32_t number;
+	int pid;
+	/// UTF-8.
+	const char *title;
+} MimiStackTab;
 
-/// One stack to show: the whole frame the layout set aside for it, in window
-/// coordinates (y down from the top of the main display), the window in
-/// front, and how many windows are in that place altogether. The window in
-/// front has already been given the lower part of the frame, and the cards
-/// are drawn in what is left above it.
+/// One tab bar: its frame in window coordinates (y down from the top of the
+/// main display), the window in front, and its run of the tabs array.
 typedef struct {
 	double x;
 	double y;
 	double width;
 	double height;
 	uint32_t front;
-	int count;
-	/// Where the window in front sits among them, counting from 0. The
-	/// windows before it are drawn above and the ones after it below, so
-	/// the deck shows which one of them is being looked at and which way
-	/// the others lie.
+	int firstTab;
+	int tabCount;
+	/// The tab of the window in front, counting from 0.
 	int active;
+	/// Whether the window in front has keyboard focus.
+	bool focused;
 } MimiStackbar;
 
-/// How many cards are drawn above and below the window in front, for a stack
-/// of this many windows with that one active, in a frame of this size.
-///
-/// Fewer than the stack holds when the frame cannot spare the room. The deck
-/// takes at most a quarter of the height in steps and a quarter of the width
-/// in taper, and the two sides share what that allows.
-void MimiStackbarCards(
-    int windows, int active, double width, double height, double step, double taper, int *above, int *below);
+/// What the user asked of a tab. goStackTabEvent carries it to Go, which has
+/// the same values.
+enum {
+	MimiStackTabChosen,
+	MimiStackTabClosed,
+	MimiStackTabOthersClosed,
+	MimiStackTabMinimized,
+	MimiStackTabMovedOut,
+	/// Dragged outside every bar, and back over one or canceled.
+	MimiStackTabHeld,
+	MimiStackTabReleased,
+	MimiStackTabDropped,
+};
 
-/// Show exactly these stacks and no others, replacing whatever was shown
-/// before. Passing none takes every one off screen.
-void MimiStackbarsSync(const MimiStackbar *bars, int count, const MimiStackbarStyle *style);
+/// How a bar already up moves to a new frame: for how many seconds, 0 to jump,
+/// and the control points of the timing curve.
+typedef struct {
+	double duration;
+	double x1;
+	double y1;
+	double x2;
+	double y2;
+} MimiStackbarMotion;
 
-/// Take every stack off screen and release the windows behind them.
+/// Show exactly these tab bars on the spaces in front, and take any other one
+/// there down. Bars on other spaces stay for when the user comes back. Copies
+/// everything it is given before it returns.
+void MimiStackbarsSync(const MimiStackbar *bars, int count, const MimiStackTab *tabs, MimiStackbarMotion motion);
+
+/// Take every tab bar down, on every space.
 void MimiStackbarsClear(void);
+
+/// Whether window number is one of the tab bars. Safe from any thread.
+bool MimiIsStackbar(uint32_t number);
 
 #endif  // MIMI_STACKBAR_H

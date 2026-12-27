@@ -9,7 +9,7 @@ here touches a file.
 
 A leaf can hold more than one window, as yabai stacks. They share the whole
 area, so only the focused one is seen, and with [tiling.stackbar] enabled mimi
-draws the rest as cards behind it. stack moves a window into its
+draws a tab bar over them. stack moves a window into its
 neighbour that way, unstack gives it an area of its own again, and next and
 prev move round the windows sharing one. A swap or a drag moves a whole leaf,
 so a stack travels together.
@@ -37,7 +37,9 @@ Commands the layout answers (mimi gives them no meaning; this file does):
 
 With tiling.relayout_on_drag set, dragging any edge of any window resizes the
 split that edge belongs to, and the rest of the tree follows; dragging a
-window and dropping it on another swaps the two, as Hyprland does.
+window and dropping it on another swaps the two, as Hyprland does. A tab
+dragged out of a stack splits the area it was dropped on, and one dropped among
+tabs joins them there.
 
 A layout program: reads the tiling input on stdin, prints the output on
 stdout. Copy, edit, own. Standard library only.
@@ -422,6 +424,17 @@ def main(inp):
             now = by_number[number]["frame"]
             centre = (now["x"] + now["width"] / 2, now["y"] + now["height"] / 2)
             other = leaf_at(rects, number, centre)
+            if event.get("tab"):
+                # A tab dragged out of its stack splits the leaf it was dropped
+                # on. Dropped on no other leaf, it splits its own.
+                rect = rects[other if other is not None else number]
+                rest = [n for n in members(leaf_holding(tree, number)) if n != number]
+                beside = other if other is not None else next(iter(rest), None)
+                if beside is not None:
+                    tree = remove(tree, number)
+                    beside = leaf_holding(tree, beside)["win"]
+                    tree = insert(tree, beside, number, {beside: rect})
+                continue
             if other is None:
                 continue
             if "shift" in keys:
@@ -434,6 +447,16 @@ def main(inp):
             else:
                 swap_leaves(tree, number, other)
                 target = (other, "swap")
+    elif event["kind"] == "tab_move":
+        # A tab was dropped among a leaf's tabs, its own or another's.
+        number = event["windows"][0]
+        tree = remove(tree, number)
+        into = leaf_holding(tree, event["into"])
+        if into is not None:
+            order = list(members(into))
+            order.insert(event["index"], number)
+            set_members(into, order)
+            surface(into, number)
     elif event["kind"] == "window_resize":
         placed = state.get("placed", {})
         for number in event.get("windows", []):

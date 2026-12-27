@@ -1,6 +1,7 @@
 package tiling
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -9,18 +10,14 @@ import (
 // Stacker draws the stacks a layout named, and says how much of their frame
 // it needs to do it.
 type Stacker interface {
-	// Reserve is the height at the top and at the bottom of a stack's frame
-	// the cards need. The engine takes both out of the frame every member
-	// is given, so the whole stack stays inside the area the layout set
-	// aside for it.
-	//
-	// Two numbers rather than one because the windows before the one in
-	// front are drawn above it and the ones after it below, which is what
-	// makes the deck say where in the stack the user is looking.
-	Reserve(stack PlacedStack) (top, bottom float64)
+	// Reserve is the height at the top of a stack's frame the drawing needs.
+	// The engine takes it out of the frame every member is given, so the
+	// whole stack stays inside the area the layout set aside for it.
+	Reserve(stack PlacedStack) float64
 	// Show draws exactly these stacks and no others, each with the whole
-	// frame the layout gave it, cards included.
-	Show(stacks []PlacedStack)
+	// frame the layout gave it. animation is how the pass moves the windows,
+	// nil for at once.
+	Show(stacks []PlacedStack, animation *action.Animation)
 }
 
 // SetStacks names what draws the stacks a layout names. The daemon hands in
@@ -41,10 +38,10 @@ const stackNeeds = 2
 // keepStacks records the stacks this run named, for the display it was for.
 //
 // A stack is dropped rather than kept when it names fewer than two windows, or
-// names one this run returned no frame for, because an indicator drawn over a
-// window that is not where the layout said would point at nothing. A dropped
-// stack costs the pass nothing else: the frames still apply. The caller holds
-// the lock.
+// when its windows do not all have the same frame this run. One the layout
+// gave no frame would leave a tab for a window that is somewhere else, and so
+// would one maximized over the others. The frames of a dropped stack still
+// apply. The caller holds the lock.
 func (e *Engine) keepStacks(input Input, frames []action.WindowFrame, stacks []Stack) {
 	placed := make(map[uint32]action.Frame, len(frames))
 	for _, frame := range frames {
@@ -60,23 +57,21 @@ func (e *Engine) keepStacks(input Input, frames []action.WindowFrame, stacks []S
 			continue
 		}
 
-		unplaced := uint32(0)
-
-		for _, number := range stack.Windows {
-			if _, ok := placed[number]; !ok {
-				unplaced = number
-
-				break
-			}
-		}
-
-		if unplaced != 0 {
-			e.logger.Debugw("stack ignored, a member has no frame", "window", unplaced)
+		if !shareFrame(stack, placed) {
+			e.logger.Debugw(
+				"stack ignored, its windows do not share a frame",
+				"windows",
+				len(stack.Windows),
+			)
 
 			continue
 		}
 
-		kept = append(kept, PlacedStack{Stack: stack, Frame: placed[stack.Windows[0]]})
+		kept = append(kept, PlacedStack{
+			Stack:   stack,
+			Frame:   placed[stack.Windows[0]],
+			Members: membersOf(stack, input.Windows),
+		})
 	}
 
 	if len(kept) == 0 {
@@ -88,74 +83,117 @@ func (e *Engine) keepStacks(input Input, frames []action.WindowFrame, stacks []S
 	e.stacks[input.Display.ID] = kept
 }
 
-// reserveForStacks takes the room the cards behind need out of the frame
-// every window in a stack is given, in place.
-//
-// The frame a layout returns is the whole of the space it set aside, so the
-// cards cannot be drawn outside it without landing on a neighbor or off the
-// screen. They are drawn inside it instead, and the window in front is made
-// shorter by exactly what they take and sits between them. A stack
-// therefore takes no more room than one window, which is what the layout
-// asked for. The caller holds the lock.
-func (e *Engine) reserveForStacks(frames []action.WindowFrame) {
-	if e.stacker == nil {
-		return
+// shareFrame reports whether every window in the stack has the same frame.
+func shareFrame(stack Stack, placed map[uint32]action.Frame) bool {
+	first, ok := placed[stack.Windows[0]]
+
+	return ok && !slices.ContainsFunc(stack.Windows, func(number uint32) bool {
+		frame, ok := placed[number]
+
+		return !ok || !nearFrame(frame, first, samePoint)
+	})
+}
+
+// membersOf is the stack's windows as the pass read them. One the layout made
+// up has a number and nothing else.
+func membersOf(stack Stack, windows []action.WindowEntry) []StackMember {
+	members := make([]StackMember, len(stack.Windows))
+
+	for index, number := range stack.Windows {
+		members[index].Number = number
+
+		at := slices.IndexFunc(windows, func(win action.WindowEntry) bool {
+			return win.Number == number
+		})
+		if at >= 0 {
+			win := windows[at]
+			members[index].PID, members[index].App, members[index].Title = win.PID, win.App, win.Title
+		}
 	}
 
-	// Every window in a stack, and the room its own stack needs above and
-	// below it.
-	type room struct{ top, bottom float64 }
+	return members
+}
 
-	reserved := map[uint32]room{}
+// reserveForStacks takes the room the drawing needs off the top of the frame
+// every window in a stack is given, in place, and keeps how much it took.
+//
+// The frame a layout returns is the whole of the space it set aside, so
+// nothing can be drawn outside it without landing on a neighbor or off the
+// screen. The caller holds the lock.
+func (e *Engine) reserveForStacks(frames []action.WindowFrame) {
+	reserved := map[uint32]float64{}
 
-	for _, stacks := range e.stacks {
-		for _, stack := range stacks {
-			top, bottom := e.stacker.Reserve(stack)
-			if top <= 0 && bottom <= 0 {
-				continue
-			}
+	if e.stacker != nil {
+		for _, stacks := range e.stacks {
+			for _, stack := range stacks {
+				height := e.stacker.Reserve(stack)
 
-			for _, number := range stack.Windows {
-				reserved[number] = room{top: top, bottom: bottom}
+				for _, number := range stack.Windows {
+					reserved[number] = height
+				}
 			}
 		}
 	}
 
-	if len(reserved) == 0 {
-		return
-	}
+	for index := range frames {
+		number, frame := frames[index].Number, &frames[index].Frame
 
-	for index, frame := range frames {
-		took, stacked := reserved[frame.Number]
-		if !stacked || took.top+took.bottom >= frame.Frame.Height {
+		height := reserved[number]
+		if height == 0 || height >= frame.Height {
+			delete(e.taken, number)
+
 			continue
 		}
 
-		frames[index].Frame.Y += took.top
-		frames[index].Frame.Height -= took.top + took.bottom
+		e.taken[number] = height
+		frame.Y += height
+		frame.Height -= height
+	}
+}
+
+// giveBackTaken adds the room taken off each stacked window to its frame and
+// its minimum height in the inputs. The layout then sees the window where it
+// put it. Without this, a drag of one edge would read as a drag of the top edge
+// too, and a window at its minimum height would be given too little. The caller
+// holds the lock.
+func (e *Engine) giveBackTaken(inputs []Input) {
+	for _, input := range inputs {
+		for index := range input.Windows {
+			win := &input.Windows[index]
+
+			height := e.taken[win.Number]
+			if height == 0 {
+				continue
+			}
+
+			win.Frame.Y -= height
+			win.Frame.Height += height
+
+			if win.MinSize != nil && win.MinSize.Height > 0 {
+				win.MinSize.Height += height
+			}
+		}
 	}
 }
 
 // tellStacks hands every display's stacks to whatever draws them, in one
-// call, so the mark is a picture of the whole desktop rather than of
-// whichever display ran last. The caller holds the lock.
-func (e *Engine) tellStacks() {
+// call, so the drawing is a picture of the whole desktop rather than of
+// whichever display ran last. focused is the window with keyboard focus, or 0.
+// The caller holds the lock.
+func (e *Engine) tellStacks(focused uint32) {
 	if e.stacker == nil {
 		return
 	}
 
 	var all []PlacedStack
 
-	displays := make([]uint32, 0, len(e.stacks))
-	for display := range e.stacks {
-		displays = append(displays, display)
-	}
-
-	slices.Sort(displays)
-
-	for _, display := range displays {
+	for _, display := range slices.Sorted(maps.Keys(e.stacks)) {
 		all = append(all, e.stacks[display]...)
 	}
 
-	e.stacker.Show(all)
+	for index := range all {
+		all[index].Focused = slices.Contains(all[index].Windows, focused)
+	}
+
+	e.stacker.Show(all, e.animation)
 }

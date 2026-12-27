@@ -63,17 +63,29 @@ func goMouseMoved(x, y C.double) {
 // floating panel or a system prompt is in front at that point, it returns
 // nothing, so the pointer resting there does not focus the window beneath.
 func WindowAtPoint(point Point) (int, uint32, bool) {
-	return WindowAmong(WindowList(true), point, os.Getpid())
+	return WindowAmong(WindowList(true), point, os.Getpid(), isStackbar)
 }
+
+// popUpMenuLayer is the window server's layer for an open menu.
+const popUpMenuLayer = 101
 
 // WindowAmong is WindowAtPoint over windows listed front to back. The
 // first window whose frame holds the point decides: a layer 0 window of a
 // regular application is returned, anything else returns nothing. Windows
 // owned by self (mimi's borders), windows with alpha 0, and windows below
-// layer 0 (the desktop) are skipped.
-func WindowAmong(windows []ListedWindow, point Point, self int) (int, uint32, bool) {
+// layer 0 (the desktop) are skipped. A window of self's that solid reports, and an
+// open menu, still count, so the pointer on a tab bar or its menu does not
+// focus the window behind it.
+func WindowAmong(
+	windows []ListedWindow,
+	point Point,
+	self int,
+	solid func(number uint32) bool,
+) (int, uint32, bool) {
 	for _, win := range windows {
-		if win.PID == self || win.Alpha == 0 || win.Layer < 0 {
+		own := win.PID == self
+		if (own && !solid(win.Number) && win.Layer != popUpMenuLayer) ||
+			win.Alpha == 0 || win.Layer < 0 {
 			continue
 		}
 
@@ -83,7 +95,7 @@ func WindowAmong(windows []ListedWindow, point Point, self int) (int, uint32, bo
 			continue
 		}
 
-		if win.Layer != 0 || !win.Regular {
+		if own || win.Layer != 0 || !win.Regular {
 			return 0, 0, false
 		}
 

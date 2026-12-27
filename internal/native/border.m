@@ -934,16 +934,6 @@ void MimiBordersSync(int refocus) {
 	});
 }
 
-int MimiBorderRing(uint32_t number, double *width, double *radius, MimiColor *color) {
-	MimiBorder *border = gEnabled ? gBorders[@(number)] : nil;
-	if (!border)
-		return 0;
-	*width = gStyle.width;
-	*radius = mimiRadiusFor(border);
-	*color = MimiResolveColor(border.active ? gStyle.active : gStyle.inactive);
-	return 1;
-}
-
 void MimiBordersClear(void) {
 	dispatch_async(dispatch_get_main_queue(), ^{
 		gEnabled = NO;

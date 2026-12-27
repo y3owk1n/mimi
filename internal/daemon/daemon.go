@@ -182,6 +182,7 @@ func runCore(
 	go pipeline.engines.borders.Run(ctx, pipeline.borderSub)
 	go pipeline.engines.follow.Run(ctx, native.MouseMoves())
 	go pipeline.engines.placer.Run(ctx, pipeline.placeSub)
+	go pipeline.engines.bars.Run(ctx, pipeline.titleSub, native.StackTabEvents())
 	go logging.WriteEventLog(ctx, pipeline.logSub, cfg.Settings.EventLogFile, logger)
 
 	defer pipeline.engines.zone.Close()
@@ -284,6 +285,7 @@ type eventPipeline struct {
 	hookSub   events.Subscriber
 	tileSub   events.Subscriber
 	borderSub events.Subscriber
+	titleSub  events.Subscriber
 }
 
 // setupEventPipeline wires the pipeline. serialize is where the tiling
@@ -348,6 +350,7 @@ func setupEventPipeline(
 	tileSub := bus.SubscribeNamed("tiling", tileSubBufSize, parts.tiler.KindFilter())
 	borderSub := bus.SubscribeNamed(borderSubName, borderSubBufSize, parts.borders.KindFilter())
 	placeSub := bus.SubscribeNamed("placer", borderSubBufSize, parts.placer.KindFilter())
+	titleSub := bus.SubscribeNamed("stackbar", borderSubBufSize, parts.bars.KindFilter())
 
 	// A drag reaches the borders and the drop zone ahead of the debounce, so
 	// they follow the window rather than catch up when it settles.
@@ -388,6 +391,7 @@ func setupEventPipeline(
 		hookSub:   hookSub,
 		tileSub:   tileSub,
 		borderSub: borderSub,
+		titleSub:  titleSub,
 	}
 
 	return pipeline, ctx, cancel, nil

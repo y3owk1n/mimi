@@ -2,6 +2,7 @@ package tiling_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 
@@ -21,36 +22,27 @@ func twoWindowDesktop() *fakeDesktop {
 	return desktop
 }
 
+// land puts the windows where the first Apply asked, as the window server would.
+func (d *fakeDesktop) land() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	for index := range d.windows.Windows {
+		d.windows.Windows[index].Frame = d.applied[0][index].Frame
+	}
+}
+
 // heard collects what the engine tells about stacks, and reserves a fixed
-// amount per window behind the one in front.
+// height for each.
 type heard struct {
-	mu     sync.Mutex
-	stacks [][]tiling.PlacedStack
-	// reserve is the room one window behind asks for, so a test can check
-	// the engine took it out of the frame.
+	mu      sync.Mutex
+	stacks  [][]tiling.PlacedStack
 	reserve float64
 }
 
-func (h *heard) Reserve(stack tiling.PlacedStack) (float64, float64) {
-	windows := len(stack.Windows)
-	if windows < 2 {
-		return 0, 0
-	}
+func (h *heard) Reserve(tiling.PlacedStack) float64 { return h.reserve }
 
-	// One card's worth per window before the one in front, and per window
-	// after it, which is the shape the real one reserves in.
-	active := 0
-
-	for index, number := range stack.Windows {
-		if number == stack.Active {
-			active = index
-		}
-	}
-
-	return float64(active) * h.reserve, float64(windows-1-active) * h.reserve
-}
-
-func (h *heard) Show(stacks []tiling.PlacedStack) {
+func (h *heard) Show(stacks []tiling.PlacedStack, _ *action.Animation) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
@@ -82,6 +74,7 @@ func TestEngine_Pass_TellsTheStacksALayoutNamed(t *testing.T) {
 	t.Parallel()
 
 	desktop := twoWindowDesktop()
+	desktop.windows.Windows[0].Title = "first"
 	told := &heard{}
 
 	engine := tiling.New(desktop, nil, nil)
@@ -99,13 +92,46 @@ func TestEngine_Pass_TellsTheStacksALayoutNamed(t *testing.T) {
 	}
 
 	stack := stacks[0]
-	if len(stack.Windows) != 2 || stack.Active != 2 {
-		t.Fatalf("stack = %+v, want windows [1 2] active 2", stack.Stack)
+	if len(stack.Windows) != 2 || stack.Active != 2 || !stack.Focused {
+		t.Fatalf("stack = %+v, want windows [1 2] active 2 with focus", stack)
 	}
 
 	want := action.Frame{Width: 500, Height: 500}
 	if stack.Frame != want {
 		t.Fatalf("stack frame = %+v, want %+v", stack.Frame, want)
+	}
+
+	members := []tiling.StackMember{
+		{Number: 1, PID: 10, App: "A", Title: "first"},
+		{Number: 2, PID: 11, App: "B"},
+	}
+	if !slices.Equal(stack.Members, members) {
+		t.Fatalf("stack members = %+v, want %+v", stack.Members, members)
+	}
+}
+
+// TestEngine_Pass_TakesTheReservedHeightOffEveryMember pins that the room for
+// the tab bar comes off the top of every window in the stack.
+func TestEngine_Pass_TakesTheReservedHeightOffEveryMember(t *testing.T) {
+	t.Parallel()
+
+	desktop := twoWindowDesktop()
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.SetStacks(&heard{reserve: 28})
+	engine.Update(enabled(stacking), shell)
+
+	err := engine.Pass(context.Background(), tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	want := action.Frame{Y: 28, Width: 500, Height: 472}
+
+	for _, frame := range desktop.applied[0] {
+		if frame.Frame != want {
+			t.Fatalf("window %d got %+v, want %+v", frame.Number, frame.Frame, want)
+		}
 	}
 }
 
@@ -140,9 +166,10 @@ func TestEngine_Pass_HandsTheStacksBack(t *testing.T) {
 	}
 }
 
-// TestEngine_Pass_DropsAStackItCannotDraw pins the two a stack is refused
-// for: a member with no frame, whose mark would sit where nothing is, and a
-// stack of one, which is every window in every layout.
+// TestEngine_Pass_DropsAStackItCannotDraw pins what a stack is refused
+// for. One is a member with no frame or a different one, whose tab would name a
+// window that is somewhere else. The other is a stack of one, which is every
+// window in every layout.
 func TestEngine_Pass_DropsAStackItCannotDraw(t *testing.T) {
 	t.Parallel()
 
@@ -154,6 +181,12 @@ func TestEngine_Pass_DropsAStackItCannotDraw(t *testing.T) {
 			name: "a member with no frame",
 			layout: `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 500, height: 500}}], ` +
 				`stacks: [{windows: [1, 2], active: 1}], state: {}}'`,
+		},
+		{
+			name: "a member maximized over the others",
+			layout: `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 500, height: 500}}, ` +
+				`{number: 2, frame: {x: 0, y: 0, width: 1000, height: 500}}], ` +
+				`stacks: [{windows: [1, 2], active: 2}], state: {}}'`,
 		},
 		{
 			name: "a stack of one",
@@ -190,5 +223,43 @@ func TestEngine_Pass_DropsAStackItCannotDraw(t *testing.T) {
 				)
 			}
 		})
+	}
+}
+
+// TestEngine_Pass_ShowsTheLayoutAStackedWindowWhereItPutIt pins that the room
+// taken for the tab bar never reaches the layout. Its next input has the frame
+// it returned.
+func TestEngine_Pass_ShowsTheLayoutAStackedWindowWhereItPutIt(t *testing.T) {
+	t.Parallel()
+
+	desktop := twoWindowDesktop()
+	told := &heard{reserve: 28}
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.SetStacks(told)
+	engine.Update(enabled(stacking), shell)
+
+	ctx := context.Background()
+
+	err := engine.Pass(ctx, tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	desktop.land()
+
+	// A reload changed the height. The windows still have the old one off.
+	told.reserve = 40
+
+	inputs, _, err := engine.Preview(ctx, tiling.Event{Kind: tiling.EventPreview})
+	if err != nil {
+		t.Fatalf("Preview() error = %v", err)
+	}
+
+	want := action.Frame{Width: 500, Height: 500}
+	for _, win := range inputs[0].Windows {
+		if win.Frame != want {
+			t.Fatalf("window %d is at %+v in the input, want %+v", win.Number, win.Frame, want)
+		}
 	}
 }

@@ -74,8 +74,11 @@ carries the same `event` and `displays`.
 | `pid` | integer | some kinds | Its process id. |
 | `name` | string | `command` | The word after `mimi tiling cmd`. |
 | `args` | array of string | `command`, when any | The words after that. |
-| `windows` | array of integer | `window_move`, `window_resize` | The numbers of the windows the user dragged. |
+| `windows` | array of integer | `window_move`, `window_resize`, `tab_move` | The numbers of the windows the user dragged. |
 | `modifiers` | array of string | `window_move`, `window_resize`, when any | The modifier keys held during the drag, from `shift`, `control`, `option`, `command`, in that order. mimi reads the keys while the button is down and reports what was held last. |
+| `tab` | boolean | `window_move`, when true | The user dragged the window by its tab, out of its stack. That one window moves, not the stack. |
+| `into` | integer | `tab_move` | A window of the stack the tab was dropped on, which may be the stack it came from. Never the dragged window. |
+| `index` | integer | `tab_move` | The tab's place among that stack's other windows, counting from 0. |
 
 `app`, `bundleId` and `pid` come from the hook event that woke the pass and
 are present when that event named an application. mimi never puts a window
@@ -95,6 +98,17 @@ title in the input event.
 | `command` | `mimi tiling cmd <name> [args...]` | `name`, `args` |
 | `window_move` | With `relayout_on_drag`, the user released a drag that moved a window more than it resized it | `windows`, `modifiers` |
 | `window_resize` | With `relayout_on_drag`, the user released a drag that resized a window at least as much as it moved it | `windows`, `modifiers` |
+
+| `tab_move` | The user dropped a tab among the tabs of a stack, its own or another | `windows`, `into`, `index` |
+
+A tab dropped anywhere else is a `window_move` with `tab` set, sent whether or
+not `relayout_on_drag` is on. The window itself never moved, so mimi gives it a
+`frame` centered where the tab was dropped, on the display it was dropped on. A
+layout that handles a dragged window needs no change for this. When the
+layout puts the window in `unmanaged` instead, mimi leaves it at that frame.
+
+A layout that does not know `tab_move` returns the order it had, and the tab
+goes back to its place.
 
 The drop zone, while a drag is held, runs the layout with the same
 `window_move` or `window_resize` event the release would send, and applies
@@ -138,7 +152,7 @@ The same object `mimi query windows` prints, plus `minSize`.
 | `app` | string | always | The owner's localized name, `""` when macOS does not report one. |
 | `bundleId` | string | always | The owner's bundle identifier, `""` when none. |
 | `title` | string | always | The window's title, `""` when none. While the application is too busy to answer, this is its last known title. |
-| `frame` | frame | always | Where the window is now. |
+| `frame` | frame | always | Where the window is now. For a window in a stack, this includes the room mimi took for the tab bar, and so does the height in `minSize`. |
 | `order` | integer | always | Its place in the stacking order among the desktop's windows, `0` for the one in front. Numbers compare but need not start at 0 or run without gaps. |
 | `space` | integer | always | The 1-based index of the space it is on, `0` for a window assigned to every space. |
 | `display` | integer | always | The `index` of the display holding its centre, which in an input is always `display.index`. |
@@ -188,7 +202,7 @@ Every field is optional. An empty object, or nothing at all, changes nothing.
 | `state` | any JSON | Keeps it for the next pass on this display, space and layout. Omit the key to keep the previous state. Print `null` to clear it. mimi keeps at most 64 states and drops the one written longest ago past that. |
 | `focus` | integer | Gives that window keyboard focus before the frames move. A window that cannot be focused logs at debug and the frames still apply. |
 | `unmanaged` | array of integer | Stops watching those windows: a drag of one raises no pass and shows no drop zone, unless a modifier key is held, and they are handed back in the input's `unmanaged`. mimi reclassifies only the windows this input listed, so a run for one display never speaks for another's. A window stays unmanaged until a later run for the same display leaves it out. |
-| `stacks` | array of stack | Keeps them for the stack bar and hands them back in the input. mimi drops a stack that names fewer than two windows, or a window with no frame in this output, and the frames still apply. |
+| `stacks` | array of stack | Keeps them for the tab bar and hands them back in the input. mimi drops a stack that names fewer than two windows, or whose windows do not all have the same frame in this output, and the frames still apply. |
 | `before` | array of string | Runs every line through `settings.hook_shell -c` at once, before `focus` and the frames, and waits for all of them. mimi kills each past `tiling.command_timeout_secs`, default 1. A failure logs a warning and the frames still apply. |
 | `after` | array of string | Runs the lines in order once the frames are applied, and once the animation has ended when one runs, detached from the pass. mimi kills each past `tiling.command_timeout_secs`, drops their output, and logs a failure as a warning. |
 | `target` | target | While a drag is held, marks that window in the drop zone. A pass ignores it. See [Target](#target). |
