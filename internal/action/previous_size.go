@@ -119,9 +119,9 @@ func (e *Executor) rememberSize(number uint32, current, after geometry.Rect, fil
 	e.sizes[number] = previousSize{before: before, after: after, filled: filled, at: time.Now()}
 }
 
-// takePreviousSize is what is remembered for a window that is still where an
-// action left it, and forgets it.
-func (e *Executor) takePreviousSize(number uint32, current geometry.Rect) (previousSize, bool) {
+// previousSizeOf is what is remembered for a window that is still where an
+// action left it.
+func (e *Executor) previousSizeOf(number uint32, current geometry.Rect) (previousSize, bool) {
 	e.changesMu.Lock()
 	defer e.changesMu.Unlock()
 
@@ -130,9 +130,22 @@ func (e *Executor) takePreviousSize(number uint32, current geometry.Rect) (previ
 		return previousSize{}, false
 	}
 
-	delete(e.sizes, number)
-
 	return held, true
+}
+
+// goBack writes the frame a window had, and forgets it once that worked.
+func (e *Executor) goBack(win Window, held previousSize) error {
+	err := e.writeFrame(win, held.before)
+	if err != nil {
+		return err
+	}
+
+	e.changesMu.Lock()
+	defer e.changesMu.Unlock()
+
+	delete(e.sizes, win.Number)
+
+	return nil
 }
 
 // MaximizeWindow fills the display with a window. Run again while the window
@@ -151,9 +164,9 @@ func (e *Executor) MaximizeWindow(args WindowArgs) error {
 		}
 
 		if e.filled(win.Number) {
-			held, ok := e.takePreviousSize(win.Number, current)
+			held, ok := e.previousSizeOf(win.Number, current)
 			if ok {
-				return e.writeFrame(win, held.before)
+				return e.goBack(win, held)
 			}
 		}
 
@@ -176,7 +189,7 @@ func (e *Executor) RestoreWindow(args WindowArgs) error {
 			return err
 		}
 
-		held, ok := e.takePreviousSize(win.Number, current)
+		held, ok := e.previousSizeOf(win.Number, current)
 		if !ok {
 			return derrors.New(
 				derrors.CodeActionFailed,
@@ -184,7 +197,7 @@ func (e *Executor) RestoreWindow(args WindowArgs) error {
 			)
 		}
 
-		return e.writeFrame(win, held.before)
+		return e.goBack(win, held)
 	})
 }
 

@@ -2,6 +2,7 @@ package tiling
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -34,28 +35,48 @@ type asks struct {
 	front func() uint32
 }
 
-// keep records the windows one run was given and the commands it listed.
-func (a *asks) keep(input Input, layout string, commands []string) {
+// maxGiven is how many windows given may hold. Windows on other spaces stay in
+// it, and so do closed ones.
+const maxGiven = 2000
+
+// keep records the layout each window was given to and the commands each layout
+// listed. listed is every window the run read. One of them that no layout was
+// given is dropped.
+func (a *asks) keep(listed map[uint32]bool, given map[uint32]string, commands map[string][]string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	if a.given == nil {
-		a.given, a.commands = map[uint32]string{}, map[string][]string{}
+	if a.given == nil || len(a.given) > maxGiven {
+		a.given = map[uint32]string{}
 	}
 
-	for _, win := range input.Windows {
-		a.given[win.Number] = layout
+	if a.commands == nil {
+		a.commands = map[string][]string{}
 	}
 
-	a.commands[layout] = commands
+	for number := range listed {
+		delete(a.given, number)
+	}
+
+	maps.Copy(a.given, given)
+	maps.Copy(a.commands, commands)
 }
 
-// forget drops which layout has which window.
-func (a *asks) forget() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
+// keepAsksLocked records what a finished run says about who answers commands.
+// The caller holds the lock.
+func (e *Engine) keepAsksLocked(inputs []Input, outputs []Output) {
+	given, commands := map[uint32]string{}, map[string][]string{}
 
-	clear(a.given)
+	for index, input := range inputs {
+		layout := e.layouts.LayoutFor(input.Display.Index, input.Space)
+		commands[layout] = outputs[index].Commands
+
+		for _, win := range input.Windows {
+			given[win.Number] = layout
+		}
+	}
+
+	e.asks.keep(e.listed, given, commands)
 }
 
 // layoutOf is the layout a window was given to and the commands it lists.
@@ -96,8 +117,8 @@ func (e *Engine) Ask(ctx context.Context, name string, args []string) (Answer, e
 }
 
 // unknownCommand is the error for a command that no layout lists, so a
-// mistyped hotkey says so. It is nil while any layout lists nothing at all,
-// since that one may answer it. The caller holds the lock.
+// mistyped hotkey says so. It is nil while any layout sends no list, since that
+// one may answer it. An empty list is a list. The caller holds the lock.
 func (e *Engine) unknownCommand(event Event) error {
 	if event.Kind != EventCommand {
 		return nil
@@ -110,11 +131,19 @@ func (e *Engine) unknownCommand(event Event) error {
 
 	for layout := range e.programs {
 		commands, ran := e.asks.commands[layout]
-		if !ran || len(commands) == 0 || slices.Contains(commands, event.Name) {
+		if !ran || commands == nil || slices.Contains(commands, event.Name) {
 			return nil
 		}
 
 		known = append(known, commands...)
+	}
+
+	if len(known) == 0 {
+		return derrors.Newf(
+			derrors.CodeInvalidInput,
+			"the layout has no command %q (it answers none)",
+			event.Name,
+		)
 	}
 
 	slices.Sort(known)

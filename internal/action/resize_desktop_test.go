@@ -96,6 +96,36 @@ func TestExecutor_MaximizeWindow_GoesBackTheSecondTime(t *testing.T) {
 	}
 }
 
+// TestExecutor_MaximizeWindow_GoesBackAfterAFailedTry pins that a window that
+// refuses to go back can still go back on the next press.
+func TestExecutor_MaximizeWindow_GoesBackAfterAFailedTry(t *testing.T) {
+	t.Parallel()
+
+	desktop := desktopWithOneWindow()
+	executor := action.NewExecutor(desktop)
+	had := desktop.windows[0].frame
+	maximize := action.NewWindowCommand(action.NameMaximizeWindow, 0)
+
+	err := executor.ExecuteCommand(maximize)
+	if err != nil {
+		t.Fatalf("maximize_window error = %v", err)
+	}
+
+	desktop.windows[0].setFrameErr = derrors.New(derrors.CodeAccessibilityFailed, "refused")
+
+	err = executor.ExecuteCommand(maximize)
+	if err == nil {
+		t.Fatal("maximize_window reported no error for a window that refused")
+	}
+
+	desktop.windows[0].setFrameErr = nil
+
+	err = executor.ExecuteCommand(maximize)
+	if err != nil || desktop.windows[0].frame != had {
+		t.Fatalf("maximize_window = %+v, %v, want back at %+v", desktop.windows[0].frame, err, had)
+	}
+}
+
 // slowDesktop reports a window's old frame for a while after a write, as the
 // window server does, and rounds widths down, as a terminal does.
 type slowDesktop struct {

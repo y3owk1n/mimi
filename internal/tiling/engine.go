@@ -292,10 +292,6 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	e.rules = rules
 
-	// The rules and the layouts say which window belongs to which layout. The
-	// next pass fills this again.
-	e.asks.forget()
-
 	e.configuredAnimation = nil
 	if cfg.Animation.Enabled {
 		e.configuredAnimation = &action.Animation{
@@ -852,8 +848,9 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 
 		e.keepUnmanaged(input, out.Unmanaged)
 		e.keepStacks(input, out.Frames, out.Stacks)
-		e.asks.keep(input, e.layouts.LayoutFor(input.Display.Index, input.Space), out.Commands)
 	}
+
+	e.keepAsksLocked(inputs, outputs)
 
 	frames = append(frames, droppedLoose(event, inputs, outputs)...)
 	e.reserveForStacks(inputs, frames)

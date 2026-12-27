@@ -150,8 +150,8 @@ def main(inp):
         # than on its first. Leaving a stack and coming back should not
         # change which of its windows is shown.
         side = command(inp, "focus")
-        if side and at is not None and len(columns) > 1:
-            to = at + (1 if side[0] == "right" else -1)
+        if side and side[0] in ("left", "right") and at is not None and len(columns) > 1:
+            to = at + {"left": -1, "right": 1}.get(side[0], 0)
             to = max(0, min(to, len(columns) - 1))
             focus = seen_of(columns[to], remembered)
 

@@ -229,6 +229,7 @@ mimi also refuses `mimi tiling cmd <name>` when every layout in the config lists
 its commands and none lists that one. The layout has run by then, with a command
 it does not know.
 
+An empty list means the layout answers none.
 A layout that leaves `commands` out gets every `mimi tiling cmd`, as before, and
 none of the window commands. Print the list on every run.
 
