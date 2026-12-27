@@ -168,11 +168,17 @@ type numberedDesktop struct {
 	*snappingDesktop
 
 	number atomic.Uint32
+	// away is whether another space is in front, without the window.
+	away atomic.Bool
 }
 
 func (d *numberedDesktop) Windows() (action.WindowsInfo, error) {
 	windows, err := d.snappingDesktop.Windows()
 	windows.Windows[0].Number = d.number.Load()
+
+	if d.away.Load() {
+		return action.WindowsInfo{Focused: -1}, err
+	}
 
 	return windows, err
 }
@@ -229,6 +235,67 @@ func TestEngine_Run_KeepsADropMadeWhileTheLayoutRuns(t *testing.T) {
 		if !strings.Contains(last, want) {
 			t.Errorf("the input after the drop lacks %s: %s", want, last)
 		}
+	}
+}
+
+// TestEngine_Run_TellsOfAReplacementAfterASpaceSwitch pins that a replacement
+// an abandoned run found waits for the window, when the next run is on a space
+// without it.
+func TestEngine_Run_TellsOfAReplacementAfterASpaceSwitch(t *testing.T) {
+	t.Parallel()
+
+	seen := filepath.Join(t.TempDir(), "inputs")
+	desktop := &numberedDesktop{
+		snappingDesktop: &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}},
+	}
+	desktop.number.Store(1)
+
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout: `(cat; echo) | tee -a ` + seen + ` | (sleep 0.2; jq -c '{frames: [.windows[] | ` +
+			`{number, frame: {x: 0, y: 0, width: 800, height: 800}}]}')`,
+	}, "/bin/sh")
+
+	var held atomic.Bool
+
+	engine.SetMouse(held.Load)
+
+	sub := make(chan events.Event, 4)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop.snappingDesktop, 1)
+	time.Sleep(2 * engine.resizeGrace)
+	desktop.number.Store(2)
+
+	sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+
+	waitForInputs(t, seen, 2)
+	held.Store(true)
+	desktop.move(300)
+	time.Sleep(300 * time.Millisecond)
+	desktop.away.Store(true)
+	held.Store(false)
+	time.Sleep(400 * time.Millisecond)
+	desktop.away.Store(false)
+
+	sub <- events.Event{Kind: events.WorkspaceChanged}
+
+	waitForCount(t, desktop.snappingDesktop, 2)
+
+	inputs, err := os.ReadFile(seen)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(string(inputs), `"replaced":[{"window":2,"was":1}]`) ||
+		strings.Count(string(inputs), `"replaced"`) != 2 {
+		t.Errorf("want the replacement in the abandoned run and in the one after it: %s", inputs)
 	}
 }
 

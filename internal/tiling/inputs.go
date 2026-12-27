@@ -210,10 +210,11 @@ func (e *Engine) carryReplacedLocked(inputs []Input) {
 }
 
 // payOwedLocked adds the replacements an abandoned pass found to the inputs. A
-// window that has been replaced again since stands for the first one. The caller
-// holds the lock.
+// window that has been replaced again since stands for the first one. One whose
+// window is in no input, after a space switch, stays owed. The caller holds the
+// lock.
 func (e *Engine) payOwedLocked(inputs []Input) {
-	for _, owed := range e.owed {
+	e.owed = slices.DeleteFunc(e.owed, func(owed Replacement) bool {
 		for index := range inputs {
 			input := &inputs[index]
 
@@ -223,7 +224,7 @@ func (e *Engine) payOwedLocked(inputs []Input) {
 			if again >= 0 {
 				input.Replaced[again].Was = owed.Was
 
-				break
+				return true
 			}
 
 			if slices.ContainsFunc(input.Windows, func(win action.WindowEntry) bool {
@@ -231,12 +232,12 @@ func (e *Engine) payOwedLocked(inputs []Input) {
 			}) {
 				input.Replaced = append(input.Replaced, owed)
 
-				break
+				return true
 			}
 		}
-	}
 
-	e.owed = nil
+		return false
+	})
 }
 
 // lastFrame is where a window the last pass read was last known to be. That is

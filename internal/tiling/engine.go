@@ -140,8 +140,8 @@ type Engine struct {
 	// first, so the engine can tell a window that took another's place from a
 	// new one.
 	seen map[uint32]seenWindow
-	// owed is the replacements an abandoned pass found. The next pass tells
-	// the layout.
+	// owed is the replacements an abandoned pass found. The next pass that has
+	// the window tells the layout.
 	owed []Replacement
 	// listed is the number of every window the last pass read, windows the
 	// rules keep out included, nil before the first. A window_created pass
