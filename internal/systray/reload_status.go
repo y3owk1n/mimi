@@ -55,10 +55,11 @@ type reloadStatus struct {
 // for a reload that lands during startup: the outcome is held as state and
 // OnReady renders it.
 func (c *Component) ReportReload(outcome ReloadOutcome) {
-	c.setBadConfig(outcome == ReloadOutcomeFailed)
-
 	c.reloadMu.Lock()
 	defer c.reloadMu.Unlock()
+
+	// Under the lock, so the sign and the line tell of the same reload.
+	c.setBadConfig(outcome == ReloadOutcomeFailed)
 
 	c.lastReload = &reloadStatus{outcome: outcome, at: c.now()}
 	c.showReloadLocked()

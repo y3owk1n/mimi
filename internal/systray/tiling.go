@@ -84,17 +84,23 @@ func (c *Component) setBadConfig(bad bool) {
 // lookMu, so an older state is never queued after a newer one.
 func (c *Component) showLookLocked() {
 	SetDimmed(c.paused)
-	SetWarning(c.broken || c.badConfig)
+	SetWarning(c.warns())
+	SetTooltip(c.tooltip())
+}
 
+// warns is whether the title has the warning sign.
+func (c *Component) warns() bool { return c.broken || c.badConfig }
+
+func (c *Component) tooltip() string {
 	switch {
 	case c.badConfig:
-		SetTooltip("Mimi, the config has an error")
+		return "Mimi, the config has an error"
 	case c.broken:
-		SetTooltip("Mimi, the layout is not working")
+		return "Mimi, the layout is not working"
 	case c.paused:
-		SetTooltip("Mimi, tiling paused")
+		return "Mimi, tiling paused"
 	default:
-		SetTooltip("Mimi")
+		return "Mimi"
 	}
 }
 

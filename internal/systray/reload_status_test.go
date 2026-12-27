@@ -168,3 +168,47 @@ func TestComponent_AdoptReloadStatusItem_DisablesTheLine(t *testing.T) {
 		t.Error("status item is enabled, want disabled — it is a label, not a command")
 	}
 }
+
+// TestComponent_ReportReload_WarnsUntilAConfigLoads pins the sign beside the
+// menu bar title. A failed reload adds it, with or without a menu yet, any
+// reload that works takes it away, and a broken layout keeps it.
+func TestComponent_ReportReload_WarnsUntilAConfigLoads(t *testing.T) {
+	t.Parallel()
+
+	const (
+		plain     = "Mimi"
+		badConfig = "Mimi, the config has an error"
+		badLayout = "Mimi, the layout is not working"
+	)
+
+	for _, works := range []ReloadOutcome{
+		ReloadOutcomeApplied, ReloadOutcomeRestartRequired, ReloadOutcomeReinstallRequired,
+	} {
+		component := newStatusTestComponent(t)
+
+		check := func(when string, warns bool, tooltip string) {
+			t.Helper()
+
+			if component.warns() != warns || component.tooltip() != tooltip {
+				t.Errorf("%s: warns %t with %q, want %t with %q",
+					when, component.warns(), component.tooltip(), warns, tooltip)
+			}
+		}
+
+		component.ReportReload(ReloadOutcomeFailed)
+		check("failed before the menu", true, badConfig)
+
+		component.adoptReloadStatusItem(newStatusTestItem())
+		check("failed, with a menu", true, badConfig)
+
+		component.ReportReload(works)
+		check("a reload that worked", false, plain)
+
+		component.setBroken(true)
+		component.ReportReload(ReloadOutcomeFailed)
+		check("failed, with a broken layout", true, badConfig)
+
+		component.ReportReload(works)
+		check("a reload that worked, with a broken layout", true, badLayout)
+	}
+}
