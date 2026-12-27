@@ -115,12 +115,13 @@ func membersOf(stack Stack, windows []action.WindowEntry) []StackMember {
 }
 
 // reserveForStacks takes the room the drawing needs off the top of the frame
-// every window in a stack is given, in place, and keeps how much it took.
+// every window in a stack is given, in place, and keeps how much it took. A
+// window that gets no frame is in no stack, so nothing is kept for it.
 //
 // The frame a layout returns is the whole of the space it set aside, so
 // nothing can be drawn outside it without landing on a neighbor or off the
 // screen. The caller holds the lock.
-func (e *Engine) reserveForStacks(frames []action.WindowFrame) {
+func (e *Engine) reserveForStacks(inputs []Input, frames []action.WindowFrame) {
 	reserved := map[uint32]float64{}
 
 	if e.stacker != nil {
@@ -132,6 +133,12 @@ func (e *Engine) reserveForStacks(frames []action.WindowFrame) {
 					reserved[number] = height
 				}
 			}
+		}
+	}
+
+	for _, input := range inputs {
+		for _, win := range input.Windows {
+			delete(e.taken, win.Number)
 		}
 	}
 

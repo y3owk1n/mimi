@@ -127,3 +127,32 @@ func TestEngine_DropPreview_AnswersForAHeldTab(t *testing.T) {
 		t.Fatal("DropPreview() found a drag after the tab was let go of")
 	}
 }
+
+// TestEngine_Pass_ReportsAFloatedWindowWhereItIs pins that once the layout
+// floats a stacked window, its reported frame no longer includes the room for
+// the tab bar.
+func TestEngine_Pass_ReportsAFloatedWindowWhereItIs(t *testing.T) {
+	t.Parallel()
+
+	floating := `jq -c 'if .event.kind == "command" then {frames: [], unmanaged: [2], state: {}}
+	elif .event.kind == "relayout" then
+		{frames: [.windows[] | select(.number == 2) | {number: 1, frame}], unmanaged: [2], state: {}}
+	else
+		{frames: [.windows[] | {number, frame: {x: 0, y: 0, width: 500, height: 500}}],
+		 stacks: [{windows: [1, 2], active: 2}], state: {}} end'`
+	engine, desktop := stackedEngine(t, floating)
+
+	for _, kind := range []string{"command", "relayout"} {
+		err := engine.Pass(context.Background(), tiling.Event{Kind: kind})
+		if err != nil {
+			t.Fatalf("Pass(%s) error = %v", kind, err)
+		}
+	}
+
+	applied := desktop.applied[len(desktop.applied)-1]
+
+	want := action.Frame{X: 0, Y: 28, Width: 500, Height: 472}
+	if len(applied) != 1 || applied[0].Frame != want {
+		t.Fatalf("applied %+v, want the frame window 2 has, %+v", applied, want)
+	}
+}

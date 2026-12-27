@@ -30,7 +30,8 @@ def main(inp):
     numbers = [w["number"] for w in inp["windows"]]
     numbers.sort(key=lambda n: known.index(n) if n in known else len(known))
     event = inp["event"]
-    if event["kind"] == "tab_move":
+    # mimi sends the event for every display. Only one of them has the window.
+    if event["kind"] == "tab_move" and event["windows"][0] in numbers:
         numbers.remove(event["windows"][0])
         numbers.insert(event["index"], event["windows"][0])
     state["tabs"] = numbers

@@ -95,7 +95,9 @@ def main(inp):
     focus = None
 
     event = inp["event"]
-    if event["kind"] == "tab_move" or event.get("tab"):
+    dragged = event["kind"] == "tab_move" or event.get("tab")
+    # mimi sends the event for every display. Only one of them has the window.
+    if dragged and event["windows"][0] in numbers:
         # The user dragged a tab. Dropped among tabs, it takes that place.
         # Dropped on another column, it joins that one. Dropped on its own, it
         # gets a new column on that side.

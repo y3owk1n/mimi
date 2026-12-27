@@ -793,7 +793,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	}
 
 	frames = append(frames, droppedLoose(event, inputs, outputs)...)
-	e.reserveForStacks(frames)
+	e.reserveForStacks(inputs, frames)
 
 	focused := focus
 	if focused == 0 {
