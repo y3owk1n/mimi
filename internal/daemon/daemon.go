@@ -406,9 +406,6 @@ func setupEventPipeline(
 	parts := newEngines(cfg, serialize, logger)
 	parts.update(cfg, accessibilityGranted)
 
-	// A hook hears the mode once now, since a restart ends a pause.
-	parts.tiler.OnModeChange(func(mode tiling.Mode) { bus.Publish(tilingEvent(mode)) })
-
 	// An engine's filter admits nothing while the engine is off, so a
 	// subscription costs the bus nothing until a reload turns it on.
 	tileSub := bus.SubscribeNamed("tiling", tileSubBufSize, parts.tiler.KindFilter())
@@ -440,6 +437,10 @@ func setupEventPipeline(
 			func(_ events.EventKind) bool { return false },
 		)
 	}
+
+	// Hooks and the event log hear the mode once now, since a restart ends a
+	// pause. A subscriber added after this misses that.
+	parts.tiler.OnModeChange(func(mode tiling.Mode) { bus.Publish(tilingEvent(mode)) })
 
 	ctx, cancel := context.WithCancel(context.Background())
 
