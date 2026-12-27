@@ -54,6 +54,7 @@ Examples:
 	}
 
 	cmd.Flags().String(applyFramesFileFlag, "", "Read the frames from this file instead of stdin")
+	_ = cmd.MarkFlagFilename(applyFramesFileFlag, "json")
 
 	return cmd
 }

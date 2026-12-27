@@ -702,8 +702,11 @@ With no name, it prints the layouts as one line of JSON:
 
 ```
 $ mimi tiling layout
-{"current":"bsp","default":"strip","layouts":["bsp","columns","strip"]}
+{"current":"bsp","default":"strip","layouts":["bsp","columns","strip"],"commands":["focus","swap","togglemax"]}
 ```
+
+`commands` is what `mimi tiling cmd` can send to the current layout. It is left
+out until the layout has run, and for a layout that lists none.
 
 It needs a running daemon.
 
@@ -1142,3 +1145,7 @@ five seconds, the command fails and says to read the daemon's log.
 
 Print a shell completion script. See
 [INSTALLATION.md](INSTALLATION.md#shell-completions) for where to put it.
+
+Tab offers the commands and flags, and the words a command takes, such as the
+presets of `resize_window`. With the daemon running, `mimi tiling layout` offers
+your layouts and `mimi tiling cmd` offers the commands of the current one.

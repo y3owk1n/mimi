@@ -227,13 +227,20 @@ or nudging a split ratio.
 With the daemon running, the daemon's engine runs it, with the state it holds
 for the active space, and tiling.enabled has to be set. Without a daemon the
 layout runs in this process with a null state. Accessibility permission is
-required.
+required. "mimi tiling layout" lists the commands the layout has.
 
 Examples:
   mimi tiling cmd swap
   mimi tiling cmd ratio +0.05
   mimi tiling cmd focus left`,
 		Args: cobra.MinimumNArgs(1),
+		ValidArgsFunction: func(_ *cobra.Command, args []string, _ string) ([]string, cobra.ShellCompDirective) {
+			if len(args) > 0 {
+				return nil, cobra.ShellCompDirectiveNoFileComp
+			}
+
+			return state.layouts().Commands, cobra.ShellCompDirectiveNoFileComp
+		},
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			tilingCmd, err := action.NewTilingCommand(action.TilingCommand, args[0], args[1:])
 			if err != nil {
@@ -291,7 +298,10 @@ The switch lasts until the daemon restarts or the config names other layouts.
 
 With no name, it prints the layouts as one line of JSON:
 
-  {"current":"bsp","default":"strip","layouts":["bsp","columns","strip"]}
+  {"current":"bsp","default":"strip","layouts":["bsp","columns","strip"],
+   "commands":["focus","swap","togglemax"]}
+
+"commands" is what "mimi tiling cmd" can send to the current one, when it says.
 
 It needs a running daemon, which is what does the tiling.
 
@@ -305,9 +315,7 @@ Examples:
 				return nil, cobra.ShellCompDirectiveNoFileComp
 			}
 
-			state.resolveConfigPath()
-
-			return append(state.layoutNames(), words...), cobra.ShellCompDirectiveNoFileComp
+			return append(state.layouts().Layouts, words...), cobra.ShellCompDirectiveNoFileComp
 		},
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			name := ""
@@ -329,24 +337,24 @@ Examples:
 	}
 }
 
-// layoutNames is the layouts a running daemon can switch to, or none.
-func (s *cliState) layoutNames() []string {
+// layouts is what a running daemon says about its layouts, for completion, or
+// nothing.
+func (s *cliState) layouts() tiling.Choices {
+	var choices tiling.Choices
+
 	cmd, err := action.NewTilingCommand(action.TilingLayout, "", nil)
 	if err != nil {
-		return nil
+		return choices
 	}
+
+	s.resolveConfigPath()
 
 	data, err := ipc.TryExecuteData(ipc.ResolveSocketPath(s.configPath), cmd)
-	if err != nil {
-		return nil
+	if err == nil {
+		_ = json.Unmarshal(data, &choices)
 	}
 
-	var choices tiling.Choices
-	if json.Unmarshal(data, &choices) != nil {
-		return nil
-	}
-
-	return choices.Layouts
+	return choices
 }
 
 func buildTilingTabCommand(state *cliState) *cobra.Command {

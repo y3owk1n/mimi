@@ -89,8 +89,12 @@ New here? Run "mimi config init", then "mimi doctor" to see what is missing.`,
 
 	root.PersistentFlags().StringVarP(&state.configPath, "config", "c", "",
 		"path to config file")
+	_ = root.MarkPersistentFlagFilename("config", "toml")
 	root.PersistentFlags().BoolVarP(&state.verbose, "verbose", "v", false,
 		"print debug logs on stderr, and run actions here rather than in the daemon so theirs show")
+
+	// No command takes a file but in a flag, and those say so.
+	root.CompletionOptions.SetDefaultShellCompDirective(cobra.ShellCompDirectiveNoFileComp)
 
 	answerGroup(root, "")
 	root.SetFlagErrorFunc(flagError)

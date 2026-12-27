@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/internal/action"
+	"github.com/y3owk1n/mimi/internal/geometry"
 )
 
 // newActionCmd builds the command tree that performs immediate window and
@@ -127,6 +128,12 @@ func sides() []string {
 	return []string{"left", "right", "up", "down"}
 }
 
+// steps is what the actions that go to a space or a display take besides a
+// number, for completion.
+func steps(more ...string) []string {
+	return append([]string{"next", "prev"}, more...)
+}
+
 func buildFocusWindowCommand(state *cliState) *cobra.Command {
 	var (
 		backward   bool
@@ -170,7 +177,7 @@ Examples:
   mimi action focus_window recent
   mimi action focus_window --same-app
   mimi action focus_window --number 4242`,
-		ValidArgs: append(sides(), "next", "prev", "recent"),
+		ValidArgs: append(sides(), steps("recent")...),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			focusCmd, err := action.NewFocusWindowCommand(
 				backward,
@@ -364,7 +371,8 @@ Examples:
   mimi action space recent   Go back to the space you were on before
   mimi action space next --same-display
                              Cycle to the next space on this display`,
-		Args: validateSpaceArg(action.NameSpace),
+		Args:      validateSpaceArg(action.NameSpace),
+		ValidArgs: steps("recent"),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			spaceCmd, err := action.NewSpaceCommand(args)
 			if err != nil {
@@ -451,7 +459,8 @@ Examples:
                                                  Move window to the recent space and go with it
   mimi action move_window_to_space next --follow Move window to next space and go with it
   mimi action move_window_to_space 3 --whole-app Move every window of the app to space 3`,
-		Args: validateSpaceArg(action.NameMoveWindowToSpace),
+		Args:      validateSpaceArg(action.NameMoveWindowToSpace),
+		ValidArgs: steps("recent"),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			moveCmd, err := action.NewMoveWindowToSpaceCommand(args, follow)
 			if err != nil {
@@ -511,7 +520,8 @@ Examples:
   mimi action move_window_to_display 2        Move current window to the second display
   mimi action move_window_to_display next     Move window to the next display (with wrap)
   mimi action move_window_to_display prev     Move window to the previous display (with wrap)`,
-		Args: validateDisplayArg,
+		Args:      validateDisplayArg,
+		ValidArgs: steps(),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			moveCmd, err := action.NewMoveWindowToDisplayCommand(args)
 			if err != nil {
@@ -546,7 +556,8 @@ and for the next window that opens, and focus stays where it was.
 Examples:
   mimi action focus_display 2        Focus the second display
   mimi action focus_display next     Focus the next display (with wrap)`,
-		Args: validateFocusDisplayArg,
+		Args:      validateFocusDisplayArg,
+		ValidArgs: steps(),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			focusCmd, err := action.NewFocusDisplayCommand(args)
 			if err != nil {
@@ -627,7 +638,8 @@ Examples:
   mimi action resize_window --width 1024 --height 768 --x 0 --y 0 --anchor tl
   mimi action resize_window fill --no-margin
   mimi action resize_window center --width-percent 80 --height-percent 90`,
-		Args: validateResizePresetArg,
+		Args:      validateResizePresetArg,
+		ValidArgs: append(geometry.PresetNames(), "restore"),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			// The preset name is forwarded exactly as it was given. This used
 			// to trim it, which is why a padded name named a preset here and
@@ -656,6 +668,10 @@ Examples:
 	cmd.Flags().Int("y", 0, "Absolute y position in screen coordinates")
 	cmd.Flags().
 		StringP("anchor", "a", "", "Anchor point for positioning (tl, tc, tr, cl, cc, cr, bl, bc, br)")
+	_ = cmd.RegisterFlagCompletionFunc("anchor", cobra.FixedCompletions(
+		[]string{"tl", "tc", "tr", "cl", "cc", "cr", "bl", "bc", "br"},
+		cobra.ShellCompDirectiveNoFileComp,
+	))
 	cmd.Flags().Bool("margin", false, "Enable tiled window margins (overrides system setting)")
 	cmd.Flags().Bool("no-margin", false, "Disable tiled window margins (overrides system setting)")
 	cmd.Flags().

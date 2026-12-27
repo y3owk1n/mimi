@@ -105,6 +105,9 @@ daemon's Accessibility grant. Needs a running daemon.`,
 	}
 
 	cmd.Flags().StringArray(tailKindFlag, nil, "keep only this kind (repeatable)")
+	_ = cmd.RegisterFlagCompletionFunc(tailKindFlag, cobra.FixedCompletions(
+		config.HookKindNames(), cobra.ShellCompDirectiveNoFileComp,
+	))
 
 	return cmd
 }
@@ -232,7 +235,8 @@ the daemon logs, such as app_activate. --extra sets a variable a kind would
 carry, as key=value: --extra space_index=2 for on_space_changed, say.
 Exits 1 when a matched hook fails or times out. No daemon is needed, and a
 running one is not involved.`,
-		Args: cobra.ExactArgs(1),
+		Args:      cobra.ExactArgs(1),
+		ValidArgs: config.HookKindNames(),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			kind, ok := hookKindNamed(args[0])
 			if !ok {

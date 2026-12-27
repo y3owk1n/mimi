@@ -107,6 +107,14 @@ func (a *asks) layoutOf(number uint32) (string, []string, bool) {
 	return layout, a.commands[layout], ok
 }
 
+// commandsOf is the commands layout listed when it last ran.
+func (a *asks) commandsOf(layout string) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return slices.Clone(a.commands[layout])
+}
+
 // SetFrontmost names the function that reports the window in front, by number.
 func (e *Engine) SetFrontmost(front func() uint32) {
 	e.mu.Lock()
