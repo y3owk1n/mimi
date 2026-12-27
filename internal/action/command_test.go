@@ -130,42 +130,6 @@ func TestNewFocusWindowCommand_RejectsMoreThanOneDirection(t *testing.T) {
 	}
 }
 
-// TestWithFocusWord pins what focus_window's word does. An empty word cycles,
-// because a hotkey may pass one, and an unknown word is refused rather than
-// ignored.
-func TestWithFocusWord(t *testing.T) {
-	t.Parallel()
-
-	cases := []struct {
-		word string
-		want action.FocusWindowArgs
-		ok   bool
-	}{
-		{"", action.FocusWindowArgs{}, true},
-		{nextKeyword, action.FocusWindowArgs{}, true},
-		{"prev", action.FocusWindowArgs{Backward: true}, true},
-		{directionLeft, action.FocusWindowArgs{Direction: directionLeft}, true},
-		{"lfet", action.FocusWindowArgs{}, false},
-	}
-
-	for _, test := range cases {
-		got, err := action.WithFocusWord(
-			action.Command{Name: action.NameFocusWindow},
-			[]string{test.word},
-		)
-		if (err == nil) != test.ok || got.FocusWindow != test.want {
-			t.Errorf("WithFocusWord(%q) = %+v, %v", test.word, got.FocusWindow, err)
-		}
-	}
-
-	right := action.Command{FocusWindow: action.FocusWindowArgs{Direction: directionRight}}
-
-	_, err := action.WithFocusWord(right, []string{directionLeft})
-	if err == nil {
-		t.Error("WithFocusWord(left) accepted a command that already goes right")
-	}
-}
-
 // TestExecuteCommand_FocusWindowByNumberLandsOnTheWindowNamed pins the one way
 // to focus a window without saying where it is: the number names it, and
 // neither the focused window nor the cycling order has any part in it.

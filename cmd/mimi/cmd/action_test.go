@@ -41,6 +41,9 @@ const (
 
 	// widthFlag is the size flag the malformed-argument cases reach for.
 	widthFlag = "--width"
+
+	// nextWord goes to the next space, display or window.
+	nextWord = "next"
 )
 
 // resizeFlags parses args against a fresh resize_window flag set and returns
@@ -799,7 +802,7 @@ func TestSpaceArgValidation_RejectsBeforeRunE(t *testing.T) {
 func TestSpaceArgValidation_AcceptsEveryFormOfASpaceArgument(t *testing.T) {
 	t.Parallel()
 
-	accepted := []string{"1", "42", "next", "prev", "previous", "recent", " 2 "}
+	accepted := []string{"1", "42", nextWord, "prev", "previous", "recent", " 2 "}
 	validators := spaceArgValidators()
 
 	for _, arg := range accepted {
@@ -862,7 +865,7 @@ func TestWindowActions_NumberReachesTheCommand(t *testing.T) {
 	cases := [][]string{
 		{string(action.NameResizeWindow), "--width", "400"},
 		{string(action.NameMoveWindowToSpace), "2"},
-		{string(action.NameMoveWindowToDisplay), "next"},
+		{string(action.NameMoveWindowToDisplay), nextWord},
 	}
 
 	for _, argv := range cases {
@@ -885,5 +888,64 @@ func TestWindowActions_NumberReachesTheCommand(t *testing.T) {
 					req.Command.Name, req.Command.Window.Number, argv[0])
 			}
 		})
+	}
+}
+
+// TestFocusWindow_WordReachesTheCommand pins what focus_window's word sends. An
+// empty word cycles, because a hotkey may pass one.
+func TestFocusWindow_WordReachesTheCommand(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		word string
+		want action.FocusWindowArgs
+	}{
+		{"", action.FocusWindowArgs{}},
+		{nextWord, action.FocusWindowArgs{}},
+		{"prev", action.FocusWindowArgs{Backward: true}},
+		{"up", action.FocusWindowArgs{Direction: "up"}},
+	}
+
+	for _, test := range cases {
+		t.Run("word "+test.word, func(t *testing.T) {
+			t.Parallel()
+
+			socket := filepath.Join(shortSocketDir(t), "mimi.sock")
+			requests := recordingDaemon(t, socket)
+
+			argv := []string{focusWindowCommandName, test.word}
+
+			_, err := runCommand(t, actionArgv(configWithSocket(t, socket), argv)...)
+			if err != nil {
+				t.Fatalf("focus_window %q error = %v", test.word, err)
+			}
+
+			got := (<-requests).Command.FocusWindow
+			if got != test.want {
+				t.Fatalf("focus_window %q sent %+v, want %+v", test.word, got, test.want)
+			}
+		})
+	}
+}
+
+// TestFocusWindow_RefusesAWordItCannotFollow pins that an unknown word, or one
+// that disagrees with a flag, is an error and is not ignored.
+func TestFocusWindow_RefusesAWordItCannotFollow(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{{"lfet"}, {"down", "--up"}} {
+		socket := filepath.Join(shortSocketDir(t), "mimi.sock")
+		requests := recordingDaemon(t, socket)
+
+		argv := append([]string{focusWindowCommandName}, args...)
+
+		_, err := runCommand(t, actionArgv(configWithSocket(t, socket), argv)...)
+		if err == nil {
+			t.Errorf("focus_window %v was accepted", args)
+		}
+
+		if len(requests) != 0 {
+			t.Errorf("focus_window %v still sent a command", args)
+		}
 	}
 }
