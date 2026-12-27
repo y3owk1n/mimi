@@ -958,3 +958,17 @@ func TestFocusWindow_RefusesAWordItCannotFollow(t *testing.T) {
 		}
 	}
 }
+
+// TestResizeWindow_NeedsToKnowHow pins that the command with no preset and no
+// flag fails before it reaches a window, also when --number names one.
+func TestResizeWindow_NeedsToKnowHow(t *testing.T) {
+	for _, args := range [][]string{
+		{actionCommandName, "resize_window"},
+		{actionCommandName, "resize_window", "--number", "4294967295"},
+	} {
+		_, err := runCommand(t, args...)
+		if err == nil || !strings.Contains(err.Error(), "needs a preset") {
+			t.Errorf("%v = %v, want it to ask for a preset or a flag", args, err)
+		}
+	}
+}
