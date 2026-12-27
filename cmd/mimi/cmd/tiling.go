@@ -28,19 +28,6 @@ mimi ships no layout. The daemon runs the program you name on window events,
 giving it the windows and displays as JSON on stdin and applying the frames it
 prints. mimi tiling init gives you some to start from.
 
-Available subcommands:
-  init      copy the example layouts, for you to use and change
-  preview   run the layout once against the desktop and print what it would apply
-  relayout  run the layout once and apply it
-  cmd       send a named command to the layout, for it to give meaning to
-  windows   say which windows are tiled, floating or stacked
-  state     print the state the running daemon is holding for each space
-  reset     forget that state, so the next pass starts the layout over
-  pause     leave every window where it is, and place none
-  resume    end a pause and lay the windows out again
-  toggle    pause, or resume when paused
-  tab       show, move or close tabs of the stack the window in front is in
-
 Examples:
   mimi tiling init
   mimi tiling preview
@@ -81,6 +68,10 @@ It does nothing when tiling is not paused.`))
 		"Pause tiling, or resume it when paused",
 		`Pause tiling, or resume it when it is paused, so one hotkey does both.`))
 	cmd.AddCommand(buildTilingTabCommand(state))
+
+	listUnder(cmd, "Every day", "cmd", "tab", "toggle", "pause", "resume", "relayout")
+	listUnder(cmd, "Set up a layout", "init", "preview")
+	listUnder(cmd, "Find out what is wrong", "windows", "state", "reset")
 
 	return cmd
 }

@@ -22,7 +22,7 @@ import (
 func newDoctorCmd(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "doctor",
-		Short: "Check the install for what stops mimi working",
+		Short: "Find what stops mimi from working, and how to fix it",
 		Long: `Run the checks docs/TROUBLESHOOTING.md walks through, one line each:
 the config parses, Accessibility is granted, the daemon is running and its
 socket is where the CLI looks, the daemon is the same build as this CLI,

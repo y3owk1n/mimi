@@ -28,19 +28,8 @@ var defaultService = service.New()
 func newServicesCmd(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "services",
-		Short: "Manage the Mimi system service (macOS launchd)",
-		Long: `Manage the Mimi system service for automatic startup on login.
-
-On macOS, this manages a launchd plist so Mimi starts automatically
-when you log in. Available on macOS only.
-
-Subcommands:
-  install     Install and load the system service
-  uninstall   Unload and remove the system service
-  start       Start the system service
-  stop        Stop the system service
-  restart     Restart the system service
-  status      Check whether the service is loaded, and whether it is running`,
+		Short: "Start the daemon at login",
+		Long:  `Start the daemon at login, and again if it ends, as a launchd service.`,
 	}
 
 	answerGroup(cmd, "")

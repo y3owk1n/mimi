@@ -24,15 +24,6 @@ Queries only read. They never move focus, a window, or a space. A running
 daemon answers them, which is faster. Without a daemon, this process reads the
 desktop itself.
 
-Available subcommands:
-  space     the active Mission Control space and how many there are
-  spaces    every Mission Control space, with its display and windows
-  window    the frontmost window, in the same JSON shape as a windows entry
-  windows   every focusable window on the active space, with its frame
-  minimized every window in the Dock, with its owner and title
-  displays  every connected display, with its frames
-  margins   the system tiled-window margins setting resize_window honors
-
 Examples:
   mimi query space
   mimi query spaces | jq '.spaces[] | select(.visible) | .index'

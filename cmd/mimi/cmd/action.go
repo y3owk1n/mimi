@@ -13,16 +13,9 @@ import (
 func newActionCmd(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "action",
-		Short: "Perform window and space utility actions",
-		Long: `Perform immediate window and space utility actions.
-
-Available subcommands:
-  Window control:   focus_window, move_window, maximize_window, float_window,
-                    resize_window, close_window, minimize_window,
-                    unminimize_window, fullscreen_window, apply_frames
-  Application:      focus_app
-  Space control:    space, move_window_to_space
-  Display control:  focus_display, move_window_to_display
+		Short: "Focus, move and resize windows, and switch spaces",
+		Long: `Focus, move and resize windows, and switch spaces and displays, once and now.
+A hotkey tool such as skhd runs these.
 
 Examples:
   mimi action focus_window
@@ -118,6 +111,14 @@ Examples:
   mimi action fullscreen_window --number 4242`))
 	cmd.AddCommand(buildApplyFramesCommand(state))
 
+	listUnder(cmd, "Focus", "focus_window", "focus_app", "focus_display")
+	listUnder(cmd, "Place a window",
+		"move_window", "resize_window", "maximize_window", "float_window", "apply_frames")
+	listUnder(cmd, "Close, minimize and full screen",
+		"close_window", "minimize_window", "unminimize_window", "fullscreen_window")
+	listUnder(cmd, "Spaces and displays",
+		"space", "move_window_to_space", "move_window_to_display")
+
 	return cmd
 }
 
@@ -139,7 +140,7 @@ func buildFocusWindowCommand(state *cliState) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "focus_window [left|right|up|down|next|prev|recent]",
-		Short: "Cycle or navigate focus through windows on the active space",
+		Short: "Focus the next window, or the nearest one on a side",
 		Long: `Cycle keyboard focus through all focusable windows on the current space,
 or move focus to the nearest window on one side.
 
@@ -330,7 +331,7 @@ func windowArgsFromFlags(cobraCmd *cobra.Command) action.WindowArgs {
 func buildSpaceCommand(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "space <number|next|prev|recent>",
-		Short: "Focus a Mission Control space by index, cycle next/prev, or go back to the recent one",
+		Short: "Switch to a space by number, next, prev or recent",
 		Long: `Focus a Mission Control space by its 1-based index, cycle to the next or
 previous space, or go back to the most recent one.
 
@@ -410,7 +411,7 @@ func buildMoveWindowToSpaceCommand(state *cliState) *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "move_window_to_space <number|next|prev|recent>",
-		Short: "Move current focused window to a Mission Control space by index, next/prev, or the recent one",
+		Short: "Move the window in front to a space by number, next, prev or recent",
 		Long: `Move the currently focused window to a Mission Control space by its 1-based
 index, cycle to the next or previous space, or send it to the most recent one.
 
@@ -486,7 +487,7 @@ Examples:
 func buildMoveWindowToDisplayCommand(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "move_window_to_display <number|next|prev>",
-		Short: "Move the frontmost window to another display by index or cycle next/prev",
+		Short: "Move the window in front to a display by number, next or prev",
 		Long: `Move the frontmost window to a display by its 1-based index, or cycle to the
 next or previous display.
 
@@ -531,7 +532,7 @@ Examples:
 func buildFocusDisplayCommand(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "focus_display <number|next|prev>",
-		Short: "Focus a display by index or cycle next/prev",
+		Short: "Focus a display by number, next or prev",
 		Long: `Make a display the active one, and focus the window in front on it.
 
 Displays are counted left to right, then top to bottom, as
@@ -560,7 +561,7 @@ Examples:
 func buildResizeWindowCommand(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "resize_window [preset]",
-		Short: "Resize and reposition the frontmost window",
+		Short: "Resize the window in front, or move it to a half or a quarter",
 		Long: `Resize and reposition the frontmost window using presets or custom flags.
 
 Presets provide quick tiling:

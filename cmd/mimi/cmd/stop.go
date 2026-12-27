@@ -13,7 +13,7 @@ import (
 func newStopCmd(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "stop",
-		Short: "Stop the running mimi daemon",
+		Short: "Stop the daemon",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			pidPath, _ := state.runtimePaths()
 

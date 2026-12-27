@@ -13,7 +13,7 @@ import (
 func newStartCmd(state *cliState) *cobra.Command {
 	return &cobra.Command{
 		Use:   "start",
-		Short: "Start the mimi hook daemon for window and space events",
+		Short: "Run the daemon, which does tiling, hooks, borders and the menu bar",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			// First, before this process writes a single byte to stdout or
 			// stderr. When launchd started the daemon, those two are the

@@ -18,7 +18,7 @@ import (
 func newStatusCmd(state *cliState) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Show daemon and permission status",
+		Short: "Show whether the daemon runs, and what is on",
 		Long: `Show whether the daemon is running, whether this CLI holds Accessibility,
 and whether the IPC socket is there. When a daemon answers, the command also
 shows which build it is, what its config turns on, whether it holds
