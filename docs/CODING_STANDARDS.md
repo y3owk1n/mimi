@@ -63,7 +63,7 @@ mimi/
 │   ├── paths/          # Path helpers
 │   ├── permissions/    # Accessibility permission checks (CGO)
 │   ├── service/        # launchd service management
-│   ├── stackbar/       # Stacked-window cards
+│   ├── stackbar/       # Tab bar over stacked windows
 │   ├── systray/        # Menu bar UI (CGO)
 │   └── tiling/         # Tiling engine and layout programs
 ├── configs/            # Embedded default config

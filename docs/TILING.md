@@ -140,7 +140,8 @@ The `[tiling]` keys are `enabled`, `layout`, `layout_mode`, `debounce_ms`,
 `timeout_secs`, `command_timeout_secs`, `relayout_on_drag`, and `gap`. The
 section also has a `[tiling.animation]` table with `enabled`, `duration_ms`,
 and `easing`, a `[tiling.dropzone]` table that shows where a drag would land,
-and a `[tiling.stackbar]` table that draws the windows a layout stacked.
+and a `[tiling.stackbar]` table that draws a tab bar over the windows a layout
+stacked.
 Every key is reloadable. The reference is in
 [CONFIGURATION.md](CONFIGURATION.md#tiling).
 
@@ -197,10 +198,12 @@ failure in a row. The shipped layouts handle both modes through `serve()` in
 | Field | Meaning |
 | --- | --- |
 | `version` | Moves only when a field is renamed, removed, or changes meaning. Adding a field does not move it. |
-| `event.kind` | Why you were run. A hook name (`window_created`, `window_closed`, `window_focus`, `window_minimize`, `window_unminimize`, `app_activate`, `app_hide`, `app_unhide`, `app_quit`, `workspace_changed`, `display_changed`), `_ax_attached`, `startup`, `reload`, `preview`, `relayout`, `command`, `window_move`, or `window_resize`. |
+| `event.kind` | Why you were run. A hook name (`window_created`, `window_closed`, `window_focus`, `window_minimize`, `window_unminimize`, `app_activate`, `app_hide`, `app_unhide`, `app_quit`, `workspace_changed`, `display_changed`), `_ax_attached`, `startup`, `reload`, `preview`, `relayout`, `command`, `window_move`, `window_resize`, or `tab_move`. |
 | `event.app`, `event.bundleId`, `event.pid` | The application behind a hook event, when there is one. Absent otherwise. |
 | `event.name`, `event.args` | For a `command`: what the user typed after `mimi tiling cmd`. `args` is absent when the user typed none. |
-| `event.windows` | For a `window_move` or `window_resize`: the numbers of the windows the user dragged. |
+| `event.windows` | For a `window_move`, `window_resize` or `tab_move`: the numbers of the windows the user dragged. |
+| `event.tab` | `true` on a `window_move` when the user dragged the window by its tab, out of its stack. |
+| `event.into`, `event.index` | For a `tab_move`: a window of the stack the tab was dropped on, and the tab's place among that stack's other windows. |
 | `display` | The display this run is for. Fill its `visible`, never its `frame`. `visible` is what is left after the menu bar and the Dock. |
 | `space` | The 1-based Mission Control space in front on that display. |
 | `gap` | Points to leave between windows and at the display's edges, resolved by mimi: `tiling.gap` when set, else the macOS tiled-window margin, else 0. |
@@ -244,7 +247,7 @@ numbers compare correctly but need not start at 0 or run without gaps.
 | `focus` | Optional. A window number to give keyboard focus, before the frames move. Use it to move focus along a layout's own structure where spatial `focus_window` cannot, such as a strip's parked columns. |
 | `unmanaged` | Optional. The windows this run was given that you are leaving alone, by number, such as the ones you float. mimi then leaves them alone too, so dragging one raises no pass and shows no drop zone, unless a modifier key is held. A window stays unmanaged until a later run for the same display leaves it out of this list. |
 | `target` | Optional, for a `window_move` or `window_resize`. The window the drop acts on other than the dragged one, as `{"window": n, "action": "swap"}`. `action` is your own word. With `[tiling.dropzone]` enabled, mimi marks that window while the button is down, in the zone's target colours, so the user sees which window a drop would swap with or join before letting go. A pass ignores it. |
-| `stacks` | Optional. The sets of windows you put in one place, as `[{"windows": [n, ...], "active": n}]`. With `[tiling.stackbar]` enabled, mimi draws the ones behind `active` as a deck of cards and takes the room for them out of the window in front. Every member needs its own frame in `frames`. mimi drops a stack that names a window without a frame, or names fewer than two windows, and the frames still apply. |
+| `stacks` | Optional. The sets of windows you put in one place, as `[{"windows": [n, ...], "active": n}]`. With `[tiling.stackbar]` enabled, mimi draws a tab bar with a tab for each window and `active` marked, and takes the bar's height off the top of every window in the stack. Every member needs its own frame in `frames`. mimi drops a stack that names fewer than two windows, or whose windows do not all have the same frame, and the frames still apply. A temporary maximise of one of them does that. |
 | `before` | Optional. Command lines mimi runs through `settings.hook_shell` before the focus and the frames, all at once. mimi waits for every one and kills one past `tiling.command_timeout_secs`. A failure logs a warning and the frames still apply. See [Running commands around the frames](#running-commands-around-the-frames). |
 | `after` | Optional. Command lines mimi runs through `settings.hook_shell` once the frames have been applied, and once the animation has ended when one runs. They run in order, detached. mimi kills one past `tiling.command_timeout_secs`, drops their output, and logs a failure as a warning. Use it to act on the frames the layout returned, since a hook runs before they are applied. See [Running commands around the frames](#running-commands-around-the-frames). |
 
@@ -572,14 +575,27 @@ To add it to your own layout, call `maximised(inp, state, frames, area)` from
 
 Give two windows the same frame and only one of them is seen. Every layout
 can already do this. The `stacks` key tells mimi that the shared frame is a
-stack on purpose, so it draws the windows behind as a deck of cards. Without
-that, a column of four windows looks exactly like a column of one.
+stack on purpose, so it draws a tab bar over it. Without the bar, a column of
+four windows looks like a column of one.
 
-The windows before the one in front in the stack show above it, and the ones
-after it show below. Each card is a little narrower than the one in front of
-it. The position of the front window between the cards matches its position
-in the stack, so moving focus through a stack moves that window from one end
-of the frame to the other.
+The bar has a tab with the icon and title of every window in the stack, in the
+order the layout names them, and marks the one in front. The titles dim while no
+window in the stack has focus. The bar works as a window's own tab bar does:
+
+- Click a tab to focus its window.
+- Point at a tab to see its close button and its full title. When you close the
+  tab in front, mimi focuses the one beside it. When a window stays open, say to
+  ask whether to save, mimi brings it to the front.
+- Drag a tab along the bar to reorder it, onto another stack's bar to move it
+  there, or off the bar to take it out. With `[tiling.dropzone]` on, the zone
+  shows where it would land. Escape cancels.
+- Right-click a tab to close it, close the others, move it out of the stack, or
+  minimize it.
+- Drag a file onto a tab and wait a moment to open it.
+
+Your layout decides what a dragged tab does. `strip.py`, `bsp.py` and
+`stacked.py` handle all of it. `monocle.py` only reorders, since it has one
+place for every window. See [Event](LAYOUT_CONTRACT.md#event) for what your own layout receives.
 
 ```toml
 [tiling.stackbar]
@@ -594,26 +610,28 @@ unless mimi runs with the scripting addition, which needs SIP disabled. A
 layout therefore moves between the windows in a stack with the `focus` key,
 as it moves focus anywhere else.
 
-`active` is the member you mean to be seen, which is the card the deck opens
-at. It records what the layout intends rather than what the desktop shows,
-and the two can differ. Cmd-Tab puts a buried member in front without telling
-your layout. The next input says which window really is in front, through
-`focused` and each window's `order`, so a layout that cares can reconcile.
-`rules.py` does that in `shown()`, which every shipped layout that names
-stacks uses.
+`active` is the window you want seen, and the bar marks its tab. The desktop
+can show another one. Cmd-Tab puts a buried member in front without telling your
+layout. The next input says which window really is in front, through `focused`
+and each window's `order`, so a layout that cares can reconcile. `rules.py`
+does that in `shown()`, which every shipped layout that names stacks uses.
 
-mimi draws the deck inside the frame you set aside, never around it. It takes
-the room it needs out of the window in front, so a stack uses no more space
-than one window and never covers a neighbour. The cards take at most a
-quarter of the frame's height and width, so a small area shows fewer cards
-than a deep stack holds.
+mimi draws the bar inside the frame you set aside, never around it. It takes
+the bar's height off the top of every window in the stack, so a stack uses no
+more space than one window and never covers a neighbour. The height is the same
+whichever window is in front, so switching moves no window. A stack less than
+four bars tall gets no bar.
+
+Your layout never has to allow for the bar. A stacked window's `frame` in the
+input, and the height in its `minSize`, include the room mimi took, so the
+window is where you put it.
 
 Four shipped layouts name stacks. `stacked.py` is the clearest example. It
 lays out equal columns where a column holds one window or several, and answers
 `stack`, `unstack`, `next`, `prev`, and `focus <left|right>`. `strip.py`
 answers `togglestack`, which puts the focused column's rows in one place, the
 way niri tabs a column. `monocle.py` names every window as one stack, since
-all its windows already share one frame, so the deck shows how many are on
+all its windows already share one frame, so the bar shows which ones are on
 the display. `bsp.py` lets a leaf of its tree hold several windows, as yabai
 stacks, and answers `stack <dir>`, `unstack`, `next`, and `prev`.
 

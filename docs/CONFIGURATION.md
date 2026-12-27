@@ -390,40 +390,31 @@ enabled, and every key is reloadable.
 ```toml
 [tiling.stackbar]
 enabled = true
-step = 10
-taper = 6
-radius = -1
-color = "#b0636366"
-far_color = "#30636366"
+height = 32
 ```
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `enabled` | `false` | Draw the stacks a layout names |
-| `step` | `10` | How much of each window behind shows above the one in front, in points, up to 40 |
-| `taper` | `6` | How much narrower each window behind is drawn, on either side, in points, up to 40. `0` draws every card as wide as the window |
-| `radius` | `-1` | The corner radius of the cards, in points. `-1` follows each window's own corner. Before macOS 26 it uses 10. `0` is square. Cards behind a window with a mimi border follow the border's corners instead |
-| `color` | `#b0636366` | The card nearest the window in front |
-| `far_color` | `#30636366` | The furthest card, so a deep stack fades away |
+| `enabled` | `false` | Draw a tab bar over the stacks a layout names |
+| `height` | `32` | The room the bar takes, in points, from 24 to 60. It includes the space between the bar and the window |
 
 A layout can put several windows in one frame, so that only the one with
 keyboard focus is visible. Nothing on screen shows that the others are there,
-so this setting draws them as a deck of cards. The windows before the one in
-front show above it and the ones after it show below. Each is a little
-narrower than the one in front of it, so the position of the front window
-within the deck is its position in the stack.
+so this setting draws a tab bar over them. Each window in the stack has a tab
+with its icon and title, and the one in front is marked. Click a tab to focus
+its window, drag it to reorder it or take it out, and right-click it for a menu.
+A tab too narrow for its title shows the icon alone. Point at it to see the
+title.
 
-The deck stays inside the frame the layout set aside. mimi takes the room it
-needs out of the window in front, so a stack uses no more space than one
-window and never covers a neighbour. The cards take at most a quarter of the
-frame, so a small frame shows fewer cards than a deep stack holds.
+The bar stays inside the frame the layout set aside. mimi takes its height off
+the top of every window in the stack, so switching between them moves none of
+them. A stack less than four bars tall gets no bar.
 
 mimi draws only the stacks a layout names in its output's `stacks` key. A
 layout that names none draws nothing. `examples/tiling/stacked.py`,
 `strip.py`, `bsp.py` and `monocle.py` all name stacks, and
-[TILING.md](TILING.md) has the contract. Colours are `#rrggbb` or
-`#aarrggbb`, alpha first. Stacks need Accessibility and tiling enabled, like
-the drop zone, and every key is reloadable.
+[TILING.md](TILING.md) has the contract. The bar needs Accessibility and
+tiling enabled, like the drop zone, and both keys are reloadable.
 
 ---
 
@@ -500,8 +491,8 @@ alpha channel draws a translucent border.
 
 Every colour in the config can be the accent colour from System Settings.
 Write `accent` in place of `rrggbb`. `accent` is the solid colour, and
-`#30accent` has an alpha of `30`. mimi repaints the borders and the stack cards
-when you change the accent colour.
+`#30accent` has an alpha of `30`. mimi repaints the borders when you
+change the accent colour.
 
 With `hide_when_single = true`, a window that is the only one on its space
 gets no border. The border appears when a second window opens on the space
@@ -534,8 +525,8 @@ With `focus_follows_mouse = true`, the daemon watches the pointer and gives
 keyboard focus to the window it rests on for 40 milliseconds, through the
 same path `mimi action focus_window --number` takes. A pass across a window
 on the way somewhere else focuses nothing. The pointer resting over the
-desktop, a menu, a popover, or a border mimi draws changes nothing, and
-nothing changes while a mouse button is down. The window under the pointer
+desktop, a menu, a popover, or a border or tab bar mimi draws changes nothing,
+and nothing changes while a mouse button is down. The window under the pointer
 is read from the window server, so it is the one you see, whatever
 application owns it.
 

@@ -52,11 +52,6 @@ void MimiBordersSync(int refocus);
 /// MimiBordersSetStyle.
 void MimiBordersClear(void);
 
-/// Describe the border drawn under window number, for drawing a copy of it
-/// elsewhere: how wide, the corner radius it follows, and its colour. Returns
-/// 0 when the window has none. Main thread only.
-int MimiBorderRing(uint32_t number, double *width, double *radius, MimiColor *color);
-
 /// A ring path width wide for a window of size whose corners are rounded by
 /// radius, with its origin at zero. Outside, the rect is the window's grown
 /// by width on every side, rounded by radius plus width, with the window's

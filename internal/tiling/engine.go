@@ -125,10 +125,16 @@ type Engine struct {
 	// back on the next input.
 	stacks map[uint32][]PlacedStack
 	// stacker is what draws the stacks a layout named. It is asked how much
-	// of a frame the cards behind need before the frames are written, and
-	// told what to draw after. nil draws nothing and reserves nothing,
+	// of a frame the drawing needs before the frames are written, and
+	// told what to draw as they are. nil draws nothing and reserves nothing,
 	// which is the CLI's engine and any build with the mark switched off.
 	stacker Stacker
+	// taken is the height taken off the top of each stacked window for the
+	// drawing, by number. Like unmanaged, it keeps an entry for a window that
+	// has closed.
+	taken map[uint32]float64
+	// held is the tab being dragged outside every bar, or nil.
+	held atomic.Pointer[heldTab]
 	// seen is every window the last pass laid out, by number, nil before the
 	// first, so the engine can tell a window that took another's place from a
 	// new one.
@@ -224,6 +230,7 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 		programs:    map[string]Layout{},
 		visible:     map[int]action.Frame{},
 		stacks:      map[uint32][]PlacedStack{},
+		taken:       map[uint32]float64{},
 		writtenAt:   map[string]uint64{},
 		pending:     map[string]bool{},
 		applied:     map[uint32]action.Frame{},
@@ -261,6 +268,7 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	defer e.mu.Unlock()
 
 	wasEnabled, hadLayouts, hadConfig := e.enabled.Load(), layoutSignature(e.layouts), e.configured
+	hadBar := e.layouts.Stackbar
 
 	e.enabled.Store(cfg.Enabled)
 	e.layouts = cfg
@@ -336,7 +344,10 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 		e.logger.Info("disabled")
 	}
 
-	if !cfg.Enabled || (wasEnabled && hadLayouts == layoutSignature(cfg)) {
+	// The tab bar's height comes off the windows, so a change to it lays them
+	// out again.
+	if !cfg.Enabled ||
+		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar) {
 		return
 	}
 
@@ -781,10 +792,17 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		e.keepStacks(input, out.Frames, out.Stacks)
 	}
 
-	e.reserveForStacks(frames)
-	e.tellStacks()
+	frames = append(frames, droppedLoose(event, inputs, outputs)...)
+	e.reserveForStacks(inputs, frames)
+
+	focused := focus
+	if focused == 0 {
+		focused = focusedIn(inputs)
+	}
 
 	if len(frames) == 0 && focus == 0 && len(before) == 0 && len(after) == 0 {
+		e.tellStacks(focused)
+
 		e.logger.Debugw(
 			"pass applied nothing",
 			"kind", event.Kind,
@@ -806,8 +824,9 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	}
 
 	// A window the user just dragged is placed where the layout puts it at
-	// once rather than animated there.
-	if e.animation != nil {
+	// once rather than animated there. One dragged by its tab is still where
+	// it was.
+	if e.animation != nil && event.at == nil {
 		for index := range frames {
 			if slices.Contains(event.Windows, frames[index].Number) {
 				frames[index].Animate = new(bool)
@@ -826,6 +845,10 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 			e.logger.Debugw("pass could not focus", "window", focus, "err", focusErr)
 		}
 	}
+
+	// The bars start moving with the windows, and are ordered beside the window
+	// just focused.
+	e.tellStacks(focused)
 
 	applyStart := time.Now()
 

@@ -103,7 +103,21 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 		}
 	}
 
+	e.giveBackTaken(inputs)
+
 	return inputs, nil
+}
+
+// focusedIn is the window with keyboard focus in the inputs, or 0 when the
+// layout was not given it.
+func focusedIn(inputs []Input) uint32 {
+	for _, input := range inputs {
+		if input.Focused >= 0 {
+			return input.Windows[input.Focused].Number
+		}
+	}
+
+	return 0
 }
 
 // expectWindow makes the next read ask the application with pid for its
@@ -215,6 +229,11 @@ func (e *Engine) renameLocked(was, now uint32) {
 	if frame, ok := e.applied[was]; ok {
 		delete(e.applied, was)
 		e.applied[now] = frame
+	}
+
+	if height, ok := e.taken[was]; ok {
+		delete(e.taken, was)
+		e.taken[now] = height
 	}
 
 	for _, stacks := range e.stacks {
@@ -388,13 +407,17 @@ func (e *Engine) inputsLocked(event Event) ([]Input, error) {
 		return nil, err
 	}
 
-	return e.buildInputsLocked(event, read), nil
+	inputs := e.buildInputsLocked(event, read)
+	e.giveBackTaken(inputs)
+
+	return inputs, nil
 }
 
 // buildInputsLocked is one input per display with windows, from read. The
 // caller holds the lock.
 func (e *Engine) buildInputsLocked(event Event, read desktopRead) []Input {
 	displays, spaces, fullScreen, margins, windows := read.displays, read.spaces, read.fullScreen, read.margins, read.windows
+	windows.Windows = e.carriedLocked(event, read)
 
 	focused := uint32(0)
 	if windows.Focused >= 0 && windows.Focused < len(windows.Windows) {

@@ -3,8 +3,8 @@
 
 Windows are laid out in equal columns left to right. A column holds one
 window or several, and windows in the same column share one frame, so only
-the one with keyboard focus is seen. mimi draws the others as cards behind
-it, so a column of four does not look like a column of one.
+the one with keyboard focus is seen. mimi draws a tab bar over
+them, so a column of four does not look like a column of one.
 
   mimi tiling cmd stack          put the focused window into the column to
                                  its left, or the one to its right when it
@@ -16,6 +16,9 @@ it, so a column of four does not look like a column of one.
                                  focus the column that way, landing on the
                                  window it was last on
   mimi tiling cmd togglemax      the temporary maximise every layout answers
+
+Dragging a tab moves its window along its column, to another column, or out
+into a column of its own.
 
 There is no z-order here on purpose. macOS gives no way to raise one
 application's window above another's without also focusing it, so the window
@@ -91,7 +94,30 @@ def main(inp):
 
     focus = None
 
-    if command(inp, "stack") is not None and at is not None and len(columns) > 1:
+    event = inp["event"]
+    dragged = event["kind"] == "tab_move" or event.get("tab")
+    # mimi sends the event for every display. Only one of them has the window.
+    if dragged and event["windows"][0] in numbers:
+        # The user dragged a tab. Dropped among tabs, it takes that place.
+        # Dropped on another column, it joins that one. Dropped on its own, it
+        # gets a new column on that side.
+        number = event["windows"][0]
+        mine, _ = find(columns, number)
+        if event["kind"] == "tab_move":
+            into, _ = find(columns, event["into"])
+            columns[mine].remove(number)
+            columns[into].insert(event["index"], number)
+        else:
+            frame = next(w["frame"] for w in inp["windows"] if w["number"] == number)
+            places = (frame["x"] + frame["width"] / 2 - box["x"]) / (box["width"] + GAP) * len(columns)
+            into = max(0, min(int(places), len(columns) - 1))
+            columns[mine].remove(number)
+            if into != mine:
+                columns[into].append(number)
+            else:
+                columns.insert(mine + (places - into >= 0.5), [number])
+        columns = [column for column in columns if column]
+    elif command(inp, "stack") is not None and at is not None and len(columns) > 1:
         into = at - 1 if at > 0 else 1
         columns[into].append(focused)
         columns[at].remove(focused)

@@ -1,6 +1,7 @@
 #import "dropzone.h"
 
 #import "mimi.h"
+#import "overlay.h"
 
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
@@ -30,12 +31,6 @@ static const NSTimeInterval kMimiDropzoneSlide = 0.2;
 
 // The corner radius when the window's own cannot be read.
 static const double kMimiDropzoneFallbackRadius = 12;
-
-static NSRect mimiDropzoneCocoaRect(CGRect rect) {
-	double primaryHeight = CGDisplayBounds(CGMainDisplayID()).size.height;
-	return NSMakeRect(
-	    rect.origin.x, primaryHeight - rect.origin.y - rect.size.height, rect.size.width, rect.size.height);
-}
 
 static NSWindow *mimiDropzoneWindow(void) {
 	if (gZone) {
@@ -89,7 +84,7 @@ static double mimiDropzoneRadius(const MimiDropzoneStyle *style) {
 // mimiDropzoneLocal is a frame in the zone window's own coordinates.
 static CGRect mimiDropzoneLocal(CGRect frame) {
 	NSPoint origin = gZone.frame.origin;
-	return CGRectOffset(mimiDropzoneCocoaRect(frame), -origin.x, -origin.y);
+	return CGRectOffset(MimiCocoaRect(frame), -origin.x, -origin.y);
 }
 
 // mimiDropzoneStyleLayer gives a layer the frame and look of one mark,
@@ -112,27 +107,12 @@ static void mimiDropzoneStyleLayer(
 	[CATransaction commit];
 }
 
-// mimiDropzoneMask is a rounded rectangle that stretches to any size, since
-// a blur of what is behind the window ignores the corners of its layer.
-static NSImage *mimiDropzoneMask(double radius) {
-	double side = 2 * radius + 1;
-	NSImage *mask = [NSImage imageWithSize:NSMakeSize(side, side)
-	                               flipped:NO
-	                        drawingHandler:^BOOL(NSRect rect) {
-		                        [[NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius] fill];
-		                        return YES;
-	                        }];
-	mask.capInsets = NSEdgeInsetsMake(radius, radius, radius, radius);
-	mask.resizingMode = NSImageResizingModeStretch;
-	return mask;
-}
-
 // mimiDropzoneMoveBlur puts the blur under the zone, moving as the zone does.
 static void mimiDropzoneMoveBlur(const MimiDropzoneStyle *style, double radius, CGRect frame, BOOL slide) {
 	static double masked = -1;
 	gBlur.hidden = !style->blur || [NSWorkspace sharedWorkspace].accessibilityDisplayShouldReduceTransparency;
 	if (radius != masked) {
-		gBlur.maskImage = mimiDropzoneMask(radius);
+		gBlur.maskImage = MimiRoundedMask(radius);
 		masked = radius;
 	}
 	CGRect local = mimiDropzoneLocal(frame);
@@ -166,8 +146,8 @@ void MimiDropzoneShow(const MimiDropzoneStyle *style, double x, double y, double
 		CGGetDisplaysWithPoint(CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame)), 1, &display, &count);
 		CGRect bounds = CGDisplayBounds(display);
 		BOOL shown = gUp;
-		if (!shown || !NSEqualRects(zone.frame, mimiDropzoneCocoaRect(bounds))) {
-			[zone setFrame:mimiDropzoneCocoaRect(bounds) display:NO];
+		if (!shown || !NSEqualRects(zone.frame, MimiCocoaRect(bounds))) {
+			[zone setFrame:MimiCocoaRect(bounds) display:NO];
 		}
 		// The zone jumps to the first frame and slides to the ones after,
 		// unless Reduce Motion is on.

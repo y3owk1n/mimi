@@ -1,10 +1,12 @@
 package daemon
 
 import (
+	"context"
 	"path/filepath"
 
 	"go.uber.org/zap"
 
+	"github.com/y3owk1n/mimi/internal/action"
 	"github.com/y3owk1n/mimi/internal/border"
 	"github.com/y3owk1n/mimi/internal/config"
 	"github.com/y3owk1n/mimi/internal/dropzone"
@@ -48,24 +50,80 @@ func newEngines(
 	tiler.SetMissionControl(native.MissionControlActive)
 	tiler.SetReduceMotion(native.ReduceMotion)
 
-	// The tiling engine tells the bars which stacks a pass ended with, so
-	// they have no bus subscription.
-	bars := stackbar.New(stackbar.NativeDrawer(), logger.Named("stackbar"))
+	zone := dropzone.New(
+		tiler,
+		dropzone.NativeDrawer(),
+		dropzone.NativeMouse(),
+		logger.Named("dropzone"),
+	)
+
+	// The tiling engine tells the bars which stacks a pass ended with. From
+	// the bus they take only title changes.
+	bars := stackbar.New(
+		stackbar.NativeDrawer(),
+		tabDesktop{tiler: tiler, zone: zone, serialize: serialize},
+		logger.Named("stackbar"),
+	)
 	tiler.SetStacks(bars)
 
 	return &engines{
 		tiler:   tiler,
 		borders: border.New(border.NativeDrawer()),
-		zone: dropzone.New(
-			tiler,
-			dropzone.NativeDrawer(),
-			dropzone.NativeMouse(),
-			logger.Named("dropzone"),
-		),
-		bars:   bars,
-		follow: mousefocus.New(mousefocus.NativeDesktop(), serialize, logger.Named("mousefocus")),
-		placer: place.New(place.NativeDesktop(serialize), logger.Named("place")),
+		zone:    zone,
+		bars:    bars,
+		follow:  mousefocus.New(mousefocus.NativeDesktop(), serialize, logger.Named("mousefocus")),
+		placer:  place.New(place.NativeDesktop(serialize), logger.Named("place")),
 	}
+}
+
+// tabDesktop does what the user asks of a tab. Actions run where serialize
+// does.
+type tabDesktop struct {
+	tiler     *tiling.Engine
+	zone      *dropzone.Tracker
+	serialize tiling.Serializer
+}
+
+func (d tabDesktop) Focus(number uint32) error {
+	return d.run(func() error { return action.FocusWindowNumber(number) })
+}
+
+func (d tabDesktop) Close(number uint32) error {
+	return d.run(func() error {
+		return action.ExecuteCommand(action.NewWindowCommand(action.NameCloseWindow, number))
+	})
+}
+
+func (d tabDesktop) Minimize(number uint32) error {
+	return d.run(func() error {
+		return action.ExecuteCommand(action.NewWindowCommand(action.NameMinimizeWindow, number))
+	})
+}
+
+func (d tabDesktop) HoldTab(number uint32, at tiling.Point) {
+	d.tiler.HoldTab(number, at)
+	d.zone.Nudge()
+}
+
+func (d tabDesktop) ReleaseTab() {
+	d.tiler.ReleaseTab()
+	d.zone.Nudge()
+}
+
+func (d tabDesktop) DropTab(ctx context.Context, drop tiling.TabDrop) error {
+	return d.tiler.DropTab(ctx, drop)
+}
+
+func (d tabDesktop) MoveOut(ctx context.Context, number uint32) error {
+	return d.tiler.MoveOutOfStack(ctx, number)
+}
+
+func (d tabDesktop) run(fn func() error) error {
+	if d.serialize == nil {
+		return fn()
+	}
+
+	return d.serialize(fn)
 }
 
 // update hands each engine its section of cfg. Startup and every reload call
@@ -73,10 +131,12 @@ func newEngines(
 func (e *engines) update(cfg *config.Config, accessibilityGranted bool) {
 	usable := usableConfig(cfg, accessibilityGranted)
 
+	// The bars go before the tiler, which may lay the windows out again for a
+	// new bar height.
+	e.bars.Update(usable.Tiling.Stackbar)
 	e.tiler.Update(usable.Tiling, usable.Settings.HookShell)
 	e.borders.Update(usable.Border)
 	e.zone.Update(usable.Tiling.Dropzone)
-	e.bars.Update(usable.Tiling.Stackbar)
 	e.follow.Update(usable.Mouse)
 	e.placer.Update(usable.Tiling.Rules)
 }

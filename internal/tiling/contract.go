@@ -30,13 +30,25 @@ type Event struct {
 	// can give an Option-drag or a Shift-drag a meaning of its own. Absent
 	// when none was held.
 	Modifiers []string `json:"modifiers,omitempty"`
+	// Tab is whether the user dragged the window by its tab, out of its
+	// stack. The window alone moves then, not the stack.
+	Tab bool `json:"tab,omitempty"`
+	// Into and Index are where a tab_move put the tab: the stack that holds
+	// the window Into, and the place among its windows counting from 0,
+	// without the one dragged.
+	Into  uint32 `json:"into,omitempty"`
+	Index *int   `json:"index,omitempty"`
+
+	// at is where the pointer let go of the tab, or holds it.
+	at *Point
 }
 
 // Input is everything the layout is told for one display: the event, the
 // display to fill and the space in front on it, the windows whose centers
-// are on that display exactly as the queries report them, every display for
+// are on that display as the queries report them, every display for
 // reference, and the state the layout returned on its last run for this
-// display and space, or null the first time.
+// display and space, or null the first time. A stacked window's frame and
+// minimum height include the room taken for its tab bar.
 //
 // The engine runs the layout once per display that has windows, so a layout
 // is written for one display and never sees another's windows. A window
@@ -174,6 +186,18 @@ type PlacedStack struct {
 	Stack
 
 	Frame action.Frame `json:"frame"`
+	// Members is Windows as the pass read them, in the same order.
+	Members []StackMember `json:"members"`
+	// Focused is whether one of the windows has keyboard focus.
+	Focused bool `json:"focused"`
+}
+
+// StackMember is one window of a stack, with what a tab for it shows.
+type StackMember struct {
+	Number uint32 `json:"number"`
+	PID    int    `json:"pid"`
+	App    string `json:"app"`
+	Title  string `json:"title"`
 }
 
 // Event kinds the engine reports beyond the hookable ones it forwards from
@@ -184,6 +208,9 @@ const (
 	EventPreview  = "preview"
 	EventRelayout = "relayout"
 	EventCommand  = "command"
+	// EventTabMove is a tab the user dropped among a stack's tabs, its own
+	// or another one's.
+	EventTabMove = "tab_move"
 	// EventStartup is the pass the daemon runs as it starts with tiling
 	// enabled, so the windows already open are laid out without waiting for
 	// one of them to change.

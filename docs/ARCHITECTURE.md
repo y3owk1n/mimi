@@ -108,8 +108,8 @@ empty answer. `mimi tiling preview` always runs in the CLI.
 
 Two helpers hang off the engine. `internal/dropzone` shows where a dragged
 window would land by asking the engine for a drop preview while the mouse
-button is down. `internal/stackbar` draws the windows a layout stacked in one
-frame, from the stacks the engine reports after each pass.
+button is down. `internal/stackbar` draws a tab bar over the windows a layout
+stacked in one frame, from the stacks the engine reports after each pass.
 
 `examples/tiling/` holds programs to copy. mimi does not load them, and they
 carry no promise beyond the JSON contract (`tiling.Input`, `tiling.Output`,
@@ -179,7 +179,7 @@ internal/
   mousefocus/       Focus follows the mouse
   border/           The engine that keeps a border under every window on events
   dropzone/         Drop preview while dragging a tiled window
-  stackbar/         Stack indicator for windows a layout stacked
+  stackbar/         Tab bar over windows a layout stacked
   config/           TOML config loading, validation and file watching
   daemon/           Daemon lifecycle and config reload
   service/          launchd service install, start, stop and status

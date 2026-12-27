@@ -35,7 +35,8 @@ type Highlight struct {
 // land if dropped where it is now. It finds the drag the way a settled one
 // is found, by the windows no longer where the engine placed them, runs the
 // layout with the event the drop would raise, and reports the frame it
-// returns for the dragged window. Nothing is applied and no state is kept.
+// returns for the dragged window. A tab held outside every bar counts as its
+// window dragged there. Nothing is applied and no state is kept.
 // It reports false when nothing is being dragged, when relayout_on_drag is
 // off, when the layout leaves the window out, or while the engine is still
 // moving windows into place.
@@ -43,7 +44,9 @@ func (e *Engine) DropPreview(ctx context.Context) (DropTarget, bool, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	if !e.enabled.Load() || !e.onDrag.Load() || len(e.programs) == 0 || len(e.applied) == 0 {
+	held := e.held.Load()
+	if !e.enabled.Load() || (held == nil && !e.onDrag.Load()) ||
+		len(e.programs) == 0 || len(e.applied) == 0 {
 		return DropTarget{}, false, nil
 	}
 
@@ -75,11 +78,19 @@ func (e *Engine) DropPreview(ctx context.Context) (DropTarget, bool, error) {
 	e.sampleModifiersLocked()
 
 	kind, dragged := e.draggedLocked(read.windows)
+	event := Event{Kind: kind, Windows: dragged, Modifiers: e.dragMods}
+
+	if held != nil {
+		event = e.tabOutLocked(held.number, held.at)
+		kind, dragged = event.Kind, event.Windows
+	}
+
 	if len(dragged) == 0 {
 		return DropTarget{}, false, nil
 	}
 
-	inputs := e.buildInputsLocked(Event{Kind: kind, Windows: dragged, Modifiers: e.dragMods}, read)
+	inputs := e.buildInputsLocked(event, read)
+	e.giveBackTaken(inputs)
 
 	layoutStart := time.Now()
 
