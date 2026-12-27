@@ -119,7 +119,7 @@ func TestComponent_ReportReload_UpdatesAMenuThatAlreadyExists(t *testing.T) {
 		t.Error("the menu has a line for a reload that has not happened")
 	}
 
-	component.ReportReload(ReloadOutcomeRestartRequired, 0)
+	component.ReportReload(ReloadOutcomeRestartRequired, "")
 
 	if item.Hidden() {
 		t.Error("the menu hides how the reload went")
@@ -141,7 +141,7 @@ func TestComponent_ReportReload_IsRenderedWhenTheMenuIsBuiltLater(t *testing.T) 
 
 	component := newStatusTestComponent(t)
 
-	component.ReportReload(ReloadOutcomeFailed, 0)
+	component.ReportReload(ReloadOutcomeFailed, "")
 
 	item := newStatusTestItem()
 	component.adoptReloadStatusItem(item)
@@ -195,48 +195,44 @@ func TestComponent_ReportReload_WarnsUntilAConfigLoads(t *testing.T) {
 			}
 		}
 
-		component.ReportReload(ReloadOutcomeFailed, 0)
+		component.ReportReload(ReloadOutcomeFailed, "")
 		check("failed before the menu", true, badConfig)
 
 		component.adoptReloadStatusItem(newStatusTestItem())
 		check("failed, with a menu", true, badConfig)
 
-		component.ReportReload(works, 0)
+		component.ReportReload(works, "")
 		check("a reload that worked", false, plain)
 
 		component.setBroken(true)
-		component.ReportReload(ReloadOutcomeFailed, 0)
+		component.ReportReload(ReloadOutcomeFailed, "")
 		check("failed, with a broken layout", true, badConfig)
 
-		component.ReportReload(works, 0)
+		component.ReportReload(works, "")
 		check("a reload that worked, with a broken layout", true, badLayout)
 	}
 }
 
-// TestComponent_ReportReload_SaysWhereAFailedOneStopped pins the hint under the
-// line: where to look and which command says why, and nothing once a reload
-// works.
-func TestComponent_ReportReload_SaysWhereAFailedOneStopped(t *testing.T) {
+// TestComponent_ReportReload_ShowsItsHint pins that the hint of a failed reload
+// is under its line in the menu and goes away once a reload works.
+func TestComponent_ReportReload_ShowsItsHint(t *testing.T) {
 	t.Parallel()
 
 	component := newStatusTestComponent(t)
 	item := newStatusTestItem()
 	component.adoptReloadStatusItem(item)
 
-	for _, step := range []struct {
-		outcome ReloadOutcome
-		line    int
-		want    string
-	}{
-		{ReloadOutcomeFailed, 386, "Line 386, run mimi config validate for the reason"},
-		{ReloadOutcomeFailed, 0, "Run mimi config validate for the reason"},
-		{ReloadOutcomeApplied, 0, ""},
-	} {
-		component.ReportReload(step.outcome, step.line)
+	const hint = "Line 386, run mimi config validate for the reason"
 
-		if got := item.Subtitle(); got != step.want {
-			t.Errorf("hint for outcome %d at line %d = %q, want %q",
-				step.outcome, step.line, got, step.want)
-		}
+	component.ReportReload(ReloadOutcomeFailed, hint)
+
+	if got := item.Subtitle(); got != hint {
+		t.Errorf("hint = %q, want %q", got, hint)
+	}
+
+	component.ReportReload(ReloadOutcomeApplied, "")
+
+	if got := item.Subtitle(); got != "" {
+		t.Errorf("hint after a reload that worked = %q, want none", got)
 	}
 }

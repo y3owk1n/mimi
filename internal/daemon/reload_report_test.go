@@ -13,6 +13,8 @@ import (
 	"go.uber.org/zap/zaptest/observer"
 
 	"github.com/y3owk1n/mimi/internal/config"
+	"github.com/y3owk1n/mimi/internal/paths"
+	"github.com/y3owk1n/mimi/internal/shellexec"
 	"github.com/y3owk1n/mimi/internal/systray"
 )
 
@@ -91,7 +93,7 @@ func entryText(entry observer.LoggedEntry) string {
 
 // discardReloadOutcome stands in for the tray's callback in tests that assert
 // about the log rather than the outcome.
-func discardReloadOutcome(systray.ReloadOutcome, int) {}
+func discardReloadOutcome(systray.ReloadOutcome, string) {}
 
 func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 	t.Parallel()
@@ -103,7 +105,7 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 		wantMessage string
 		wantInEntry []string
 		wantOutcome systray.ReloadOutcome
-		wantLine    int
+		wantHint    string
 	}{
 		{
 			name:        "a config that does not parse",
@@ -111,7 +113,7 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 			wantLevel:   zapcore.WarnLevel,
 			wantMessage: reloadFailedMessage,
 			wantOutcome: systray.ReloadOutcomeFailed,
-			wantLine:    2,
+			wantHint:    "Line 2, run mimi config validate --config ",
 		},
 		{
 			name:        "a config that parses but cannot be applied",
@@ -119,6 +121,7 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 			wantLevel:   zapcore.WarnLevel,
 			wantMessage: reloadFailedMessage,
 			wantOutcome: systray.ReloadOutcomeFailed,
+			wantHint:    "Run mimi config validate --config ",
 		},
 		{
 			name:        "only reloadable settings changed",
@@ -166,11 +169,11 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 
 			var (
 				reported []systray.ReloadOutcome
-				line     int
+				hint     string
 			)
 
-			report := func(outcome systray.ReloadOutcome, at int) {
-				reported, line = append(reported, outcome), at
+			report := func(outcome systray.ReloadOutcome, text string) {
+				reported, hint = append(reported, outcome), text
 			}
 
 			reloadConfig(path, cfgReloader, reloadTriggerSighup, report, logger)
@@ -183,8 +186,9 @@ func TestReloadConfig_ReportsTheOutcome(t *testing.T) {
 				t.Errorf("reported outcome = %v, want %v", reported[0], testCase.wantOutcome)
 			}
 
-			if line != testCase.wantLine {
-				t.Errorf("reported line %d, want %d", line, testCase.wantLine)
+			if testCase.wantHint == "" && hint != "" ||
+				!strings.HasPrefix(hint, testCase.wantHint) {
+				t.Errorf("hint = %q, want %q", hint, testCase.wantHint)
 			}
 
 			entries := logs.All()
@@ -235,7 +239,7 @@ func TestReloadConfig_ReportsARestartAndAReinstallTogether(t *testing.T) {
 
 	var reported []systray.ReloadOutcome
 
-	report := func(outcome systray.ReloadOutcome, _ int) {
+	report := func(outcome systray.ReloadOutcome, _ string) {
 		reported = append(reported, outcome)
 	}
 
@@ -320,5 +324,27 @@ func TestReloadReporter_WithoutATrayReportsNowhere(t *testing.T) {
 		t.Fatal("reloadReporter(nil) = nil, want a callback the reload path can call")
 	}
 
-	report(systray.ReloadOutcomeApplied, 0)
+	report(systray.ReloadOutcomeApplied, "")
+}
+
+// TestReloadHint_NamesTheFileUnlessItIsTheDefault pins the command a failed
+// reload points at, which has to check the file the daemon runs with.
+func TestReloadHint_NamesTheFileUnlessItIsTheDefault(t *testing.T) {
+	t.Parallel()
+
+	relative, err := filepath.Abs("mimi.toml")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for path, want := range map[string]string{
+		paths.ExpandHome(config.DefaultConfigPath): "Line 386, run mimi config validate for the reason",
+		"/etc/mimi.toml":    "Line 386, run mimi config validate --config /etc/mimi.toml for the reason",
+		"/etc/my mimi.toml": "Line 386, run mimi config validate --config '/etc/my mimi.toml' for the reason",
+		"mimi.toml":         "Line 386, run mimi config validate --config " + shellexec.Quote(relative) + " for the reason",
+	} {
+		if got := reloadHint(path, 386); got != want {
+			t.Errorf("hint for %s = %q, want %q", path, got, want)
+		}
+	}
 }

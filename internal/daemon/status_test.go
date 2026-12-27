@@ -97,7 +97,7 @@ func TestStatusAnswer_ReportsHowTheLastReloadWent(t *testing.T) {
 	reload := func() Reload {
 		t.Helper()
 
-		reloadConfig(path, cfgReloader, reloadTriggerSighup, func(systray.ReloadOutcome, int) {},
+		reloadConfig(path, cfgReloader, reloadTriggerSighup, func(systray.ReloadOutcome, string) {},
 			zap.NewNop().Sugar())
 
 		data, err := statusAnswer(
