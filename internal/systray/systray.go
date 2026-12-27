@@ -100,6 +100,12 @@ func SetTitle(title string) {
 	C.MimiSetTitle(cTitle)
 }
 
+// SetDimmed grays out the title of the system tray icon, as macOS does for one
+// that is off.
+func SetDimmed(dimmed bool) {
+	C.MimiSetDimmed(C.bool(dimmed))
+}
+
 // SetTooltip sets the tooltip of the system tray icon.
 func SetTooltip(tooltip string) {
 	cTooltip := C.CString(tooltip)

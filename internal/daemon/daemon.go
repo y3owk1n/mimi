@@ -605,6 +605,9 @@ func menuSource(built *engines, current func() *config.Config) systray.Source {
 			}
 		},
 		ToggleTiling: built.tiler.TogglePause,
+		WatchPause: func(tell func(bool)) {
+			built.tiler.OnModeChange(func(mode tiling.Mode) { tell(mode == tiling.ModePaused) })
+		},
 	}
 }
 

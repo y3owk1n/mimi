@@ -64,6 +64,7 @@ func (e *Engine) pauseLocked() {
 	}
 
 	e.enabled.Store(false)
+	e.tellModeLocked()
 
 	if e.stacker != nil {
 		e.stacker.Show(nil, nil)
@@ -79,6 +80,7 @@ func (e *Engine) resumeLocked(ctx context.Context) error {
 	}
 
 	e.enabled.Store(true)
+	e.tellModeLocked()
 	e.logger.Info("resumed")
 
 	// The layout does not hear of what actions changed during the pause.

@@ -27,6 +27,7 @@ func TestComponent_Refresh_ShowsTheDaemonsState(t *testing.T) {
 	component.SetSource(Source{
 		State:        func() MenuState { return state },
 		ToggleTiling: func(context.Context) error { return nil },
+		WatchPause:   func(func(bool)) {},
 	})
 	component.refresh()
 

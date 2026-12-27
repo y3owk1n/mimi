@@ -2,6 +2,7 @@ package tiling_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/y3owk1n/mimi/internal/tiling"
@@ -19,6 +20,10 @@ func TestEngine_Pause_LeavesTheWindowsAloneUntilResume(t *testing.T) {
 
 	engine := tiling.New(desktop, nil, nil)
 	engine.SetStacks(told)
+
+	var modes []tiling.Mode
+
+	engine.OnModeChange(func(mode tiling.Mode) { modes = append(modes, mode) })
 	engine.Update(enabled(stacking), shell)
 
 	written := func() int {
@@ -60,5 +65,10 @@ func TestEngine_Pause_LeavesTheWindowsAloneUntilResume(t *testing.T) {
 	if err != nil || engine.Paused() || written() != 2 || len(told.last()) != 1 {
 		t.Fatalf("Resume() = %v, paused %t, %d writes, %d bars, want 2 and 1",
 			err, engine.Paused(), written(), len(told.last()))
+	}
+
+	want := []tiling.Mode{tiling.ModeOff, tiling.ModeOn, tiling.ModePaused, tiling.ModeOn}
+	if !slices.Equal(modes, want) {
+		t.Errorf("the menu bar heard %v, want %v", modes, want)
 	}
 }

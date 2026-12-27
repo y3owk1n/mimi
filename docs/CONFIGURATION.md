@@ -166,7 +166,8 @@ show_space_number = false  # show active space number in menu bar. restart-only
 
 With `[tiling]` enabled, **Tile Windows** has a checkmark while mimi tiles.
 Choosing it pauses tiling, and choosing it again resumes, as `mimi tiling toggle`
-does. The line under it names the layout the window in front is in. **Turn On
+does. The title in the menu bar is dimmed while tiling is paused. The line under
+**Tile Windows** names the layout the window in front is in. **Turn On
 Accessibility for Mimi** shows only when macOS does not let mimi control windows,
 and opens the setting. **Tile Windows** is gray then.
 

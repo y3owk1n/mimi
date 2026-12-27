@@ -8,6 +8,7 @@ void MimiNativeLoopHeadless(void);
 void MimiQuit(void);
 
 void MimiSetTitle(const char *title);
+void MimiSetDimmed(bool dimmed);
 void MimiSetTooltip(const char *tooltip);
 void MimiStartWorkspaceTitleObserver(void);
 void MimiStopWorkspaceTitleObserver(void);

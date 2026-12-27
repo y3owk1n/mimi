@@ -224,6 +224,11 @@ type Engine struct {
 	// a one-shot engine can wait for them before its process ends.
 	background sync.WaitGroup
 
+	// modeListeners hear of each change of the mode, and toldMode is the last
+	// one they heard.
+	modeListeners []func(Mode)
+	toldMode      Mode
+
 	// wake carries the passes the engine asks of itself, on startup and on
 	// a reload that switches it on; Run drains it alongside the bus. It
 	// holds one, so an Update before Run starts is not lost.
@@ -256,6 +261,7 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 		titles:      map[uint32]string{},
 		resizeGrace: defaultResizeGrace,
 		wake:        make(chan Event, 1),
+		toldMode:    ModeOff,
 	}
 }
 
@@ -292,6 +298,7 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	}
 
 	e.enabled.Store(cfg.Enabled && !e.paused.Load())
+	e.tellModeLocked()
 	e.layouts = cfg
 	e.gap = cfg.Gap
 

@@ -273,6 +273,12 @@ void MimiSetTitle(const char *title) {
 	});
 }
 
+void MimiSetDimmed(bool dimmed) {
+	dispatch_async(dispatch_get_main_queue(), ^{
+		appDelegate.statusItem.button.appearsDisabled = dimmed;
+	});
+}
+
 void MimiSetTooltip(const char *tooltip) {
 	NSString *str = [NSString stringWithUTF8String:tooltip];
 
