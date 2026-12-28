@@ -253,7 +253,8 @@ func TestTracker_Update_ClearsWhatIsDrawnWhenSwitchedOff(t *testing.T) {
 }
 
 // TestTracker_Show_StopsDrawingWhenTheStacksGo pins that a pass with no stack
-// takes the last one off screen, and that the pass after it calls nothing.
+// takes the last one off screen, and that the pass after it draws again. A bar
+// on a space that was not in front is still up, and its windows may be gone.
 func TestTracker_Show_StopsDrawingWhenTheStacksGo(t *testing.T) {
 	t.Parallel()
 
@@ -275,8 +276,15 @@ func TestTracker_Show_StopsDrawingWhenTheStacksGo(t *testing.T) {
 
 	tracker.Show(nil, nil)
 
-	if syncs, _ := draw.counts(); syncs != 2 {
-		t.Fatalf("drew %d times, want no call for a second pass with no stack", syncs)
+	if syncs, _ := draw.counts(); syncs != 3 {
+		t.Fatalf("drew %d times, want a second pass with no stack to draw again", syncs)
+	}
+
+	tracker.Clear()
+	tracker.Show(nil, nil)
+
+	if syncs, clears := draw.counts(); syncs != 3 || clears != 1 {
+		t.Fatalf("drew %d times after %d clears, want nothing drawn after one", syncs, clears)
 	}
 }
 

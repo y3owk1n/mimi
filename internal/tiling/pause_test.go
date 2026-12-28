@@ -43,6 +43,10 @@ func TestEngine_Pause_LeavesTheWindowsAloneUntilResume(t *testing.T) {
 		t.Fatalf("Pause() error = %v", err)
 	}
 
+	if told.clears != 1 {
+		t.Fatalf("Pause() cleared the bars %d times, want once, on every space", told.clears)
+	}
+
 	engine.Update(enabled(stacking), shell)
 
 	err = engine.Pass(ctx, tiling.Event{Kind: created})

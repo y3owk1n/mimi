@@ -37,6 +37,7 @@ func (d *fakeDesktop) land() {
 type heard struct {
 	mu      sync.Mutex
 	stacks  [][]tiling.PlacedStack
+	clears  int
 	reserve float64
 }
 
@@ -47,6 +48,14 @@ func (h *heard) Show(stacks []tiling.PlacedStack, _ *action.Animation) {
 	defer h.mu.Unlock()
 
 	h.stacks = append(h.stacks, stacks)
+}
+
+func (h *heard) Clear() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.stacks = append(h.stacks, nil)
+	h.clears++
 }
 
 func (h *heard) last() []tiling.PlacedStack {
@@ -107,6 +116,35 @@ func TestEngine_Pass_TellsTheStacksALayoutNamed(t *testing.T) {
 	}
 	if !slices.Equal(stack.Members, members) {
 		t.Fatalf("stack members = %+v, want %+v", stack.Members, members)
+	}
+}
+
+// TestEngine_Pass_DropsTheStacksOfASpaceWithNoWindows pins that the tab bar goes
+// with the last windows, since a space with none runs no layout.
+func TestEngine_Pass_DropsTheStacksOfASpaceWithNoWindows(t *testing.T) {
+	t.Parallel()
+
+	desktop := twoWindowDesktop()
+	told := &heard{}
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.SetStacks(told)
+	engine.Update(enabled(stacking), shell)
+
+	err := engine.Pass(context.Background(), tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	desktop.windows = action.WindowsInfo{Focused: -1}
+
+	err = engine.Pass(context.Background(), tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() with no windows error = %v", err)
+	}
+
+	if stacks := told.last(); len(stacks) != 0 {
+		t.Fatalf("told %+v, want no stacks", stacks)
 	}
 }
 

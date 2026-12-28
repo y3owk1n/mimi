@@ -67,7 +67,7 @@ func (e *Engine) pauseLocked() {
 	e.tellModeLocked()
 
 	if e.stacker != nil {
-		e.stacker.Show(nil, nil)
+		e.stacker.Clear()
 	}
 
 	e.logger.Info("paused")
