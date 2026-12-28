@@ -96,6 +96,8 @@ A display with no window becomes the active one, for the menu bar and the next w
 
 Give the window a size and a place. It takes a preset, or at least one flag besides `--number`.
 
+<img src="images/resize.webp" alt="A window goes to the left half, two thirds, a third, the right half, the center, and the full display, then back to its first size.">
+
 ```bash
 mimi action resize_window left-half
 mimi action resize_window left-half --cycle          # then two thirds, then a third
@@ -247,6 +249,8 @@ Spaces have the numbers of Mission Control, counted across every display.
 #### `mimi action space <number|next|prev|recent>`
 
 Switch to a space, with no animation.
+
+<img src="images/spaces.webp" alt="The display switches to the next space and back, then a window moves to the next space.">
 
 ```bash
 mimi action space 2
