@@ -52,9 +52,8 @@ enum {
 // a browser's picture in picture video.
 static const int kMimiFloatingLevel = 3;
 
-// SLSSpaceGetType's answer for a full-screen application's space, the same
-// "type" MimiDisplaySpaceIsFullScreen reads. Asking one space is cheap
-// enough for a sync at every step of a drag.
+// SLSSpaceGetType's answer for a full-screen application's space. Asking one
+// space is cheap enough for a sync at every step of a drag.
 static const int kMimiSpaceFullScreen = 4;
 
 // The tags a border window is made with.

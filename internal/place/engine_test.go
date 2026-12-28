@@ -2,6 +2,7 @@ package place_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -28,6 +29,8 @@ type fakeDesktop struct {
 	// when unset.
 	spaces   map[uint32]int
 	displays map[uint32]int
+	// spanning is whether every display shows the same space.
+	spanning bool
 }
 
 func (d *fakeDesktop) desktop() place.Desktop {
@@ -103,10 +106,11 @@ func (d *fakeDesktop) desktop() place.Desktop {
 			return nil
 		},
 		MoveToDisplay: func(_ int, number uint32, display int, follow bool) error {
-			d.record(move{"display", number, display, follow})
+			d.record(move{toDisplay, number, display, follow})
 
 			return nil
 		},
+		SpacesSpanDisplays: func() bool { return d.spanning },
 	}
 }
 
@@ -162,6 +166,7 @@ func runEngine(
 
 const (
 	toSpace   = "space"
+	toDisplay = "display"
 	slackGlob = "com.tinyspeck.*"
 )
 
@@ -248,9 +253,52 @@ func TestEngine_MovesToADisplayWithoutFollowingWhenTold(t *testing.T) {
 
 	settle()
 
-	want := move{"display", 2, 2, false}
+	want := move{toDisplay, 2, 2, false}
 	if got := desktop.recorded(); len(got) != 1 || got[0] != want {
 		t.Fatalf("moves = %v, want %v", got, want)
+	}
+}
+
+// TestEngine_MovesToBothOnlyWhenSpacesSpanDisplays covers a rule that names a
+// space and a display. The window open at startup is on the space already,
+// and the new one is in neither place.
+func TestEngine_MovesToBothOnlyWhenSpacesSpanDisplays(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		spanning bool
+		want     []move
+	}{
+		{"separate", false, []move{{toSpace, 2, 3, true}}},
+		{"spanning", true, []move{
+			{toDisplay, 1, 2, false},
+			{toDisplay, 2, 2, false},
+			{toSpace, 2, 3, true},
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := &fakeDesktop{spanning: test.spanning}
+			sub, _ := runEngine(
+				t,
+				desktop,
+				[]config.TilingRule{{BundleID: slackGlob, Space: 3, Display: 2}},
+			)
+
+			desktop.open(place.Window{PID: 10, Number: 2, Width: 800, Height: 600})
+
+			sub <- events.Event{Kind: events.WindowCreated, PID: 10}
+
+			settle()
+
+			if got := desktop.recorded(); !slices.Equal(got, test.want) {
+				t.Fatalf("moves = %v, want %v", got, test.want)
+			}
+		})
 	}
 }
 

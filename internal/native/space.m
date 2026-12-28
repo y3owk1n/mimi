@@ -33,6 +33,7 @@ extern CFArrayRef SLSCopyManagedDisplaySpaces(int cid);
 extern CFStringRef SLSCopyManagedDisplayForSpace(int cid, uint64_t sid);
 extern uint64_t SLSManagedDisplayGetCurrentSpace(int cid, CFStringRef uuid);
 extern int SLSGetSpaceManagementMode(int cid);
+extern int SLSSpaceGetType(int cid, uint64_t sid);
 extern CGError SLSSetActiveMenuBarDisplayIdentifier(int cid, CFStringRef uuid, CFStringRef repeat_uuid);
 extern CFStringRef SLSCopyActiveMenuBarDisplayIdentifier(int cid);
 extern CGError SLSGetCurrentCursorLocation(int cid, CGPoint *point);
@@ -71,11 +72,16 @@ static CFStringRef mimiDisplayUUID(uint32_t did) {
 	return uuidStr;
 }
 
+/// The name macOS gives its one entry when displays share one set of spaces.
+static const CFStringRef kMimiSharedDisplayName = CFSTR("Main");
+
 /// Translate a display UUID string back to a display ID.
 /// @param uuid UUID string
-/// @return Display ID, or 0 on failure
+/// @return Display ID, or 0 on failure and for the shared entry
 static uint32_t mimiDisplayIDFromUUID(CFStringRef uuid) {
-	if (!uuid) {
+	// CFUUIDCreateFromString accepts the shared name, and the UUID it makes
+	// can give the ID of a display that is not connected.
+	if (!uuid || CFEqual(uuid, kMimiSharedDisplayName)) {
 		return 0;
 	}
 
@@ -294,8 +300,15 @@ uint64_t MimiMissionControlSpaceID(int index) {
 	}
 }
 
-/// Get the display ID that owns a given space.
+/// Get the display ID that owns a given space. When displays share their
+/// spaces, every display shows the space, and macOS names the main one. This
+/// returns the display under the pointer then, so a switch does not move the
+/// pointer.
 uint32_t MimiSpaceDisplayID(uint64_t sid) {
+	if (MimiSpacesSpanDisplays()) {
+		return mimiCursorDisplayID();
+	}
+
 	CFStringRef uuid = SLSCopyManagedDisplayForSpace(SLSMainConnectionID(), sid);
 	if (!uuid) {
 		return 0;
@@ -331,43 +344,9 @@ int MimiSpacesSpanDisplays(void) { return SLSGetSpaceManagementMode(SLSMainConne
 /// Whether the space in front on a display is a full-screen application
 /// space, which holds one window or a split-view pair that macOS itself lays out.
 int MimiDisplaySpaceIsFullScreen(uint32_t did) {
-	@autoreleasepool {
-		CFStringRef uuid = mimiDisplayUUID(did);
-		if (!uuid) {
-			return 0;
-		}
+	uint64_t sid = mimiDisplaySpaceID(did);
 
-		CFArrayRef displaySpaces = SLSCopyManagedDisplaySpaces(SLSMainConnectionID());
-		if (!displaySpaces) {
-			CFRelease(uuid);
-
-			return 0;
-		}
-
-		int fullScreen = 0;
-		CFIndex displayCount = CFArrayGetCount(displaySpaces);
-		for (CFIndex i = 0; i < displayCount; i++) {
-			CFDictionaryRef displayRef = (CFDictionaryRef)CFArrayGetValueAtIndex(displaySpaces, i);
-			CFStringRef identifier = (CFStringRef)CFDictionaryGetValue(displayRef, CFSTR("Display Identifier"));
-			if (!identifier || CFStringCompare(identifier, uuid, 0) != kCFCompareEqualTo) {
-				continue;
-			}
-
-			CFDictionaryRef current = (CFDictionaryRef)CFDictionaryGetValue(displayRef, CFSTR("Current Space"));
-			CFNumberRef typeRef = current ? (CFNumberRef)CFDictionaryGetValue(current, CFSTR("type")) : NULL;
-			int type = 0;
-			if (typeRef && CFNumberGetValue(typeRef, kCFNumberIntType, &type)) {
-				fullScreen = type == kMimiSpaceTypeFullScreen;
-			}
-
-			break;
-		}
-
-		CFRelease(displaySpaces);
-		CFRelease(uuid);
-
-		return fullScreen;
-	}
+	return sid != 0 && SLSSpaceGetType(SLSMainConnectionID(), sid) == kMimiSpaceTypeFullScreen;
 }
 
 #pragma mark - Gesture-Based Space Focus
