@@ -481,7 +481,7 @@ func setupEventPipeline(
 	// hot path of high-frequency events.
 	hookSub := bus.SubscribeNamed("hooks", hookSubBufSize, reg.KindFilter())
 
-	parts := newEngines(cfg, serialize, logger)
+	parts := newEngines(serialize, logger)
 	parts.update(cfg, accessibilityGranted)
 
 	// An engine's filter admits nothing while the engine is off, so a

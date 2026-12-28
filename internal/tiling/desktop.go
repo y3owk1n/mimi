@@ -23,6 +23,12 @@ func (LiveDesktop) WindowsWithTitles(known map[uint32]string) (action.WindowsInf
 // action.ExpectWindow does.
 func (LiveDesktop) ExpectWindow(pid int) { action.ExpectWindow(pid) }
 
+// MinSizes is the smallest size of each window, as action.QueryMinSizes
+// reads it.
+func (LiveDesktop) MinSizes(numbers []uint32) map[uint32]action.MinSize {
+	return action.QueryMinSizes(numbers)
+}
+
 // Displays lists the connected displays.
 func (LiveDesktop) Displays() ([]action.DisplayEntry, error) { return action.QueryDisplays() }
 

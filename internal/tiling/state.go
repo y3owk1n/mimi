@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,14 +47,10 @@ type State struct {
 	// number. The engine keeps one set for the desktop rather than one per
 	// space, because a window number names a window wherever it is.
 	Unmanaged []uint32 `json:"unmanaged"`
-	// MinSizes is the smallest size each window has been seen to accept,
-	// by number, for the windows the engine has asked for less and watched
-	// refuse. Absent when it has learned none.
+	// MinSizes is what each window kept when the engine asked it for less and
+	// the window server had not reported that minimum, by number. Absent when the
+	// engine has learned none.
 	MinSizes map[uint32]action.MinSize `json:"minSizes,omitempty"`
-	// AppMinSizes is the largest minimum any window of an application has
-	// shown, by bundle identifier: what a new window of that application
-	// is handed before it has refused anything itself. Absent when none.
-	AppMinSizes map[string]action.MinSize `json:"appMinSizes,omitempty"`
 }
 
 // State is what the engine is holding right now.
@@ -100,11 +95,10 @@ func (e *Engine) State() State {
 	})
 
 	if len(e.minSizes) > 0 {
-		held.MinSizes = maps.Clone(e.minSizes)
-	}
-
-	if len(e.appMinSizes) > 0 {
-		held.AppMinSizes = maps.Clone(e.appMinSizes)
+		held.MinSizes = make(map[uint32]action.MinSize, len(e.minSizes))
+		for number, learned := range e.minSizes {
+			held.MinSizes[number] = learned.size
+		}
 	}
 
 	for number := range e.unmanaged {
@@ -128,12 +122,9 @@ func (e *Engine) Reset(all bool) (int, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	// A minimum is a window's rather than a space's, and a wrong one is
-	// as much a knot as a wrong state, so any reset forgets them all, the
-	// applications' included, and the store with them.
+	// A minimum belongs to a window, not to a space, so any reset forgets
+	// them all.
 	clear(e.minSizes)
-	clear(e.appMinSizes)
-	e.saveMinSizes()
 
 	if all {
 		dropped := len(e.states)

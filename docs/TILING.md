@@ -265,7 +265,7 @@ Run `mimi doctor` first. Its `layout` line runs your layout on two made-up windo
 - When the app had just started, run `mimi tiling relayout`. A slow one may have refused mimi at first.
 - At `log_level = "debug"`, the `windows left out` line has the reason for each window by number: `rule`, `full_screen`, `menu_bar`, `other_space`, or `no_layout`.
 
-**A window overlaps another.** Some apps refuse to get smaller. mimi remembers the smallest size each window took, and `bsp` and `strip` make room for it. When all of them together need more than the display has, float one or use `strip`, which scrolls. If an update lets the app get smaller, run `mimi tiling reset`.
+**A window overlaps another.** Some apps refuse to get smaller. mimi reads the smallest size each window takes, and `bsp` and `strip` make room for it. When all of them together need more than the display has, float one or use `strip`, which scrolls.
 
 **The windows are in the wrong place.** `mimi tiling relayout` lays them out again. `mimi tiling reset` forgets what the layout remembers for the space in front, floating windows too.
 
@@ -324,7 +324,7 @@ A layout can do more than place windows:
 - **Leave a window out of `frames`** to not move it this time. Name it in `unmanaged` to give it up, so that mimi ignores a drag of it.
 - **A drag is an event too.** `window_move` and `window_resize` name the windows the user dragged, and `event.modifiers` the keys held.
 - **Name your stacks.** Give windows the same frame and list them in `stacks`, and mimi draws the tab bar. You never have to leave room for it.
-- **A window may refuse its frame.** `minSize` is then in the input. Give the window at least that.
+- **A window has a smallest size.** It is in the input as `minSize`. Give the window at least that.
 
 [Layout contract](LAYOUT_CONTRACT.md) has every field.
 
