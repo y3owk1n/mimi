@@ -2,7 +2,7 @@
 
 Run `mimi doctor` first. It checks the config, the permissions, the daemon, the service, and your layouts, and prints a fix under each check that fails.
 
-If nothing here helps, [report a bug](https://github.com/y3owk1n/mimi/issues/new/choose) and paste what `mimi doctor --report` prints.
+If nothing here helps, [report a bug](https://github.com/y3owk1n/mimi/issues/new/choose) and paste what `mimi doctor --report` prints. The [agent skills](INSTALLATION.md#agent-skills) can find the cause or write the report for you.
 
 **Install and start**
 

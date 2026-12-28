@@ -1,78 +1,87 @@
 ---
 name: mimi-file-issue
-description: "File a mimi bug report or feature request that matches the repo's issue forms: duplicate check first, every required field filled with real diagnostics, correct labels. Use when asked to open, file, or draft a GitHub issue for mimi. Not for pull requests."
+description: "Draft and file a GitHub issue for mimi that matches the repo's issue forms, with real diagnostics and nothing private in it. Use when asked to report a mimi bug, request a feature, or file an issue. For something that does not work and has no known cause yet, start with mimi-troubleshoot."
 ---
 
-# Filing an issue in mimi
+# Filing an issue for mimi
 
-Blank issues are disabled (`.github/ISSUE_TEMPLATE/config.yml`) — everything
-goes through a form, and an agent-filed issue must contain the same fields the
-form enforces. `gh issue create` bypasses form validation, so you are the
-validator.
+Issues go to `y3owk1n/mimi` through a form. `gh issue create` skips the checks of
+the form, so check every required field yourself. You need no checkout.
 
-## Always, before filing
+## 1. Check that it is an issue
 
-1. **Search for duplicates** — the forms make humans attest to this, so do it
-   for real: `gh issue list --search "<keywords>" --state all`, plus
-   discussions for feature ideas. Found one? Comment there instead of filing.
-2. **Route non-issues away.** Questions, config help, and "here's my setup"
-   belong in [Discussions](https://github.com/y3owk1n/mimi/discussions) — the
-   forms link there deliberately. Filing an issue for these is wrong even if
-   the user asked for an issue: say so and offer the right venue.
-3. **Check whether it's macOS telling the truth.** Space switching and
-   window-to-space moves ride private SkyLight APIs and synthetic dock swipes;
-   a missing Accessibility grant looks exactly like a broken action. Confirm
-   the permission state before calling it a bug — `docs/TROUBLESHOOTING.md` and
-   `docs/ARCHITECTURE.md` (Permissions) cover which paths need which grant.
+- **A question, config help, or a setup to share** belongs in
+  [Discussions](https://github.com/y3owk1n/mimi/discussions), even when the user
+  said issue. Offer that.
+- **A bug with no diagnosis yet** goes through `mimi-troubleshoot` first. A
+  missing Accessibility grant looks the same as a broken action.
+- **Something already reported or fixed.** Search issues and pull requests in
+  every state, and read the open `chore(main): release` pull request, which
+  lists what is fixed and not released yet. Offer to comment on an open issue.
+  For a fix, give the link and the release that has it.
 
-## Bug report (`--label bug`)
+  ```bash
+  gh search issues --repo y3owk1n/mimi "<words>"
+  gh search prs --repo y3owk1n/mimi "<words>"
+  gh pr list -R y3owk1n/mimi --search "release in:title" --json number,title,body
+  ```
 
-Mirror `bug_report.yml`'s fields as markdown sections, all of them:
+## 2. Fill in the form
 
-- **Mimi version** — real output of `mimi --version`, never guessed.
-- **macOS version** — real output of `sw_vers`, quoted as e.g. `macOS 15.3.1`.
-  Version matters more here than in most repos: the private APIs shift between
-  releases.
-- **What happened / What did you expect** — observed vs expected, concrete.
-- **Steps to reproduce** — numbered, minimal, starting from a known state
-  (`mimi start`, or the exact `mimi action …` invocation).
-- **Config (relevant sections)** — only the TOML sections involved, fenced as
-  `toml`. Strip anything personal: hook commands run arbitrary shell, so
-  scrub paths, hostnames, and command bodies that aren't load-bearing.
-- **Screenshots / recordings** and **Additional context** when they help.
-
-For daemon and hook bugs, the useful extras are: whether the daemon was
-running (the CLI silently falls back to direct execution when the socket at
-`settings.socket_file` is unavailable — a behavior difference that is itself
-often the bug), which hook fired or didn't, and daemon logs at `debug` level.
-
-## Feature request (`--label enhancement`)
-
-Mirror `feature_request.yml`:
-
-- **Problem or use case** — the need, not the mechanism. This is the section
-  maintainers judge; write it first and best.
-- **Proposed solution** — how it would work, with a concrete TOML snippet if
-  it adds config, or the exact command line if it adds CLI surface.
-- **Alternatives considered** — including whether an existing hook plus a
-  shell command already gets there. mimi's hook system is the escape hatch;
-  a request that shell already solves usually loses.
-- **Screenshots / mockups**, optional.
-- **Contribution** — state plainly whether a PR will follow.
-
-## Filing
-
-Draft the body, show it to the user before creating (an issue posts publicly
-under their account), then:
+The form is the list of fields. Read it, and use each label as a heading:
 
 ```bash
-gh issue create --title "<concise, user-facing summary>" --label bug --body-file <draft>
+curl -fsSL https://raw.githubusercontent.com/y3owk1n/mimi/main/.github/ISSUE_TEMPLATE/bug_report.yml
 ```
 
-Title style matches the tracker: plain sentence, no conventional-commit
-prefix, no trailing period.
+`feature_request.yml` is beside it.
 
-The forms apply `bug` / `enhancement` automatically; `gh` does not, so pass it
-yourself. `gh label list` is the authority on what else exists — today that's
-`documentation`, `question`, `duplicate`, `invalid`, `good first issue`,
-`help wanted`. Don't invent new ones while filing.
+**For a bug**, run these and paste what they print:
+
+```bash
+mimi --version
+sw_vers
+mimi doctor --report
+```
+
+An older mimi has no `--report`. Use `mimi doctor` there, and write the home
+directory as `~` yourself. Then add what a maintainer needs to repeat it:
+
+- The smallest list of steps, from a known state such as `mimi start` or one
+  exact `mimi action` command.
+- Whether the daemon was running, and whether the action also fails with `-v`,
+  which leaves the daemon out.
+- Only the config sections involved.
+
+**For a feature**, describe the problem first and leave the solution out of that
+field. The maintainer decides on the problem. Under alternatives, say whether a
+hook with a shell command already solves it.
+A new config key or command needs an example as the user would type it.
+
+## 3. Take out what is private
+
+The issue is public. Remove window titles, which `mimi query` and `mimi hooks
+tail` print, the commands of hooks that the bug does not need, host names, and
+paths with the user's name.
+
+## 4. File it
+
+Show the user the title and the whole body, and file only after they agree. The
+title is one plain sentence with no `fix:` prefix and no full stop.
+
+```bash
+gh issue create -R y3owk1n/mimi --title "<title>" --label bug --body-file <draft>
+```
+
+The label is `bug` or `enhancement`, and only the form adds it by itself.
+
+Without `gh`, or when it is not logged in, give the user the text of each field
+and the link of the form:
+
+- Bug: `https://github.com/y3owk1n/mimi/issues/new?template=bug_report.yml`
+- Feature: `https://github.com/y3owk1n/mimi/issues/new?template=feature_request.yml`
+
+## Completion
+
+Done when every required field of the form has a real value, the user has agreed
+to the text, and they have the link of the issue or the filled fields to paste.
