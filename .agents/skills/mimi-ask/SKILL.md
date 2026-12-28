@@ -41,7 +41,8 @@ with a commit hash.
 
 The docs are `CLI.md` for every command and flag, `CONFIGURATION.md` for
 every key and hook, `TILING.md` for layouts, `LAYOUT_CONTRACT.md` for every
-field a layout reads and prints, `TROUBLESHOOTING.md` when
+field a layout reads and prints, `HOW_IT_FITS.md` for what happens when
+several parts are on, `TROUBLESHOOTING.md` when
 something does not work, and `INSTALLATION.md` for install methods and the
 launchd service.
 
