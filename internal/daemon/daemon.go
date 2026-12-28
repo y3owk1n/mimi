@@ -383,8 +383,9 @@ func restart(logger *zap.SugaredLogger) error {
 	//nolint:gosec,noctx // this binary, for as long as it runs
 	next := exec.Command(path, os.Args[1:]...)
 	next.Stdin, next.Stdout, next.Stderr = os.Stdin, os.Stdout, os.Stderr
+	// In a group of its own it gets the terminal's signals once, from here.
+	next.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 
-	// The terminal sends its own signals to both.
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 
@@ -395,13 +396,16 @@ func restart(logger *zap.SugaredLogger) error {
 
 	go func() {
 		for sig := range signals {
-			if sig == syscall.SIGTERM {
-				_ = next.Process.Signal(sig)
-			}
+			_ = next.Process.Signal(sig)
 		}
 	}()
 
-	return next.Wait()
+	err = next.Wait()
+	if err != nil {
+		return derrors.Wrapf(err, derrors.CodeActionFailed, "running the new mimi")
+	}
+
+	return nil
 }
 
 // eventPipeline is what setupEventPipeline wires together: the bus, what
