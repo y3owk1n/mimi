@@ -136,7 +136,9 @@ func TestEngine_Pass_DropsTheStacksOfASpaceWithNoWindows(t *testing.T) {
 		t.Fatalf("Pass() error = %v", err)
 	}
 
+	desktop.mu.Lock()
 	desktop.windows = action.WindowsInfo{Focused: -1}
+	desktop.mu.Unlock()
 
 	err = engine.Pass(context.Background(), tiling.Event{Kind: created})
 	if err != nil {
