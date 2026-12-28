@@ -114,3 +114,66 @@ func TestEngine_Placement_LeavesOutWhatNoLayoutHas(t *testing.T) {
 		t.Fatalf("Placement() = %+v, want nothing in the lists", got)
 	}
 }
+
+// TestEngine_PlacementNow_KnowsWindowsTheLayoutHasNotRunFor pins that a window
+// that opened, and the windows of a space the user just went to, are known
+// before the layout runs for them, and that asking moves no window.
+func TestEngine_PlacementNow_KnowsWindowsTheLayoutHasNotRunFor(t *testing.T) {
+	t.Parallel()
+
+	desktop := twoWindowDesktop()
+	desktop.spaceIDs = map[uint32]uint64{7: 5000}
+
+	manage := false
+	cfg := enabled(`jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 500, height: 500}}],` +
+		` unmanaged: [2], state: {}}'`)
+	cfg.Rules = []config.TilingRule{{App: "D", Manage: &manage}}
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.Update(cfg, shell)
+
+	err := engine.Pass(t.Context(), tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	applied := len(desktop.applied)
+	entry := func(number uint32, app string) action.WindowEntry {
+		return action.WindowEntry{
+			Number: number, PID: 14, App: app, Frame: action.Frame{Width: 100, Height: 100},
+		}
+	}
+	wantNow := func(what string, tiled, floating, keptOut []uint32) {
+		t.Helper()
+
+		got, err := engine.PlacementNow()
+		if err != nil {
+			t.Fatalf("%s: PlacementNow() error = %v", what, err)
+		}
+
+		want := tiling.Placement{
+			Mode: tiling.ModeOn, Tiled: tiled, Floating: floating, KeptOut: keptOut,
+			Stacks: [][]uint32{},
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: PlacementNow() = %+v, want %+v", what, got, want)
+		}
+	}
+
+	desktop.windows.Windows = append(desktop.windows.Windows, entry(3, "C"), entry(4, "D"))
+
+	wantNow("two windows opened", []uint32{1, 3}, []uint32{2}, []uint32{4})
+
+	desktop.spaceIDs = map[uint32]uint64{7: 6000}
+	desktop.windows.Windows = []action.WindowEntry{entry(5, "E"), entry(6, "D")}
+
+	wantNow("on another space", []uint32{5}, []uint32{}, []uint32{6})
+
+	desktop.fullScreen = map[uint32]bool{7: true}
+
+	wantNow("in full screen", []uint32{}, []uint32{}, []uint32{6})
+
+	if len(desktop.applied) != applied {
+		t.Error("PlacementNow() moved a window")
+	}
+}

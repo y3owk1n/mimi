@@ -99,6 +99,7 @@ mimi places the windows of every display at once.
 | `mimi tiling tab` | Tiling, and a layout that names stacks. The tab bar can be off |
 | `space recent`, `resize_window restore`, the second `maximize_window` | The daemon, which remembers what was there before |
 | `focus_window recent` | Nothing else |
+| `focus_window floating` | The daemon, and tiling |
 | Everything that focuses or moves a window | Accessibility |
 
 ## Space, not workspace

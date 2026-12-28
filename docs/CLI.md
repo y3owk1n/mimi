@@ -47,6 +47,7 @@ An action works on the window in front, unless it takes `--number` and you give 
 ```bash
 mimi action focus_window left
 mimi action focus_window next --same-app    # as Command-` does
+mimi action focus_window floating           # to a floating window, and back
 mimi action focus_window --number 4242
 ```
 
@@ -56,10 +57,12 @@ mimi action focus_window --number 4242
 | `prev` | The previous one |
 | `left`, `right`, `up`, `down` | The nearest window on that side. In a tiling layout, the layout picks |
 | `recent` | The window that was in front before this one. Run it again to return |
+| `floating` | From a tiled window, the floating window that was in front last. From a floating window, the last tiled one. Needs the daemon running with tiling on |
 
 | Flag | Description |
 | --- | --- |
 | `--same-app` | Stay within the app of the focused window. Works with every word |
+| `--cycle` | With `floating`, go on to the next floating window instead of back to a tiled one |
 | `--number <n>` | Focus this window. Takes no word and no other flag. For a window on another space, mimi switches to that space first |
 
 `--left`, `--right`, `--up`, `--down`, and `--backward` are the old names of the words. They still work.

@@ -664,6 +664,20 @@ func TestExecuteCommand_RejectsAPayloadNoConstructorWouldBuild(t *testing.T) {
 			},
 		},
 		{
+			name: "focus_window with --cycle and no floating",
+			cmd: action.Command{
+				Name:        action.NameFocusWindow,
+				FocusWindow: action.FocusWindowArgs{Cycle: true},
+			},
+		},
+		{
+			name: "focus_window with floating and a direction at once",
+			cmd: action.Command{
+				Name:        action.NameFocusWindow,
+				FocusWindow: action.FocusWindowArgs{Floating: true, Direction: "up"},
+			},
+		},
+		{
 			name: "focus_window with a direction that is not one",
 			cmd: action.Command{
 				Name:        action.NameFocusWindow,

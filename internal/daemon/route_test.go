@@ -3,6 +3,7 @@ package daemon
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -51,6 +52,12 @@ func TestRouted_AsksTheLayoutThatHasTheWindow(t *testing.T) {
 
 				return test.answer, nil
 			},
+			func() (tiling.Placement, error) { return tiling.NoPlacement(), nil },
+			func(action.FocusWindowArgs, []uint32, []uint32) error {
+				did = append(did, "floating")
+
+				return nil
+			},
 			func(action.Command) error {
 				did = append(did, "run")
 
@@ -65,6 +72,60 @@ func TestRouted_AsksTheLayoutThatHasTheWindow(t *testing.T) {
 
 		if got := strings.Join(did, ", "); got != test.want {
 			t.Errorf("%s: %s, want %s", test.name, got, test.want)
+		}
+	}
+}
+
+// TestRouted_TellsFloatingWhichWindowsFloat pins that focus_window floating
+// gets the floating windows, the kept out ones among them, and the tiled ones
+// while tiling is on, and is a plain action, which says
+// what it needs, while tiling is off or paused.
+func TestRouted_TellsFloatingWhichWindowsFloat(t *testing.T) {
+	t.Parallel()
+
+	const plain = "plain action"
+
+	for mode, want := range map[tiling.Mode]string{
+		tiling.ModeOn:     "floating [1 5] [2 4]",
+		tiling.ModePaused: plain,
+		tiling.ModeOff:    plain,
+	} {
+		var got string
+
+		handle := routed(
+			t.Context(),
+			func(context.Context, string, []string) (tiling.Answer, error) {
+				t.Errorf("%v: floating asked the layout", mode)
+
+				return tiling.Answered, nil
+			},
+			func() (tiling.Placement, error) {
+				return tiling.Placement{
+					Mode: mode, Floating: []uint32{1}, KeptOut: []uint32{5}, Tiled: []uint32{2, 4},
+				}, nil
+			},
+			func(_ action.FocusWindowArgs, floating, tiled []uint32) error {
+				got = fmt.Sprintf("floating %v %v", floating, tiled)
+
+				return nil
+			},
+			func(action.Command) error {
+				got = plain
+
+				return nil
+			},
+		)
+
+		_, err := handle(action.Command{
+			Name:        action.NameFocusWindow,
+			FocusWindow: action.FocusWindowArgs{Floating: true},
+		})
+		if err != nil {
+			t.Fatalf("%v: error = %v", mode, err)
+		}
+
+		if got != want {
+			t.Errorf("%v: did %q, want %q", mode, got, want)
 		}
 	}
 }

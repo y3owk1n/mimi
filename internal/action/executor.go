@@ -1,6 +1,8 @@
 package action
 
 import (
+	"cmp"
+	"slices"
 	"sync"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -59,28 +61,9 @@ func NewExecutor(desktop Desktop) *Executor {
 // windows of the application owning the focused window take part, in either
 // mode.
 func (e *Executor) FocusWindow(args FocusWindowArgs) error {
-	err := e.desktop.EnsureAccessible()
+	windows, focusedIndex, err := e.focusCandidates(args.SameApp)
 	if err != nil {
 		return err
-	}
-
-	windows, focusedIndex, err := e.desktop.FocusableWindows()
-	if err != nil {
-		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to get focusable windows")
-	}
-
-	if len(windows) == 0 {
-		return derrors.New(
-			derrors.CodeActionFailed,
-			"no focusable windows found on the active space",
-		)
-	}
-
-	if args.SameApp {
-		windows, focusedIndex, err = sameApplicationOnly(windows, focusedIndex)
-		if err != nil {
-			return err
-		}
 	}
 
 	if args.Recent {
@@ -104,6 +87,55 @@ func (e *Executor) FocusWindow(args FocusWindowArgs) error {
 	}
 
 	return nil
+}
+
+// FocusFloating focuses the window of floating that was in front last, or the
+// one of tiled when a floating window has focus. With Cycle it goes on to the
+// next floating window instead.
+func (e *Executor) FocusFloating(args FocusWindowArgs, floating, tiled []uint32) error {
+	err := validateFocusWindowArgs(args)
+	if err != nil {
+		return err
+	}
+
+	windows, focusedIndex, err := e.focusCandidates(args.SameApp)
+	if err != nil {
+		return err
+	}
+
+	var floats, tiles []Window
+
+	focused := -1
+
+	for index, win := range windows {
+		switch {
+		case slices.Contains(floating, win.Number):
+			if index == focusedIndex {
+				focused = len(floats)
+			}
+
+			floats = append(floats, win)
+		case slices.Contains(tiled, win.Number):
+			tiles = append(tiles, win)
+		}
+	}
+
+	if focused >= 0 && args.Cycle {
+		return e.activateWindow(floats[cycleTarget(focused, len(floats), false)])
+	}
+
+	side, missing := floats, "no floating window on this space"
+	if focused >= 0 {
+		side, missing = tiles, "no tiled window to go back to on this space"
+	}
+
+	if len(side) == 0 {
+		return derrors.New(derrors.CodeActionFailed, missing)
+	}
+
+	return e.activateWindow(slices.MinFunc(side, func(left, right Window) int {
+		return cmp.Compare(left.Order, right.Order)
+	}))
 }
 
 // FocusSpace focuses the Mission Control space at the given 1-based index.
@@ -417,6 +449,37 @@ func (e *Executor) focusRecent(windows []Window, focusedIndex int) error {
 	}
 
 	return nil
+}
+
+// focusCandidates is the windows on the active space that can take focus and
+// the index of the focused one, with sameApp only those of its application.
+func (e *Executor) focusCandidates(sameApp bool) ([]Window, int, error) {
+	err := e.desktop.EnsureAccessible()
+	if err != nil {
+		return nil, -1, err
+	}
+
+	windows, focusedIndex, err := e.desktop.FocusableWindows()
+	if err != nil {
+		return nil, -1, derrors.Wrapf(
+			err,
+			derrors.CodeActionFailed,
+			"failed to get focusable windows",
+		)
+	}
+
+	if len(windows) == 0 {
+		return nil, -1, derrors.New(
+			derrors.CodeActionFailed,
+			"no focusable windows found on the active space",
+		)
+	}
+
+	if sameApp {
+		return sameApplicationOnly(windows, focusedIndex)
+	}
+
+	return windows, focusedIndex, nil
 }
 
 // cycleTarget is the index focus moves to when cycling through count windows
