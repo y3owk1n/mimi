@@ -45,7 +45,11 @@ func FocusSpace(index int) error {
 	case 0:
 		return derrors.New(derrors.CodeActionFailed, "failed to focus Mission Control space")
 	case C.kMimiSpaceGestureUnresolved:
-		return unresolvedSpaceError(index)
+		return derrors.Newf(
+			derrors.CodeActionFailed,
+			"could not count the swipes from the space in front to space %d",
+			index,
+		)
 	}
 
 	// The gesture reports that it was posted, not that the Dock took it.
@@ -65,21 +69,10 @@ func FocusSpace(index int) error {
 	return nil
 }
 
-// unresolvedSpaceError reports a switch that posted no swipe, because mimi
-// could not find the space in front and the target among one display's
-// spaces.
-func unresolvedSpaceError(index int) error {
-	hint := ""
-	if C.MimiSpacesSpanDisplays() != 0 {
-		hint = ", and Displays have separate Spaces is off in System Settings, Desktop & Dock"
-	}
-
-	return derrors.Newf(
-		derrors.CodeActionFailed,
-		"could not count the swipes from the space in front to space %d%s",
-		index,
-		hint,
-	)
+// SpacesSpanDisplays reports whether Displays have separate Spaces is off in
+// System Settings. Every display shows the same space then.
+func SpacesSpanDisplays() bool {
+	return C.MimiSpacesSpanDisplays() != 0
 }
 
 // CursorDisplayID is the display the pointer is on, 0 when none.
@@ -328,7 +321,8 @@ func EndDockWindowCarry() {
 
 // Space is one Mission Control space as the window server lists it: its
 // identifier, the display it belongs to, whether it is a full-screen
-// application space, and whether it is the one in front on its display.
+// application space, and whether it is the one in front on its display. The
+// display is 0 when displays share their spaces.
 type Space struct {
 	ID         uint64
 	DisplayID  uint32

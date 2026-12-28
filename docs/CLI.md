@@ -280,6 +280,8 @@ Put the window in native full screen, or take it out. A window in full screen ha
 
 Spaces have the numbers of Mission Control, counted across every display.
 
+mimi works with **Displays have separate Spaces** on or off in System Settings > Desktop & Dock. With it off, every display shows the same space, and a switch changes every display.
+
 #### `mimi action space <number|next|prev|recent>`
 
 Switch to a space, with no animation.
@@ -303,7 +305,7 @@ mimi action space recent
 | `--same-display` | With `next` or `prev`, stay on this display |
 
 - The front window of the space gets focus. On an empty space, focus stays where it was.
-- For a space on another display, mimi moves the pointer to the centre of that display and leaves it there.
+- For a space on another display, mimi moves the pointer to the centre of that display and leaves it there. With Displays have separate Spaces off, the pointer stays where it is.
 - While you drag a window, mimi switches with the macOS keyboard shortcut instead, with its animation, and the window comes along. This works for the first 16 desktops of the display the pointer is on, and not for full-screen spaces.
 - The command fails when the space does not come to the front within a second. See [Troubleshooting](TROUBLESHOOTING.md#a-space-does-not-switch).
 
@@ -383,7 +385,7 @@ $ mimi query spaces
 | `focused` | The place in `spaces` of the space with keyboard focus, counted from 0, or -1 |
 | `index` | The number of the space |
 | `id` | The number macOS gives the space. It stays the same when you reorder spaces |
-| `display` | The display the space is on |
+| `display` | The display the space is on. It is 0 with Displays have separate Spaces off, because every display shows the space |
 | `visible` | Whether the space is in front on its display |
 | `fullScreen` | Whether it is the space of a full-screen window |
 | `windows` | The windows on it by number, front to back, less the minimized ones |

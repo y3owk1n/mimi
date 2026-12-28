@@ -2,6 +2,8 @@ package place_test
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -28,6 +30,11 @@ type fakeDesktop struct {
 	// when unset.
 	spaces   map[uint32]int
 	displays map[uint32]int
+	// spanning is whether every display shows the same space.
+	spanning bool
+	// hidden is a window on a space that is not in front until it moves to
+	// another space.
+	hidden uint32
 }
 
 func (d *fakeDesktop) desktop() place.Desktop {
@@ -99,14 +106,36 @@ func (d *fakeDesktop) desktop() place.Desktop {
 		},
 		MoveToSpace: func(_ int, number uint32, space int, follow bool) error {
 			d.record(move{toSpace, number, space, follow})
+			d.show(number)
 
 			return nil
 		},
 		MoveToDisplay: func(_ int, number uint32, display int, follow bool) error {
-			d.record(move{"display", number, display, follow})
+			if d.isHidden(number) {
+				return errHidden
+			}
+
+			d.record(move{toDisplay, number, display, follow})
 
 			return nil
 		},
+		SpacesSpanDisplays: func() bool { return d.spanning },
+	}
+}
+
+func (d *fakeDesktop) isHidden(number uint32) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return d.hidden == number
+}
+
+func (d *fakeDesktop) show(number uint32) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.hidden == number {
+		d.hidden = 0
 	}
 }
 
@@ -162,8 +191,11 @@ func runEngine(
 
 const (
 	toSpace   = "space"
+	toDisplay = "display"
 	slackGlob = "com.tinyspeck.*"
 )
+
+var errHidden = errors.New("window is not on the active space")
 
 func settle() { time.Sleep(150 * time.Millisecond) }
 
@@ -248,8 +280,65 @@ func TestEngine_MovesToADisplayWithoutFollowingWhenTold(t *testing.T) {
 
 	settle()
 
-	want := move{"display", 2, 2, false}
+	want := move{toDisplay, 2, 2, false}
 	if got := desktop.recorded(); len(got) != 1 || got[0] != want {
+		t.Fatalf("moves = %v, want %v", got, want)
+	}
+}
+
+// TestEngine_MovesToBothOnlyWhenSpacesSpanDisplays covers a rule that names a
+// space and a display. The window open at startup is on the space already,
+// and the new one is in neither place.
+func TestEngine_MovesToBothOnlyWhenSpacesSpanDisplays(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		spanning bool
+		want     []move
+	}{
+		{"separate", false, []move{{toSpace, 2, 3, true}}},
+		{"spanning", true, []move{
+			{toDisplay, 1, 2, false},
+			{toDisplay, 2, 2, false},
+			{toSpace, 2, 3, true},
+		}},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := &fakeDesktop{spanning: test.spanning}
+			sub, _ := runEngine(
+				t,
+				desktop,
+				[]config.TilingRule{{BundleID: slackGlob, Space: 3, Display: 2}},
+			)
+
+			desktop.open(place.Window{PID: 10, Number: 2, Width: 800, Height: 600})
+
+			sub <- events.Event{Kind: events.WindowCreated, PID: 10}
+
+			settle()
+
+			if got := desktop.recorded(); !slices.Equal(got, test.want) {
+				t.Fatalf("moves = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
+// TestEngine_MovesAHiddenWindowToItsDisplayAfterItsSpace covers a window that
+// the display move reaches only once the space move brings it to the front.
+func TestEngine_MovesAHiddenWindowToItsDisplayAfterItsSpace(t *testing.T) {
+	t.Parallel()
+
+	desktop := &fakeDesktop{spanning: true, hidden: 1}
+	runEngine(t, desktop, []config.TilingRule{{BundleID: slackGlob, Space: 4, Display: 2}})
+
+	want := []move{{toSpace, 1, 4, false}, {toDisplay, 1, 2, false}}
+	if got := desktop.recorded(); !slices.Equal(got, want) {
 		t.Fatalf("moves = %v, want %v", got, want)
 	}
 }

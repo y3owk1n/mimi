@@ -57,7 +57,8 @@ type AppInfo struct {
 
 // Space is one Mission Control space as the desktop lists it: which space it
 // is, the display it belongs to, whether it is a full-screen application
-// space, and whether it is the one in front on its display.
+// space, and whether it is the one in front on its display. The display is 0
+// when displays share their spaces.
 type Space struct {
 	ID         uint64
 	DisplayID  uint32

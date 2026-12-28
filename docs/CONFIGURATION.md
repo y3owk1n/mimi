@@ -205,10 +205,10 @@ A leading `!` on `app`, `bundle_id`, or `title` matches every other window.
 | Setting | Meaning |
 | --- | --- |
 | `manage` | `false` keeps the window from the layout. `true` takes back a window that an earlier rule left out |
-| `space`, `display` | Where the window opens |
+| `space`, `display` | Where the window opens. With both set, mimi uses `display` only when Displays have separate Spaces is off. With it on, a space is on one display, so mimi uses `space` alone |
 | `follow` | `false` stays on your space when the window opens on another. The default is `true` |
 
-The last rule that matches decides. mimi moves a window when it opens. When the daemon starts, and when a reload changes the rules, it also moves the windows that are open already, and does not follow them. In between, a window stays where you drag it.
+The last rule that matches decides. mimi moves a window when it opens. When the daemon starts, and when a reload changes the rules, it also moves the windows that are open already, and does not follow them. mimi cannot change the display of a window on a hidden space, so `display` skips those windows. In between, a window stays where you drag it.
 
 ### A layout per display or space
 
@@ -468,7 +468,7 @@ When mimi cannot tell the space or the display of an event, a `space` or `displa
 | `mimi_INFO` | Details of the space as JSON. Space events only |
 | `mimi_SPACE_INDEX` | 1-based index of the space now in front on the display the event happened on. Space events only |
 | `mimi_SPACE_COUNT` | How many Mission Control spaces there are. Space events only |
-| `mimi_DISPLAY_INDEX` | The display the event happened on, as `move_window_to_display` counts them. Window and space events only |
+| `mimi_DISPLAY_INDEX` | The display the event happened on, as `move_window_to_display` counts them. Window and space events only. With Displays have separate Spaces off, a space event names the display the pointer is on |
 | `mimi_APPEARANCE` | `dark` or `light`, the mode now in effect. Only on `on_appearance_changed` |
 | `mimi_TILING` | `on`, `paused`, or `off`, whether mimi tiles now. Only on `on_tiling_changed` |
 | `mimi_DISPLAYS_COUNT` | How many displays are connected now. Only on `on_display_changed` |

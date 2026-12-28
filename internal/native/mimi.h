@@ -163,7 +163,8 @@ uint64_t MimiMissionControlSpaceID(int index);
 typedef struct {
 	/// The window server's identifier for the space.
 	uint64_t id;
-	/// The display the space belongs to, or 0 when it cannot be resolved.
+	/// The display the space belongs to, or 0 when displays share their
+	/// spaces or it cannot be resolved.
 	uint32_t display;
 	/// Whether the space is a full-screen application space.
 	int fullScreen;

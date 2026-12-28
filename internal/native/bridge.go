@@ -241,8 +241,9 @@ func activeSpacesByDisplay() (map[uint32]uint64, bool) {
 }
 
 // changedDisplay is the display whose space in front changed since the
-// last space change, or the display under the cursor when none did. 0 when
-// the displays cannot be read.
+// last space change. It is the display under the cursor when none changed, or
+// when several did, as on a switch while displays share their spaces. It is 0
+// when the displays cannot be read.
 func changedDisplay() uint32 {
 	active, ok := activeSpacesByDisplay()
 	if !ok {
@@ -252,23 +253,21 @@ func changedDisplay() uint32 {
 	lastActiveMu.Lock()
 	defer lastActiveMu.Unlock()
 
-	changed := uint32(0)
+	var changed []uint32
 
 	for did, sid := range active {
 		if was, seen := lastActive[did]; seen && was != sid {
-			changed = did
-
-			break
+			changed = append(changed, did)
 		}
 	}
 
 	lastActive = active
 
-	if changed == 0 {
+	if len(changed) != 1 {
 		return CursorDisplayID()
 	}
 
-	return changed
+	return changed[0]
 }
 
 // spaceInFront is what a workspace change tells its hooks about the space:

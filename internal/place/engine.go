@@ -46,6 +46,9 @@ type Desktop struct {
 	Application   func(pid int) (name, bundleID string)
 	MoveToSpace   func(pid int, number uint32, space int, follow bool) error
 	MoveToDisplay func(pid int, number uint32, display int, follow bool) error
+	// SpacesSpanDisplays is whether every display shows the same space. A
+	// rule's space and display both apply then.
+	SpacesSpanDisplays func() bool
 }
 
 // NativeDesktop is the desktop mimi runs on. serialize is where the moves
@@ -134,6 +137,7 @@ func NativeDesktop(serialize func(func() error) error) Desktop {
 				)
 			})
 		},
+		SpacesSpanDisplays: native.SpacesSpanDisplays,
 	}
 }
 
@@ -263,12 +267,18 @@ func (e *Engine) sweep() {
 				continue
 			}
 
+			placement = e.destination(placement)
+
 			space, display := e.desktop.Located(win)
-			if placement.Space != 0 && space == placement.Space {
-				continue
+			if space == placement.Space {
+				placement.Space = 0
 			}
 
-			if placement.Space == 0 && display == placement.Display {
+			if display == placement.Display {
+				placement.Display = 0
+			}
+
+			if !placement.Places() {
 				continue
 			}
 
@@ -308,8 +318,19 @@ func (e *Engine) created(ctx context.Context, evt events.Event) {
 			continue
 		}
 
-		e.place(win, placement)
+		e.place(win, e.destination(placement))
 	}
+}
+
+// destination is the part of a placement that applies. With separate spaces
+// a space belongs to one display, so when a rule sets both, the space alone
+// decides where the window ends up.
+func (e *Engine) destination(placement config.Placement) config.Placement {
+	if placement.Space != 0 && placement.Display != 0 && !e.desktop.SpacesSpanDisplays() {
+		placement.Display = 0
+	}
+
+	return placement
 }
 
 // freshWindows is the application's windows the engine has not seen,
@@ -349,45 +370,60 @@ func (e *Engine) freshWindows(ctx context.Context, pid int) []Window {
 	}
 }
 
-// place sends one window where its rule says. A space belongs to one
-// display, so when a rule sets both, the space move alone decides where the
-// window ends up.
+// place sends one window where its placement says. The display move only
+// reaches a window on the space in front. A new window is there before the
+// space move, and one from a hidden space may be there after it, so a display
+// move that failed runs again.
 func (e *Engine) place(win Window, placement config.Placement) {
-	if placement.Display != 0 && placement.Space == 0 {
-		err := e.desktop.MoveToDisplay(win.PID, win.Number, placement.Display, placement.Follow)
+	var displayErr error
+
+	if placement.Display != 0 {
+		displayErr = e.moveToDisplay(win, placement)
+	}
+
+	if placement.Space != 0 {
+		err := e.desktop.MoveToSpace(win.PID, win.Number, placement.Space, placement.Follow)
 		if err != nil {
 			e.logger.Warnw(
-				"could not place window on display",
+				"could not place window on space",
 				"window",
 				win.Number,
-				"display",
-				placement.Display,
+				"space",
+				placement.Space,
 				"err",
 				err,
 			)
+		} else {
+			e.logger.Debugw("window placed", "window", win.Number, "space", placement.Space)
 
-			return
+			if displayErr != nil {
+				displayErr = e.moveToDisplay(win, placement)
+			}
 		}
-
-		e.logger.Debugw("window placed", "window", win.Number, "display", placement.Display)
-
-		return
 	}
 
-	err := e.desktop.MoveToSpace(win.PID, win.Number, placement.Space, placement.Follow)
-	if err != nil {
+	if displayErr != nil {
 		e.logger.Warnw(
-			"could not place window on space",
+			"could not place window on display",
 			"window",
 			win.Number,
-			"space",
-			placement.Space,
+			"display",
+			placement.Display,
 			"err",
-			err,
+			displayErr,
 		)
+	}
+}
 
-		return
+// moveToDisplay sends win to its placement's display. Focus follows only when
+// no space move comes after it.
+func (e *Engine) moveToDisplay(win Window, placement config.Placement) error {
+	follow := placement.Follow && placement.Space == 0
+
+	err := e.desktop.MoveToDisplay(win.PID, win.Number, placement.Display, follow)
+	if err == nil {
+		e.logger.Debugw("window placed", "window", win.Number, "display", placement.Display)
 	}
 
-	e.logger.Debugw("window placed", "window", win.Number, "space", placement.Space)
+	return err
 }
