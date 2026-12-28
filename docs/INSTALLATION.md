@@ -358,25 +358,26 @@ mimi doctor     # every check, with a fix under each that fails
 
 ## Agent skills
 
-Five skills help coding agents such as Claude Code, Codex, and Cursor with mimi. They read the help and the docs of the version you installed, so they need no checkout.
+Six skills help coding agents such as Claude Code, Codex, and Cursor with mimi. They read the help and the docs of the version you installed, so they need no checkout.
 
 | Skill | What it does |
 | --- | --- |
 | `mimi-ask` | Answers what mimi can do and which command does it |
 | `mimi-setup-config` | Writes and applies your config |
 | `mimi-setup-layout` | Gets tiling working, with a shipped layout or your own |
+| `mimi-arrange` | Puts your open windows where you say, once or as a script |
 | `mimi-troubleshoot` | Finds why something does not work, and whether a newer version fixes it |
 | `mimi-file-issue` | Drafts a bug report or a feature request, and files it when you agree |
 
 ```bash
 npx skills add y3owk1n/mimi \
   --skill mimi-ask --skill mimi-setup-config --skill mimi-setup-layout \
-  --skill mimi-troubleshoot --skill mimi-file-issue
+  --skill mimi-arrange --skill mimi-troubleshoot --skill mimi-file-issue
 ```
 
 Add `-g` to install them for every project.
 
-An agent sends what it reads to the company that runs its model. `mimi query` and `mimi hooks tail` print window titles.
+An agent sends what it reads to the company that runs its model. `mimi query` and `mimi hooks tail` print window titles, so `mimi-arrange` leaves them out unless it needs them to tell two windows apart.
 
 ---
 
