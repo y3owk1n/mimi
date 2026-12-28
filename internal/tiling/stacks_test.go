@@ -37,6 +37,7 @@ func (d *fakeDesktop) land() {
 type heard struct {
 	mu      sync.Mutex
 	stacks  [][]tiling.PlacedStack
+	clears  int
 	reserve float64
 }
 
@@ -49,7 +50,13 @@ func (h *heard) Show(stacks []tiling.PlacedStack, _ *action.Animation) {
 	h.stacks = append(h.stacks, stacks)
 }
 
-func (h *heard) Clear() { h.Show(nil, nil) }
+func (h *heard) Clear() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	h.stacks = append(h.stacks, nil)
+	h.clears++
+}
 
 func (h *heard) last() []tiling.PlacedStack {
 	h.mu.Lock()
