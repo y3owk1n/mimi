@@ -11,11 +11,13 @@ import (
 // goes first, so windows that closed do not pile up.
 const maxPreviousSizes = 200
 
-// settlePoll is how often settleSize looks at a window, and settleReads how
-// many times before it takes the frame as it is.
+// settlePoll is how often settleSize looks at a window, settledReads how many
+// reads in a row must agree, and settleReads how many it makes before it takes
+// the frame as it is.
 const (
-	settlePoll  = 10 * time.Millisecond
-	settleReads = 20
+	settlePoll   = 10 * time.Millisecond
+	settledReads = 15
+	settleReads  = 100
 )
 
 // previousSize is the frame a window had before actions resized it.
@@ -46,10 +48,12 @@ func (e *Executor) placeWindow(win Window, current, frame geometry.Rect, filled 
 }
 
 // settleSize waits for a window to land and remembers where it did. The window
-// server reports the old frame for some milliseconds after a write, and an
-// application may take another size than the one asked for, as a terminal does.
+// server reports the old frame for some milliseconds after a write, and a busy
+// application stays at a size in between for longer. An application may also take another
+// size than the one asked for, as a terminal does.
 func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
-	landed := old
+	landed := asked
+	agreed := 0
 
 	for range settleReads {
 		time.Sleep(settlePoll)
@@ -59,23 +63,43 @@ func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
 			return
 		}
 
-		settled := now == landed && now != old
-		landed = now
-
-		if settled {
-			break
+		if now == old {
+			continue
 		}
+
+		if now == landed {
+			agreed++
+		} else {
+			agreed = 0
+		}
+
+		if !e.noteLanding(win.Number, landed, now) || agreed >= settledReads {
+			return
+		}
+
+		landed = now
 	}
 
+	if landed == asked {
+		e.noteLanding(win.Number, asked, old)
+	}
+}
+
+// noteLanding remembers now as where the last action left a window, in place of
+// was. It reports false when a later action remembered another frame.
+func (e *Executor) noteLanding(number uint32, was, now geometry.Rect) bool {
 	e.changesMu.Lock()
 	defer e.changesMu.Unlock()
 
-	// A later action may have remembered another frame by now.
-	held, ok := e.sizes[win.Number]
-	if ok && held.after == asked {
-		held.after = landed
-		e.sizes[win.Number] = held
+	held, ok := e.sizes[number]
+	if !ok || held.after != was {
+		return false
 	}
+
+	held.after = now
+	e.sizes[number] = held
+
+	return true
 }
 
 // writeFrame writes one window's frame and records that an action did.

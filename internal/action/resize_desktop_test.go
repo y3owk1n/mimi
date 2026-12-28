@@ -151,16 +151,26 @@ func TestExecutor_MaximizeWindow_GoesBackAfterAFailedTry(t *testing.T) {
 type slowDesktop struct {
 	*fakeDesktop
 
+	// halfway is how long a window stays at a size between the old one and
+	// the new one, as in an application that is busy.
+	halfway time.Duration
+
 	old     geometry.Rect
 	written time.Time
 }
 
 func (d *slowDesktop) WindowFrame(windowID action.WindowID) (geometry.Rect, error) {
-	if time.Since(d.written) < 15*time.Millisecond {
+	since := time.Since(d.written)
+	if since < 15*time.Millisecond {
 		return d.old, nil
 	}
 
-	return d.fakeDesktop.WindowFrame(windowID)
+	frame, err := d.fakeDesktop.WindowFrame(windowID)
+	if since < 15*time.Millisecond+d.halfway {
+		frame.W -= 24
+	}
+
+	return frame, err
 }
 
 func (d *slowDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Rect) error {
@@ -176,25 +186,36 @@ func (d *slowDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Re
 func TestExecutor_MaximizeWindow_GoesBackWhenTheWindowLandsLate(t *testing.T) {
 	t.Parallel()
 
-	synctest.Test(t, func(t *testing.T) {
-		desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow()}
-		desktop.windows[0].frame.W = 210
-		had := desktop.windows[0].frame
-		executor := action.NewExecutor(desktop)
+	for name, halfway := range map[string]time.Duration{
+		"at once":                 0,
+		"after a size in between": 80 * time.Millisecond,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-		for press := range 2 {
-			err := executor.ExecuteCommand(action.NewWindowCommand(action.NameMaximizeWindow, 0))
-			if err != nil {
-				t.Fatalf("maximize_window, press %d: error = %v", press+1, err)
-			}
+			synctest.Test(t, func(t *testing.T) {
+				desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow(), halfway: halfway}
+				desktop.windows[0].frame.W = 210
+				had := desktop.windows[0].frame
+				executor := action.NewExecutor(desktop)
 
-			time.Sleep(time.Second)
-		}
+				for press := range 2 {
+					err := executor.ExecuteCommand(
+						action.NewWindowCommand(action.NameMaximizeWindow, 0),
+					)
+					if err != nil {
+						t.Fatalf("maximize_window, press %d: error = %v", press+1, err)
+					}
 
-		if got := desktop.windows[0].frame; got != had {
-			t.Fatalf("maximize_window twice = %+v, want back at %+v", got, had)
-		}
-	})
+					time.Sleep(time.Second)
+				}
+
+				if got := desktop.windows[0].frame; got != had {
+					t.Fatalf("maximize_window twice = %+v, want back at %+v", got, had)
+				}
+			})
+		})
+	}
 }
 
 func TestExecutor_ResizeWindow_ErrorPaths(t *testing.T) {
