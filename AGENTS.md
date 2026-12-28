@@ -41,7 +41,7 @@ Full detail: `docs/CODING_STANDARDS.md`, plus `docs/go/CONVENTIONS.md`, `docs/go
 
 ## Agent Resources
 
-- `.agents/skills/` is the canonical home for project skills; `.claude/skills` is a directory symlink to it — never add skill bodies there. Each skill may carry an `agents/openai.yaml` overlay for Codex. `mimi-create-pr` and `mimi-file-issue` are for contributors. `mimi-ask`, `mimi-setup-config`, and `mimi-setup-layout` are for users and must work without a checkout, since Homebrew ships neither docs nor examples.
+- `.agents/skills/` is the canonical home for project skills; `.claude/skills` is a directory symlink to it — never add skill bodies there. Each skill may carry an `agents/openai.yaml` overlay for Codex. `mimi-create-pr` is for contributors. The rest are for users and must work without a checkout, since Homebrew ships neither docs nor examples. They install from `main` onto the last release, so give a fallback for a command that is not released yet.
 - `.claude/settings.json` wires a non-blocking format-on-edit hook (`.claude/hooks/format-on-edit.sh`).
 - `.cursor/rules/mimi.mdc` carries the same hard rules for Cursor.
 - `.claude/worktrees/` is gitignored; the rest of `.claude/` is tracked.

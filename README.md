@@ -227,10 +227,12 @@ inactive_color = "#414141"
 
 ### Set up with an agent
 
-Three skills teach coding agents such as Claude Code, Codex, and Cursor to answer questions about mimi, write your config, and set up tiling:
+Five skills teach coding agents such as Claude Code, Codex, and Cursor to answer questions about mimi, write your config, set up tiling, and find out why something does not work:
 
 ```bash
-npx skills add y3owk1n/mimi --skill mimi-ask --skill mimi-setup-config --skill mimi-setup-layout
+npx skills add y3owk1n/mimi \
+  --skill mimi-ask --skill mimi-setup-config --skill mimi-setup-layout \
+  --skill mimi-troubleshoot --skill mimi-file-issue
 ```
 
 ---

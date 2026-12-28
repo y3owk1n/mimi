@@ -1,0 +1,4 @@
+interface:
+  display_name: "Troubleshoot"
+  short_description: "Find why mimi does not work, fix it, or draft a bug report"
+  default_prompt: "Use $mimi-troubleshoot to find out why this does not work in mimi and fix it."
