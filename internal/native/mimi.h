@@ -87,6 +87,10 @@ CFArrayRef MimiCopyRealWindowsOnSpaces(CFArrayRef spaceIDs, CFArrayRef *radii);
 /// The corner radius of a window in points, or -1 when the window server
 /// does not say (before macOS 26, or no such window).
 double MimiWindowRadius(uint32_t number);
+/// Read the smallest size the application allows each of count windows, as
+/// the window server knows it. sizes gets a width and a height in points per
+/// window, 0 where the window server does not say.
+void MimiReadMinSizes(const uint32_t *numbers, int count, double *sizes);
 /// Turn an application's AXEnhancedUserInterface on or off, under which some
 /// applications animate every move they are given. Returns whether it was
 /// on, or -1 when the application has no such setting.

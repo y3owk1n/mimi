@@ -122,8 +122,7 @@ file. Without a daemon, `mimi tiling cmd` runs the layout with a null state,
 enough to try a command but it forgets the result. `mimi tiling state` shows
 what the daemon holds per space, and `mimi tiling reset` starts the layout
 over when its state is wrong. A reset also forgets every minimum window size
-the daemon has learned, which it learns again as windows refuse smaller
-frames.
+the daemon has learned.
 
 ## Changing an existing setup
 

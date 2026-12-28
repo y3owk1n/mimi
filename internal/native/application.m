@@ -57,6 +57,22 @@ static double mimiIteratorRadius(CFTypeRef iterator) {
 	return radius;
 }
 
+// The size limits of the window under an iterator: the smallest size, the
+// largest, and the current one. Looked up at first use, in case a macOS
+// release does not have it.
+typedef void (*MimiConstraintsFn)(CFTypeRef iterator, CGSize *min, CGSize *max, CGSize *current);
+
+static MimiConstraintsFn mimiConstraints(void) {
+	static MimiConstraintsFn fn;
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		fn = (MimiConstraintsFn)dlsym(RTLD_DEFAULT, "SLSWindowIteratorGetConstraints");
+		if (!fn)
+			MimiLog(MimiLogLevelWarn, @"window minimum sizes unavailable", @{@"step" : @"find_function"});
+	});
+	return fn;
+}
+
 extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *out);
 
 /// Every space a window can be on: current, other, and full-screen ones.
@@ -171,6 +187,42 @@ double MimiWindowRadius(uint32_t number) {
 		CFRelease(query);
 	}
 	return radius;
+}
+
+// limit when it is a size a window can have, else 0.
+static double mimiMinLimit(double limit, double max) {
+	return isfinite(limit) && limit > 0 && limit <= max ? limit : 0;
+}
+
+void MimiReadMinSizes(const uint32_t *numbers, int count, double *sizes) {
+	memset(sizes, 0, (size_t)count * 2 * sizeof(double));
+	MimiConstraintsFn read = mimiConstraints();
+	if (!read)
+		return;
+
+	@autoreleasepool {
+		NSMutableDictionary<NSNumber *, NSNumber *> *places = [NSMutableDictionary dictionary];
+		for (int i = 0; i < count; i++)
+			places[@(numbers[i])] = @(i);
+
+		CFTypeRef query = SLSWindowQueryWindows(SLSMainConnectionID(), (__bridge CFArrayRef)places.allKeys, count);
+		if (!query)
+			return;
+		CFTypeRef iterator = SLSWindowQueryResultCopyWindows(query);
+		if (iterator) {
+			while (SLSWindowIteratorAdvance(iterator)) {
+				NSNumber *place = places[@(SLSWindowIteratorGetWindowID(iterator))];
+				if (!place)
+					continue;
+				CGSize min = CGSizeZero, max = CGSizeZero, current = CGSizeZero;
+				read(iterator, &min, &max, &current);
+				sizes[place.intValue * 2] = mimiMinLimit(min.width, max.width);
+				sizes[place.intValue * 2 + 1] = mimiMinLimit(min.height, max.height);
+			}
+			CFRelease(iterator);
+		}
+		CFRelease(query);
+	}
 }
 
 uint32_t *MimiCopyRealWindowNumbersOnSpace(uint64_t sid, int *count) {

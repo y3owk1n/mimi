@@ -556,12 +556,11 @@ $ mimi tiling state | jq -c
 | `display`, `space` | Their numbers now, or 0 for a display that is gone or a space that is not in front |
 | `displayId`, `spaceId` | The numbers macOS gives them |
 | `unmanaged` | The windows the layout leaves alone |
-| `minSizes` | The smallest size each window has taken, by window number |
-| `appMinSizes` | The same for each app, by bundle identifier. It lasts across restarts, in `minsizes.json` beside the socket file |
+| `minSizes` | The size that a window kept when mimi asked it for less, by window number. It has only windows whose app does not report a smallest size. `mimi tiling preview --input` has the reported sizes too |
 
 ### `mimi tiling reset`
 
-Forget what the layout returned for the space in front on each display, which windows float there, and every minimum size. It prints how many spaces it forgot.
+Forget what the layout returned for the space in front on each display, which windows float there, and every minimum size that mimi learned. It prints how many spaces it forgot.
 
 ```bash
 mimi tiling reset          # the spaces in front

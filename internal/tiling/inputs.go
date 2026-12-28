@@ -104,6 +104,10 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 		delete(e.ruledOut, win.Number)
 	}
 
+	if created || event.Kind == string(events.WindowClosed) {
+		e.expireMinSizesLocked()
+	}
+
 	inputs := e.buildInputsLocked(event, read)
 	e.logLeftOut(read, inputs)
 
@@ -395,6 +399,8 @@ func (e *Engine) readInputsLocked(quick bool) (desktopRead, error) {
 		e.asks.setHere(e.layoutAtLocked(front))
 	}
 
+	e.readMinSizesLocked(read.windows)
+
 	read.listed = read.windows.Windows
 	read.windows, read.focusKeptOut = e.managedLocked(read.windows)
 
@@ -524,9 +530,7 @@ func (e *Engine) buildInputsLocked(event Event, read desktopRead) []Input {
 				input.Focused = len(input.Windows)
 			}
 
-			if minSize, ok := e.minSizes[win.Number]; ok {
-				win.MinSize = &minSize
-			} else if minSize, ok := e.appMinSizes[win.BundleID]; ok {
+			if minSize := e.minSizeLocked(win.Number); minSize != (action.MinSize{}) {
 				win.MinSize = &minSize
 			}
 

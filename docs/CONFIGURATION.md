@@ -63,8 +63,6 @@ log_level = "info"
 
 `mimi action` runs on the daemon when one listens on this socket, and in its own process when none does. If the CLI and the daemon read different configs, they can disagree on the socket, and actions then run without the daemon. See [Troubleshooting](TROUBLESHOOTING.md#an-action-ignores-the-daemon).
 
-mimi keeps `minsizes.json` in the same directory. It has the smallest size each app's windows take, so mimi does not have to learn them again after a restart.
-
 ### service_path
 
 A login service does not get the `PATH` of your shell. When a hook works in your terminal and not under the service, put the directory of its command here:

@@ -132,7 +132,7 @@ title in the input event.
 | `startup` | The daemon started with tiling on | none |
 | `reload` | A reload switched tiling on, or changed the layouts, a rule, or the tab bar. Also after `mimi config reload` or **Reload Config**, and when the user switches the layout of a space | none |
 | `preview` | `mimi tiling preview` | none |
-| `relayout` | `mimi tiling relayout` or `resume`. Also when mimi has learned a `minSize`, and after a drag that a change of displays caused | none |
+| `relayout` | `mimi tiling relayout` or `resume`. Also when a window kept more than the size it was asked for, and after a drag that a change of displays caused | none |
 | `command` | `mimi tiling cmd <name> [args...]` | `name`, `args` |
 | `window_move` | Unless `relayout_on_drag` is off, the user released a drag that moved a window more than it resized it | `windows`, `modifiers`, `tab` |
 | `window_resize` | Unless `relayout_on_drag` is off, the user released a drag that resized a window at least as much as it moved it | `windows`, `modifiers` |
@@ -192,16 +192,20 @@ The same object `mimi query windows` prints, plus `minSize`.
 | `order` | integer | always | Its place in the stacking order among the desktop's windows, `0` for the one in front. Numbers compare but need not start at 0 or run without gaps. |
 | `space` | integer | always | The 1-based index of the space it is on, `0` for a window assigned to every space. |
 | `display` | integer | always | The `index` of the display holding its centre, which in an input is always `display.index`. |
-| `minSize` | object | when learned | The size the window kept the last time mimi asked it for less. Before the window has refused anything, the largest size any window of its app has kept. `width` and `height` in points, `0` on an axis taken as asked. Give the window at least this. |
+| `minSize` | object | when known | The smallest size the window takes. `width` and `height` in points, `0` on an axis where mimi does not know it. Give the window at least this. |
 
 `windows` is ordered by position, the order `focus_window` cycles. `order`
 says which window is in front.
 
-macOS gives no way to read the smallest size of an app's windows. mimi learns
-`minSize` when a window stays larger than the frame that mimi gave it. mimi
-keeps the largest minimum per app across restarts, in `minsizes.json` beside
-the socket file. A window's own minimum lasts until the daemon stops.
-`mimi tiling state` shows both, as `minSizes` and `appMinSizes`.
+mimi reads `minSize` from the window server before each run of the layout, so
+the layout gets the new value after an app changes it. Some apps refuse a size
+and never report their smallest one. When such a window stays more than 24 points
+larger than the frame that mimi gave it, mimi learns the size it kept and runs
+the layout again. mimi ignores a smaller difference, because a terminal rounds
+its size to whole cells.
+
+mimi forgets a learned size after 5 minutes, the next time a window opens or
+closes, and the layout can then ask for less. `mimi tiling state` shows the learned sizes, as `minSizes`.
 
 ### Stack
 

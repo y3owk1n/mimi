@@ -344,12 +344,9 @@ def clamp(value, low, high):
 
 
 def min_sizes(inp):
-    """{number: (width, height)} for every window mimi has seen refuse a
-    smaller size: the width and height it kept instead, 0 on an axis it
-    took as asked. mimi learns these by writing and reading back, since
-    macOS gives no way to ask, and hands them back as each window's
-    `minSize`. Give such a window that much and share the rest out, or it
-    lands over its neighbour."""
+    """{number: (width, height)}, the smallest size each window takes, 0 on
+    an axis where mimi does not know it. Give a window that much and share the
+    rest out, or it lands over its neighbour."""
     sizes = {}
     for w in inp["windows"]:
         m = w.get("minSize")
