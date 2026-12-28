@@ -160,12 +160,19 @@ func TestEngine_PlacementNow_KnowsWindowsTheLayoutHasNotRunFor(t *testing.T) {
 		}
 	}
 
+	// The pass reads the windows again in the background, so a change to them
+	// takes the lock.
+	desktop.mu.Lock()
 	desktop.windows.Windows = append(desktop.windows.Windows, entry(3, "C"), entry(4, "D"))
+	desktop.mu.Unlock()
 
 	wantNow("two windows opened", []uint32{1, 3}, []uint32{2}, []uint32{4})
 
 	desktop.spaceIDs = map[uint32]uint64{7: 6000}
+
+	desktop.mu.Lock()
 	desktop.windows.Windows = []action.WindowEntry{entry(5, "E"), entry(6, "D")}
+	desktop.mu.Unlock()
 
 	wantNow("on another space", []uint32{5}, []uint32{}, []uint32{6})
 
