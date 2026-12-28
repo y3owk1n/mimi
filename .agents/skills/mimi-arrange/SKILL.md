@@ -60,7 +60,9 @@ An older mimi has no `mimi tiling windows` or `mimi tiling pause`. There, set
 Save where the windows are, once, before the first change:
 
 ```bash
-mimi query windows | jq '[.windows[] | {number, frame}]' > "${TMPDIR:-/tmp}/mimi-undo.json"
+undo=$(mktemp "${TMPDIR:-/tmp}/mimi-undo.XXXXXX")
+mimi query windows | jq '[.windows[] | {number, frame}]' > "$undo"
+echo "$undo"
 ```
 
 Then place them:
@@ -75,7 +77,7 @@ JSON
 Then query again and compare. An app can refuse to get smaller than its own
 minimum. When one does, give it the size it kept and fit the others around it.
 
-`mimi action apply_frames --file "${TMPDIR:-/tmp}/mimi-undo.json"` puts the
+`mimi action apply_frames --file <path>`, with the path it printed, puts the
 windows back. Tell the user that command.
 
 The file does not have the space of a window. When you bring one over in step 1,
