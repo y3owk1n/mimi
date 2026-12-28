@@ -1,0 +1,4 @@
+interface:
+  display_name: "Arrange Windows"
+  short_description: "Place open windows where you ask, once or as a script"
+  default_prompt: "Use $mimi-arrange to put my open windows where I describe, and save it as a script if I ask."
