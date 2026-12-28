@@ -615,6 +615,12 @@ func reloadConfig(
 	outcome.ReinstallOnly = changes.reinstallOnly
 	cfgReloader.record(outcome)
 
+	// Someone who asks for a reload may have edited a layout. A saved config
+	// says nothing about the layouts.
+	if trigger == reloadTriggerSighup {
+		cfgReloader.reloadLayouts()
+	}
+
 	warnUnknownKeys(newCfg, logger)
 
 	if changes.empty() {

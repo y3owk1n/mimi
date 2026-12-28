@@ -168,6 +168,16 @@ func (rl *reloader) LastReload() *Reload {
 	return rl.last.Load()
 }
 
+// reloadLayouts has the tiling engine run its layouts from their files again.
+func (rl *reloader) reloadLayouts() {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	if rl.pipeline.engines != nil {
+		rl.pipeline.engines.tiler.ReloadLayouts()
+	}
+}
+
 // record keeps outcome as how the last reload went.
 func (rl *reloader) record(outcome Reload) {
 	rl.last.Store(&outcome)

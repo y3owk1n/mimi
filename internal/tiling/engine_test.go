@@ -1356,6 +1356,62 @@ func TestEngine_Update_KeepsAResidentLayoutUnlessItChanges(t *testing.T) {
 	pass(1)
 }
 
+// TestEngine_ReloadLayouts_RunsAnEditedLayout pins that a reload the user asks
+// for runs a resident layout from its file again, and lays the windows out.
+func TestEngine_ReloadLayouts_RunsAnEditedLayout(t *testing.T) {
+	t.Parallel()
+
+	layout := filepath.Join(t.TempDir(), "layout.sh")
+	write := func(width string) {
+		t.Helper()
+
+		//nolint:gosec // a layout has to be executable
+		err := os.WriteFile(layout, []byte(`#!/bin/sh
+while read -r line; do
+	echo '{"frames":[{"number":1,"frame":{"x":0,"y":0,"width":`+width+`,"height":100}}]}'
+done
+`), 0o700)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	desktop := newDesktop()
+	engine := tiling.New(desktop, nil, nil)
+	t.Cleanup(engine.Close)
+
+	cfg := enabled(layout)
+	cfg.LayoutMode = config.LayoutModeResident
+
+	applied := func(want float64) {
+		t.Helper()
+
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			desktop.mu.Lock()
+			count := len(desktop.applied)
+			done := count > 0 && desktop.applied[count-1][0].Frame.Width == want
+			desktop.mu.Unlock()
+
+			if done {
+				return
+			}
+		}
+
+		t.Fatalf("no window was given the width %v", want)
+	}
+
+	write("200")
+	engine.Update(cfg, shell)
+
+	go engine.Run(t.Context(), make(events.Subscriber))
+
+	applied(200)
+
+	write("300")
+	engine.ReloadLayouts()
+	applied(300)
+}
+
 // TestEngine_Update_KeepsOneResidentPerProgram pins that each distinct layout
 // program gets a resident of its own, that a reload keeping a program keeps
 // its resident, and that the engine stops a program the config no longer
