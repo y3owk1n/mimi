@@ -19,6 +19,9 @@ type Stacker interface {
 	// frame the layout gave it. animation is how the pass moves the windows,
 	// nil for at once.
 	Show(stacks []PlacedStack, animation *action.Animation)
+	// Clear takes every stack off screen, the ones on other spaces too, which
+	// Show leaves there.
+	Clear()
 }
 
 // SetStacks names what draws the stacks a layout names. The daemon hands in

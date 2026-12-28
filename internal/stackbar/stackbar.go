@@ -64,9 +64,13 @@ type Tracker struct {
 	mu      sync.Mutex
 	enabled bool
 	height  float64
-	// shown is the bars on screen, so a report of none after none draws
-	// nothing, and a title that changes has a tab to go in.
+	// shown is the bars of the last report, so a title that changes has a tab
+	// to go in.
 	shown []Bar
+	// drawn is whether any bar was drawn since the last Clear. The bars of a
+	// space that is not in front stay up after a report of none, so the next
+	// one must draw again.
+	drawn bool
 	// passes counts the reports from the engine, so a click that failed does
 	// not undo what a later one drew.
 	passes uint64
@@ -92,9 +96,16 @@ func (t *Tracker) Update(cfg config.StackbarConfig) {
 	t.enabled, t.height = cfg.Enabled, cfg.Height
 
 	if switchedOff {
-		t.shown = nil
-		t.draw.Clear()
+		t.clearLocked()
 	}
+}
+
+// Clear takes every bar off screen, on every space.
+func (t *Tracker) Clear() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.clearLocked()
 }
 
 // Reserve is the height a stack's bar needs at the top of its frame, which the
@@ -128,12 +139,12 @@ func (t *Tracker) Show(stacks []tiling.PlacedStack, animation *action.Animation)
 		bars = append(bars, barOf(stack, height))
 	}
 
-	if len(bars) == 0 && len(t.shown) == 0 {
+	if len(bars) == 0 && !t.drawn {
 		return
 	}
 
 	t.passes++
-	t.shown = bars
+	t.shown, t.drawn = bars, true
 	t.draw.Sync(bars, animation)
 }
 
@@ -246,4 +257,11 @@ func (t *Tracker) retitle(evt events.Event) {
 	t.shown[bar].Tabs = slices.Clone(t.shown[bar].Tabs)
 	t.shown[bar].Tabs[tab].Title = title
 	t.draw.Sync(t.shown, nil)
+}
+
+// clearLocked is Clear under the lock.
+func (t *Tracker) clearLocked() {
+	t.passes++
+	t.shown, t.drawn = nil, false
+	t.draw.Clear()
 }
