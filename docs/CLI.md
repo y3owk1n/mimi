@@ -643,7 +643,7 @@ ok    service              loaded and running (pid 4310)
 warn  hook commands        not on the service PATH: sketchybar
       fix: set settings.service_path and run mimi services install, or call the command by absolute path
 ok    log file             /Users/me/.local/share/mimi/mimi.log
-ok    layout               /Users/me/.config/mimi/tiling/bsp.py: 2 frames for 2 windows
+ok    layout               /Users/me/.config/mimi/tiling/bsp.py: 5 frames for 5 windows
 ok    space switch         macOS 27 encoding
 ```
 
@@ -655,7 +655,7 @@ ok    space switch         macOS 27 encoding
 | `service` | The login service, and the name of another installer's service when that one runs mimi |
 | `hook commands` | Whether the `PATH` of the service has the command of every hook |
 | `log file` | Whether mimi can write it |
-| `layout` | Whether each layout answers for two made-up windows. No real window moves |
+| `layout` | Whether each layout answers for one, two, and five made-up windows. No real window moves |
 | `space switch` | How mimi switches spaces on this macOS. On macOS 27 and later it fails while **Swipe between full-screen applications** is off in Trackpad settings |
 
 `--json` prints the checks as one line of JSON, each with `name`, `status`, `detail`, and `fix` when there is one:
@@ -663,6 +663,12 @@ ok    space switch         macOS 27 encoding
 ```
 $ mimi doctor --json | jq -c '.[0]'
 {"name":"config","status":"ok","detail":"/Users/me/.config/mimi/config.toml"}
+```
+
+`--report` prints the checks as Markdown for a GitHub issue. It adds the versions and what the daemon has on, and writes your home directory as `~`. Read it before you post it, since a check can name a hook command or a layout.
+
+```bash
+mimi doctor --report | pbcopy
 ```
 
 ---

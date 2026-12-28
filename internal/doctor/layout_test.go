@@ -12,14 +12,14 @@ import (
 const (
 	shell  = "/bin/sh"
 	sample = "bsp.py"
+
+	// keepFrames is a jq filter that leaves every window where it is.
+	keepFrames = `{frames: [.windows[] | {number, frame}], state: null}`
 )
 
 func TestRunLayout_CountsTheFramesALayoutAnswers(t *testing.T) {
-	command := `printf '{"frames":[{"number":1,"frame":{"x":0,"y":0,"width":1,"height":1}},` +
-		`{"number":2,"frame":{"x":1,"y":0,"width":1,"height":1}}],"state":null}'`
-
-	run := doctor.RunLayout(t.Context(), shell, command, time.Second)
-	if run.Err != nil || run.Frames != 2 || run.Windows != 2 || run.Empty {
+	run := doctor.RunLayout(t.Context(), shell, `jq -c '`+keepFrames+`'`, time.Second)
+	if run.Err != nil || run.Frames != run.Windows || run.Frames == 0 || run.Empty {
 		t.Fatalf("got %+v", run)
 	}
 
@@ -43,7 +43,13 @@ func TestRunLayout_ReportsEachWayALayoutBreaks(t *testing.T) {
 			"moves nothing",
 			`echo '{"frames":[],"state":null}'`,
 			doctor.Warn,
-			"no frames for 2 windows",
+			"no frames for 1 window(s)",
+		},
+		{
+			"breaks on more than two windows",
+			`jq -c 'if (.windows | length) > 2 then error("boom") else ` + keepFrames + ` end'`,
+			doctor.Fail,
+			"with 5 window(s)",
 		},
 	}
 

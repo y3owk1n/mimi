@@ -258,7 +258,7 @@ See [A layout per display or space](CONFIGURATION.md#a-layout-per-display-or-spa
 
 ## When nothing happens
 
-Run `mimi doctor` first. Its `layout` line runs your layout on two made-up windows and says what went wrong.
+Run `mimi doctor` first. Its `layout` line runs your layout on up to five made-up windows and says what went wrong.
 
 **No window moves.**
 

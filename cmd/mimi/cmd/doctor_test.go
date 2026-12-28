@@ -82,3 +82,26 @@ func TestDoctor_JSONPrintsEveryCheckAndStillExitsNonZero(t *testing.T) {
 		t.Fatalf("checks %+v, want the config check failed", checks)
 	}
 }
+
+// TestDoctor_ReportLeavesOutTheHomeDirectory pins what a user pastes into a
+// public issue: the versions and every check, with no path that names them.
+func TestDoctor_ReportLeavesOutTheHomeDirectory(t *testing.T) {
+	xdg := isolateConfigHome(t)
+	writeConfigFile(t, filepath.Join(xdg, "mimi", "config.toml"), "")
+
+	out, _ := runCommand(t, "doctor", "--report")
+
+	for _, want := range []string{
+		"- mimi: " + Version,
+		"- macOS: ",
+		"~/.config/mimi/config.toml",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+
+	if home := filepath.Dir(xdg); strings.Contains(out, home) {
+		t.Errorf("the report names the home directory %s:\n%s", home, out)
+	}
+}
