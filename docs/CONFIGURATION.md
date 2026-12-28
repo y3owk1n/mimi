@@ -208,7 +208,7 @@ A leading `!` on `app`, `bundle_id`, or `title` matches every other window.
 | `space`, `display` | Where the window opens. With both set, mimi uses `display` only when Displays have separate Spaces is off. With it on, a space is on one display, so mimi uses `space` alone |
 | `follow` | `false` stays on your space when the window opens on another. The default is `true` |
 
-The last rule that matches decides. mimi moves a window when it opens. When the daemon starts, and when a reload changes the rules, it also moves the windows that are open already, and does not follow them. In between, a window stays where you drag it.
+The last rule that matches decides. mimi moves a window when it opens. When the daemon starts, and when a reload changes the rules, it also moves the windows that are open already, and does not follow them. mimi cannot change the display of a window on a hidden space, so `display` skips those windows. In between, a window stays where you drag it.
 
 ### A layout per display or space
 

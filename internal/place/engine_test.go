@@ -2,6 +2,7 @@ package place_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -31,6 +32,9 @@ type fakeDesktop struct {
 	displays map[uint32]int
 	// spanning is whether every display shows the same space.
 	spanning bool
+	// hidden is a window on a space that is not in front until it moves to
+	// another space.
+	hidden uint32
 }
 
 func (d *fakeDesktop) desktop() place.Desktop {
@@ -102,15 +106,36 @@ func (d *fakeDesktop) desktop() place.Desktop {
 		},
 		MoveToSpace: func(_ int, number uint32, space int, follow bool) error {
 			d.record(move{toSpace, number, space, follow})
+			d.show(number)
 
 			return nil
 		},
 		MoveToDisplay: func(_ int, number uint32, display int, follow bool) error {
+			if d.isHidden(number) {
+				return errHidden
+			}
+
 			d.record(move{toDisplay, number, display, follow})
 
 			return nil
 		},
 		SpacesSpanDisplays: func() bool { return d.spanning },
+	}
+}
+
+func (d *fakeDesktop) isHidden(number uint32) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return d.hidden == number
+}
+
+func (d *fakeDesktop) show(number uint32) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if d.hidden == number {
+		d.hidden = 0
 	}
 }
 
@@ -169,6 +194,8 @@ const (
 	toDisplay = "display"
 	slackGlob = "com.tinyspeck.*"
 )
+
+var errHidden = errors.New("window is not on the active space")
 
 func settle() { time.Sleep(150 * time.Millisecond) }
 
@@ -299,6 +326,20 @@ func TestEngine_MovesToBothOnlyWhenSpacesSpanDisplays(t *testing.T) {
 				t.Fatalf("moves = %v, want %v", got, test.want)
 			}
 		})
+	}
+}
+
+// TestEngine_MovesAHiddenWindowToItsDisplayAfterItsSpace covers a window that
+// the display move reaches only once the space move brings it to the front.
+func TestEngine_MovesAHiddenWindowToItsDisplayAfterItsSpace(t *testing.T) {
+	t.Parallel()
+
+	desktop := &fakeDesktop{spanning: true, hidden: 1}
+	runEngine(t, desktop, []config.TilingRule{{BundleID: slackGlob, Space: 4, Display: 2}})
+
+	want := []move{{toSpace, 1, 4, false}, {toDisplay, 1, 2, false}}
+	if got := desktop.recorded(); !slices.Equal(got, want) {
+		t.Fatalf("moves = %v, want %v", got, want)
 	}
 }
 
