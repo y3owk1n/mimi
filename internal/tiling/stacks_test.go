@@ -301,3 +301,51 @@ func TestEngine_Pass_ShowsTheLayoutAStackedWindowWhereItPutIt(t *testing.T) {
 		}
 	}
 }
+
+// reportingTwoWindows is a desktop whose windows report a smallest size.
+type reportingTwoWindows struct {
+	*fakeDesktop
+
+	least action.MinSize
+}
+
+func (d *reportingTwoWindows) MinSizes(numbers []uint32) map[uint32]action.MinSize {
+	sizes := map[uint32]action.MinSize{}
+	for _, number := range numbers {
+		sizes[number] = d.least
+	}
+
+	return sizes
+}
+
+// TestEngine_Pass_AddsTheTabBarToTheMinimumHeight pins that a stacked window
+// at its smallest height still has it with the tab bar's room off its frame.
+func TestEngine_Pass_AddsTheTabBarToTheMinimumHeight(t *testing.T) {
+	t.Parallel()
+
+	desktop := &reportingTwoWindows{
+		fakeDesktop: twoWindowDesktop(),
+		least:       action.MinSize{Width: 300, Height: 200},
+	}
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.SetStacks(&heard{reserve: 28})
+	engine.Update(enabled(stacking), shell)
+
+	err := engine.Pass(t.Context(), tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	inputs, _, err := engine.Preview(t.Context(), tiling.Event{Kind: tiling.EventPreview})
+	if err != nil {
+		t.Fatalf("Preview() error = %v", err)
+	}
+
+	want := action.MinSize{Width: 300, Height: 228}
+	for _, win := range inputs[0].Windows {
+		if win.MinSize == nil || *win.MinSize != want {
+			t.Fatalf("minSize of window %d = %+v, want %+v", win.Number, win.MinSize, want)
+		}
+	}
+}

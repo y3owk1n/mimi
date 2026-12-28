@@ -459,6 +459,38 @@ func WindowList(onScreenOnly bool) []ListedWindow {
 	return windows
 }
 
+// Size is a width and a height in points.
+type Size struct {
+	W, H float64
+}
+
+// MinSizes is the smallest size the application allows each window, by
+// window number. It has 0 on an axis the window server knows no minimum for, and
+// leaves out a window with none on either axis.
+func MinSizes(numbers []uint32) map[uint32]Size {
+	if len(numbers) == 0 {
+		return nil
+	}
+
+	values := make([]float64, len(numbers)*2) //nolint:mnd // a width and a height
+	C.MimiReadMinSizes(
+		(*C.uint32_t)(unsafe.Pointer(&numbers[0])),
+		C.int(len(numbers)),
+		(*C.double)(unsafe.Pointer(&values[0])),
+	)
+
+	sizes := make(map[uint32]Size, len(numbers))
+
+	for index, number := range numbers {
+		size := Size{W: values[index*2], H: values[index*2+1]}
+		if size != (Size{}) {
+			sizes[number] = size
+		}
+	}
+
+	return sizes
+}
+
 // ApplicationWindow is one of an application's windows as Accessibility
 // lists it: the element, its window server number, and whether it is a real
 // top-level window rather than a sheet or a popup.

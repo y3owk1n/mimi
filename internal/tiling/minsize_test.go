@@ -5,8 +5,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -444,7 +442,7 @@ func TestEngine_Reset_ForgetsMinimums(t *testing.T) {
 		minWidth: 600,
 	}
 	engine := New(desktop, nil, nil)
-	engine.minSizes[7] = action.MinSize{Width: 900}
+	engine.minSizes[7] = learnedMinSize{size: action.MinSize{Width: 900}, at: time.Now()}
 	engine.Update(config.TilingConfig{
 		Enabled:     true,
 		TimeoutSecs: 5,
@@ -459,11 +457,11 @@ func TestEngine_Reset_ForgetsMinimums(t *testing.T) {
 
 	engine.Wait()
 
-	if got := engine.minSizes[7]; got != (action.MinSize{Width: 900}) {
+	if got := engine.minSizes[7].size; got != (action.MinSize{Width: 900}) {
 		t.Fatalf("minSize for a window on another space = %+v after a pass, want kept", got)
 	}
 
-	if got := engine.minSizes[2]; got != (action.MinSize{Width: 600}) {
+	if got := engine.minSizes[2].size; got != (action.MinSize{Width: 600}) {
 		t.Fatalf("minSize = %+v, want width 600", got)
 	}
 
@@ -599,73 +597,6 @@ func TestEngine_Run_KeepsASpaceSwitchPassUnderItsMoveEchoes(t *testing.T) {
 	<-done
 }
 
-// TestEngine_SetStore_SeedsNewWindowsFromTheirApplication pins the store:
-// a minimum learned for one window is kept for its application, written
-// to the store, read back by the next engine, and handed to a window of
-// that application that has refused nothing yet.
-func TestEngine_SetStore_SeedsNewWindowsFromTheirApplication(t *testing.T) {
-	t.Parallel()
-
-	store := filepath.Join(t.TempDir(), "minsizes.json")
-
-	first := New(&clampingDesktop{}, nil, nil)
-	first.SetStore(store)
-
-	if !first.learnMinSize(
-		1,
-		"com.example.app",
-		1,
-		action.Frame{Width: 500, Height: 500},
-		action.Frame{Width: 600, Height: 500},
-	) {
-		t.Fatal("landing wider than asked did not report a new minimum")
-	}
-
-	first.saveMinSizes()
-
-	desktop := &clampingDesktop{
-		frames: map[uint32]action.Frame{
-			1: {Width: 500, Height: 500},
-			2: {X: 500, Width: 500, Height: 500},
-		},
-		minWidth: 600,
-	}
-	second := New(desktop, nil, nil)
-	second.SetStore(store)
-	second.Update(config.TilingConfig{Enabled: true, TimeoutSecs: 5, Layout: "cat"}, "/bin/sh")
-
-	inputs, _, err := second.Preview(context.Background(), Event{Kind: EventPreview})
-	if err != nil {
-		t.Fatalf("Preview() error = %v", err)
-	}
-
-	// The fake's windows carry no bundle id, so only one named as the app
-	// is seeded.
-	for index := range inputs[0].Windows {
-		inputs[0].Windows[index].BundleID = "com.example.app"
-	}
-
-	desktop.mu.Lock()
-	desktop.frames[1] = action.Frame{Width: 500, Height: 500}
-	desktop.mu.Unlock()
-
-	if got := second.appMinSizes["com.example.app"]; got != (action.MinSize{Width: 600}) {
-		t.Fatalf("appMinSizes = %+v after reading the store, want width 600", got)
-	}
-
-	_, err = second.Reset(true)
-	if err != nil {
-		t.Fatalf("Reset() error = %v", err)
-	}
-
-	third := New(&clampingDesktop{}, nil, nil)
-	third.SetStore(store)
-
-	if len(third.appMinSizes) != 0 {
-		t.Fatalf("appMinSizes = %v after a reset wrote the store, want none", third.appMinSizes)
-	}
-}
-
 // TestEngine_Run_DoesNotLearnFromAWindowStillResizing pins the read-back
 // against an application that applies a size late: the first read sees the
 // old, larger frame, and a minimum learned from it would be wrong. The
@@ -713,8 +644,8 @@ func TestEngine_Run_DoesNotLearnFromAWindowStillResizing(t *testing.T) {
 	engine.mu.Lock()
 	defer engine.mu.Unlock()
 
-	if len(engine.minSizes) != 0 || len(engine.appMinSizes) != 0 {
-		t.Fatalf("learned %v / %v, want nothing", engine.minSizes, engine.appMinSizes)
+	if len(engine.minSizes) != 0 {
+		t.Fatalf("learned %v, want nothing", engine.minSizes)
 	}
 }
 
@@ -751,32 +682,12 @@ func TestEngine_Run_DoesNotLearnFromAnUnansweredFrame(t *testing.T) {
 	engine.mu.Lock()
 	defer engine.mu.Unlock()
 
-	if len(engine.minSizes) != 0 || len(engine.appMinSizes) != 0 {
-		t.Fatalf("learned %v / %v, want nothing", engine.minSizes, engine.appMinSizes)
+	if len(engine.minSizes) != 0 {
+		t.Fatalf("learned %v, want nothing", engine.minSizes)
 	}
 
 	if got := engine.applied[2]; got.Width != 500 {
 		t.Fatalf("window 2 is placed at %+v, want the frame it was asked to take", got)
-	}
-}
-
-// TestEngine_SetStore_DiscardsAnOlderStore pins that what a build without
-// the confirming read learned is not carried forward.
-func TestEngine_SetStore_DiscardsAnOlderStore(t *testing.T) {
-	t.Parallel()
-
-	store := filepath.Join(t.TempDir(), "minsizes.json")
-
-	err := os.WriteFile(store, []byte(`{"com.apple.Safari":{"width":574,"height":1034}}`), 0o600)
-	if err != nil {
-		t.Fatalf("writing store: %v", err)
-	}
-
-	engine := New(&clampingDesktop{}, nil, nil)
-	engine.SetStore(store)
-
-	if len(engine.appMinSizes) != 0 {
-		t.Fatalf("appMinSizes = %v, want nothing from an unversioned store", engine.appMinSizes)
 	}
 }
 
@@ -890,4 +801,184 @@ func TestEngine_Pause_StopsTheRewriteOfARefusedFrame(t *testing.T) {
 
 	engine.background.Wait()
 	desktop.waitForApplies(t, 1, "the pass, and nothing after the pause")
+}
+
+// reportingDesktop is a clampingDesktop whose window server reports a smallest
+// width for window 2.
+type reportingDesktop struct {
+	*clampingDesktop
+
+	reported float64
+}
+
+func (d *reportingDesktop) MinSizes([]uint32) map[uint32]action.MinSize {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	return map[uint32]action.MinSize{2: {Width: d.reported}}
+}
+
+// sharing is a layout that gives window 2 its minimum, or half.
+const sharing = `jq -c '([.windows[1].minSize.width // 0, 500] | max) as $w | {frames: [` +
+	`{number: 1, frame: {x: 0, y: 0, width: (1000 - $w), height: 1000}}, ` +
+	`{number: 2, frame: {x: (1000 - $w), y: 0, width: $w, height: 1000}}], state: null}'`
+
+// halving is a layout that gives each window half, whatever it needs.
+const halving = `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 500, height: 1000}}, ` +
+	`{number: 2, frame: {x: 500, y: 0, width: 500, height: 1000}}], state: null}'`
+
+// runLayout starts an engine on desktop with layout, and returns it with the
+// channel that sends it events.
+func runLayout(t *testing.T, desktop Desktop, layout string) (*Engine, events.Subscriber) {
+	t.Helper()
+
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = 50 * time.Millisecond
+	engine.Update(config.TilingConfig{
+		Enabled: true, DebounceMS: 10, TimeoutSecs: 5, Layout: layout,
+	}, "/bin/sh")
+
+	sub := make(events.Subscriber, 8)
+
+	go engine.Run(t.Context(), sub)
+
+	return engine, sub
+}
+
+func twoHalves(minWidth float64) *clampingDesktop {
+	return &clampingDesktop{
+		frames: map[uint32]action.Frame{
+			1: {Width: 500, Height: 1000},
+			2: {X: 500, Width: 500, Height: 1000},
+		},
+		minWidth: minWidth,
+	}
+}
+
+// TestEngine_Run_GivesTheReportedMinimumOnTheFirstPass pins that a layout
+// makes room for a window before the window refuses anything, and that it
+// follows a minimum the application changes, both ways.
+func TestEngine_Run_GivesTheReportedMinimumOnTheFirstPass(t *testing.T) {
+	t.Parallel()
+
+	desktop := &reportingDesktop{clampingDesktop: twoHalves(600), reported: 600}
+	_, sub := runLayout(t, desktop, sharing)
+
+	desktop.waitForApplies(t, 1, "startup")
+	time.Sleep(confirmRefusal + 300*time.Millisecond)
+
+	for pass, want := range []float64{600, 550, 700} {
+		if pass > 0 {
+			desktop.mu.Lock()
+			desktop.minWidth, desktop.reported = want, want
+			desktop.mu.Unlock()
+
+			sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+		}
+
+		desktop.waitForApplies(t, pass+1, "one pass each, with nothing to learn")
+
+		if got := desktop.widthAsked(pass, 2); got != want {
+			t.Fatalf("pass %d asked width %v for window 2, want its minimum %v", pass, got, want)
+		}
+	}
+}
+
+// TestEngine_Run_AsksOnceWhenALayoutIgnoresTheReportedMinimum pins that a
+// window at its reported minimum is no refusal. The engine has nothing to
+// learn from it, so it asks for no other pass. Window 1 lands late, which makes
+// the engine read every window a second time.
+func TestEngine_Run_AsksOnceWhenALayoutIgnoresTheReportedMinimum(t *testing.T) {
+	t.Parallel()
+
+	desktop := &reportingDesktop{clampingDesktop: twoHalves(600), reported: 600}
+	desktop.frames[1] = action.Frame{Width: 900, Height: 1000}
+	desktop.lateReads = 1
+	engine, _ := runLayout(t, desktop, halving)
+
+	desktop.waitForApplies(t, 1, "startup")
+	time.Sleep(confirmRefusal + 500*time.Millisecond)
+
+	if got := desktop.count(); got != 1 {
+		t.Fatalf("applied %d times, want 1", got)
+	}
+
+	if got := engine.State().MinSizes; len(got) != 0 {
+		t.Fatalf("learned %v, want nothing", got)
+	}
+}
+
+// TestEngine_Run_LearnsWhatTheReportedMinimumLeavesOut pins that a window
+// which keeps more than the window server says still gets its room.
+func TestEngine_Run_LearnsWhatTheReportedMinimumLeavesOut(t *testing.T) {
+	t.Parallel()
+
+	desktop := &reportingDesktop{clampingDesktop: twoHalves(700), reported: 600}
+	runLayout(t, desktop, sharing)
+
+	desktop.waitForApplies(t, 2, "startup and the pass that learned the minimum")
+
+	if first, second := desktop.widthAsked(0, 2), desktop.widthAsked(1, 2); first != 600 ||
+		second != 700 {
+		t.Fatalf("asked widths %v then %v for window 2, want 600 then 700", first, second)
+	}
+}
+
+// TestEngine_Run_DoesNotLearnFromARoundedSize pins that a terminal, which
+// lands a few points larger than asked to fit whole cells, gets no minimum.
+// With one it could not get narrower again.
+func TestEngine_Run_DoesNotLearnFromARoundedSize(t *testing.T) {
+	t.Parallel()
+
+	desktop := twoHalves(515)
+	engine, _ := runLayout(t, desktop, sharing)
+
+	desktop.waitForApplies(t, 1, "startup")
+	time.Sleep(confirmRefusal + 500*time.Millisecond)
+
+	if got := engine.State().MinSizes; len(got) != 0 || desktop.count() != 1 {
+		t.Fatalf("learned %v in %d passes, want nothing in 1", got, desktop.count())
+	}
+}
+
+// TestEngine_Run_AsksForLessAgainAfterAWhile pins the way out of a learned
+// minimum. A layout never asks for less than it, so the engine drops an old one
+// when a window opens or closes. Any other event keeps it, since the window
+// may still need it and would overlap for a moment.
+func TestEngine_Run_AsksForLessAgainAfterAWhile(t *testing.T) {
+	t.Parallel()
+
+	desktop := twoHalves(600)
+	engine, sub := runLayout(t, desktop, sharing)
+
+	desktop.waitForApplies(t, 2, "startup and the pass that learned the minimum")
+
+	desktop.mu.Lock()
+	desktop.minWidth = 0
+	desktop.mu.Unlock()
+
+	sub <- events.Event{Kind: events.WindowClosed, PID: 10}
+
+	desktop.waitForApplies(t, 3, "a window closed soon after")
+
+	engine.mu.Lock()
+	engine.minSizes[2] = learnedMinSize{
+		size: action.MinSize{Width: 600},
+		at:   time.Now().Add(-learnedMinSizeAge - time.Second),
+	}
+	engine.mu.Unlock()
+
+	sub <- events.Event{Kind: events.WindowFocus, PID: 10}
+
+	desktop.waitForApplies(t, 4, "a focus change a while after")
+
+	sub <- events.Event{Kind: events.WindowClosed, PID: 10}
+
+	desktop.waitForApplies(t, 5, "a window closed a while after")
+
+	for pass, want := range []float64{500, 600, 600, 600, 500} {
+		if got := desktop.widthAsked(pass, 2); got != want {
+			t.Errorf("pass %d asked width %v for window 2, want %v", pass, got, want)
+		}
+	}
 }

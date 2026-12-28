@@ -1,12 +1,8 @@
 package tiling
 
 import (
-	"encoding/json"
-	"errors"
-	"io/fs"
+	"maps"
 	"math"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -17,66 +13,57 @@ import (
 // the engine reads its windows where they are.
 const landingLimit = 5 * time.Second
 
-// SetStore names the file the engine keeps what it has learned of
-// applications' minimums in, and reads what an earlier daemon left there.
-// A file that cannot be read starts the engine with nothing, as no file
-// does.
-func (e *Engine) SetStore(path string) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
+// roundingSlack is how much larger than asked a window may land before the
+// engine takes that as a minimum. A terminal rounds its size to whole cells, so
+// it lands up to half a cell larger, at any size.
+const roundingSlack = 24.0
 
-	e.store = path
+// learnedMinSizeAge is how long the engine keeps a minimum it learned before
+// it asks the window for less again. It drops an older one only as a window
+// opens or closes, when the layout moves the windows anyway.
+const learnedMinSizeAge = 5 * time.Minute
 
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			e.logger.Warnw(
-				"learned minimums discarded",
-				"reason",
-				"unreadable",
-				"path",
-				path,
-				"err",
-				err,
-			)
-		}
+// learnedMinSize is a minimum the engine learned, and when.
+type learnedMinSize struct {
+	size action.MinSize
+	at   time.Time
+}
 
+// readMinSizesLocked reads the smallest size of each window from a desktop
+// that can tell. The caller holds the lock.
+func (e *Engine) readMinSizesLocked(windows action.WindowsInfo) {
+	desktop, ok := e.desktop.(minSizer)
+	if !ok {
 		return
 	}
 
-	var kept minSizeStore
-
-	err = json.Unmarshal(data, &kept)
-	if err != nil {
-		e.logger.Warnw("learned minimums discarded", "reason", "unreadable", "path", path)
-
-		return
+	numbers := make([]uint32, 0, len(windows.Windows))
+	for _, win := range windows.Windows {
+		numbers = append(numbers, win.Number)
 	}
 
-	if kept.Version != minSizeStoreVersion {
-		// A store without this version was written by a build that could
-		// learn a minimum from a window that had not finished resizing.
-		// The engine drops what it holds and learns again.
-		e.logger.Infow("learned minimums discarded", "reason", "older_build", "path", path)
+	e.reported = desktop.MinSizes(numbers)
+}
 
-		return
-	}
+// minSizeLocked is the smallest size a window takes: on each axis the larger
+// of what the window server reports and what the engine learned. The caller
+// holds the lock.
+func (e *Engine) minSizeLocked(number uint32) action.MinSize {
+	reported, learned := e.reported[number], e.minSizes[number].size
 
-	e.appMinSizes = kept.Apps
-	if e.appMinSizes == nil {
-		e.appMinSizes = map[string]action.MinSize{}
+	return action.MinSize{
+		Width:  math.Max(reported.Width, learned.Width),
+		Height: math.Max(reported.Height, learned.Height),
 	}
 }
 
-// minSizeStoreVersion is the version of the store on disk. It moved to 2
-// when a refusal started to need a second read to be believed, so what an
-// earlier build learned is dropped rather than carried on.
-const minSizeStoreVersion = 2
-
-// minSizeStore is the file the applications' minimums are kept in.
-type minSizeStore struct {
-	Version int                       `json:"version"`
-	Apps    map[string]action.MinSize `json:"apps"`
+// expireMinSizesLocked drops the minimums the engine learned a while ago. A
+// layout gives a window its minimum, so nothing else would show that the
+// window takes less by now. The caller holds the lock.
+func (e *Engine) expireMinSizesLocked() {
+	maps.DeleteFunc(e.minSizes, func(_ uint32, learned learnedMinSize) bool {
+		return time.Since(learned.at) > learnedMinSizeAge
+	})
 }
 
 // animationSettle is how long after an animated apply the windows have
@@ -215,7 +202,8 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 }
 
 // refusedLocked is the asked frame of every window that is larger than it
-// on an axis. The caller holds the lock.
+// on an axis, and larger than the window server says it has to be. The caller
+// holds the lock.
 func (e *Engine) refusedLocked(windows action.WindowsInfo) []action.WindowFrame {
 	var suspect []action.WindowFrame
 
@@ -225,7 +213,9 @@ func (e *Engine) refusedLocked(windows action.WindowsInfo) []action.WindowFrame 
 			continue
 		}
 
-		if win.Frame.Width > asked.Width+samePoint || win.Frame.Height > asked.Height+samePoint {
+		least := e.reported[win.Number]
+		if win.Frame.Width > math.Max(asked.Width, least.Width)+samePoint ||
+			win.Frame.Height > math.Max(asked.Height, least.Height)+samePoint {
 			suspect = append(suspect, action.WindowFrame{Number: win.Number, Frame: asked})
 		}
 	}
@@ -238,7 +228,7 @@ func (e *Engine) refusedLocked(windows action.WindowsInfo) []action.WindowFrame 
 // have the minimum. The caller holds the lock.
 func (e *Engine) shrunkLocked(windows action.WindowsInfo) bool {
 	for _, win := range windows.Windows {
-		minSize, ok := e.minSizes[win.Number]
+		learned, ok := e.minSizes[win.Number]
 		if !ok || win.Unanswered {
 			continue
 		}
@@ -247,8 +237,8 @@ func (e *Engine) shrunkLocked(windows action.WindowsInfo) bool {
 			continue
 		}
 
-		if win.Frame.Width < minSize.Width-samePoint ||
-			win.Frame.Height < minSize.Height-samePoint {
+		if win.Frame.Width < learned.size.Width-samePoint ||
+			win.Frame.Height < learned.size.Height-samePoint {
 			return true
 		}
 	}
@@ -293,14 +283,12 @@ func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 		}
 
 		if asked, ok := e.requested[win.Number]; ok &&
-			e.learnMinSize(win.Number, win.BundleID, win.Display, asked, win.Frame) {
+			e.learnMinSize(win.Number, win.Display, asked, win.Frame) {
 			learned = true
 		}
 	}
 
 	if learned {
-		e.saveMinSizes()
-
 		select {
 		case e.wake <- Event{Kind: EventRelayout}:
 		default:
@@ -313,20 +301,7 @@ func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 // growth asks for a pass: a layout that honors the minimum lands the
 // window where it asked, and one that ignores it lands it where it did
 // last time, so neither learns again and the passes stop.
-func (e *Engine) learnMinSize(
-	number uint32,
-	bundleID string,
-	display int,
-	asked, landed action.Frame,
-) bool {
-	// A window with no record of its own starts from its application's,
-	// which is what the layout was handed for it. Landing at that is
-	// expected, and asks for no pass.
-	minSize, known := e.minSizes[number]
-	if !known {
-		minSize = e.appMinSizes[bundleID]
-	}
-
+func (e *Engine) learnMinSize(number uint32, display int, asked, landed action.Frame) bool {
 	// The window server clamps a frame asked for past the edge of the
 	// display, and what lands is the clamp's size, not a minimum.
 	visible := e.visible[display]
@@ -340,144 +315,67 @@ func (e *Engine) learnMinSize(
 		return false
 	}
 
-	// No window has a minimum as large as its display. A window landed at
-	// that size took a frame that never applied, and is not a refusal.
-	wholeWidth := visible.Width > 0 && landed.Width >= visible.Width-samePoint
-	wholeHeight := visible.Height > 0 && landed.Height >= visible.Height-samePoint
-
-	grew := false
-
-	switch {
-	case wholeWidth:
-	case landed.Width > asked.Width+samePoint:
-		grew = grew || landed.Width > minSize.Width+samePoint
-		minSize.Width = landed.Width
-	case landed.Width < minSize.Width-samePoint:
-		minSize.Width = 0
+	was, reported := e.minSizes[number], e.reported[number]
+	now := action.MinSize{
+		Width: learnAxis(
+			was.size.Width, reported.Width, asked.Width, landed.Width, visible.Width),
+		Height: learnAxis(
+			was.size.Height, reported.Height, asked.Height, landed.Height, visible.Height),
 	}
 
-	switch {
-	case wholeHeight:
-	case landed.Height > asked.Height+samePoint:
-		grew = grew || landed.Height > minSize.Height+samePoint
-		minSize.Height = landed.Height
-	case landed.Height < minSize.Height-samePoint:
-		minSize.Height = 0
-	}
-
-	if was := e.minSizes[number]; was != minSize {
+	if was.size != now {
 		e.logger.Debugw(
 			"window minimum changed",
 			"window", number,
 			"asked_w", asked.Width, "asked_h", asked.Height,
 			"landed_w", landed.Width, "landed_h", landed.Height,
-			"was_w", was.Width, "was_h", was.Height,
-			"now_w", minSize.Width, "now_h", minSize.Height,
+			"was_w", was.size.Width, "was_h", was.size.Height,
+			"now_w", now.Width, "now_h", now.Height,
 		)
 	}
 
-	if minSize == (action.MinSize{}) {
+	if now == (action.MinSize{}) {
 		delete(e.minSizes, number)
-	} else {
-		if _, held := e.minSizes[number]; !held && len(e.minSizes) >= maxKeptMinSizes {
-			for other := range e.minSizes {
-				delete(e.minSizes, other)
 
-				break
-			}
+		return false
+	}
+
+	if was.size == now {
+		return false
+	}
+
+	if was.at.IsZero() && len(e.minSizes) >= maxKeptMinSizes {
+		for other := range e.minSizes {
+			delete(e.minSizes, other)
+
+			break
 		}
-
-		e.minSizes[number] = minSize
 	}
 
-	if grew && bundleID != "" {
-		app := e.appMinSizes[bundleID]
-		app.Width = math.Max(app.Width, minSize.Width)
-		app.Height = math.Max(app.Height, minSize.Height)
-		e.appMinSizes[bundleID] = app
-	}
+	e.minSizes[number] = learnedMinSize{size: now, at: time.Now()}
 
-	return grew
+	return now.Width > was.size.Width+samePoint || now.Height > was.size.Height+samePoint
 }
 
-// saveMinSizes writes the applications' minimums to the store, when there
-// is one. A write that fails is logged, and loses only the memory across a
-// restart. The caller holds the lock.
-func (e *Engine) saveMinSizes() {
-	if e.store == "" {
-		return
-	}
-
-	data, err := json.Marshal(minSizeStore{Version: minSizeStoreVersion, Apps: e.appMinSizes})
-	if err != nil {
-		return
-	}
-
-	err = os.MkdirAll(filepath.Dir(e.store), storeDirMode)
-	if err != nil {
-		e.logger.Warnw("learned minimums not saved", "path", e.store, "err", err)
-
-		return
-	}
-
-	err = writeStore(e.store, data)
-	if err != nil {
-		e.logger.Warnw("learned minimums not saved", "path", e.store, "err", err)
+// learnAxis is the minimum to keep on one axis of a window that landed at
+// landed when asked for asked. learned is the minimum kept so far, and reported
+// the one the window server gives, which the engine has no need to learn.
+func learnAxis(learned, reported, asked, landed, visible float64) float64 {
+	switch {
+	case visible > 0 && landed >= visible-samePoint:
+		// No window has a minimum as large as its display. This one took a
+		// frame that never applied.
+		return learned
+	case landed > asked+roundingSlack && landed > reported+samePoint:
+		return landed
+	case landed < learned-samePoint:
+		return 0
+	default:
+		return learned
 	}
 }
 
-// writeStore writes data to a temporary file and renames it over path. A
-// daemon stopped mid-write then leaves the previous store, not a truncated
-// one that the next start discards.
-func writeStore(path string, data []byte) error {
-	tmpFile, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp-*")
-	if err != nil {
-		return err
-	}
-
-	tmpPath := tmpFile.Name()
-
-	_, err = tmpFile.Write(data)
-	if err != nil {
-		_ = tmpFile.Close()
-		_ = os.Remove(tmpPath)
-
-		return err
-	}
-
-	// CreateTemp makes the file 0600, and the store has always been 0644.
-	err = tmpFile.Chmod(storeFileMode)
-	if err != nil {
-		_ = tmpFile.Close()
-		_ = os.Remove(tmpPath)
-
-		return err
-	}
-
-	err = tmpFile.Close()
-	if err != nil {
-		_ = os.Remove(tmpPath)
-
-		return err
-	}
-
-	err = os.Rename(tmpPath, path)
-	if err != nil {
-		_ = os.Remove(tmpPath)
-	}
-
-	return err
-}
-
-// storeDirMode and storeFileMode are the permissions of the store and the
-// directory made for it: the user's own, readable by all, as the socket's
-// directory is.
-const (
-	storeDirMode  = 0o755
-	storeFileMode = 0o644
-)
-
-// maxKeptMinSizes bounds the minimums the engine remembers. A window on
+// maxKeptMinSizes bounds the minimums the engine learned. A window on
 // another space is not listed by any read, so a minimum cannot be dropped
 // when its window closes without being dropped when its space is merely
 // left, and then it would be relearned, an overlap at a time, on every

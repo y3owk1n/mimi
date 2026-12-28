@@ -56,6 +56,12 @@ type windowExpecter interface {
 	ExpectWindow(pid int)
 }
 
+// minSizer is a Desktop that can read the smallest size of windows. It leaves
+// out a window with no known minimum.
+type minSizer interface {
+	MinSizes(numbers []uint32) map[uint32]action.MinSize
+}
+
 // Serializer runs fn where the desktop is safe to drive. The daemon hands in
 // the IPC server's action worker, so a pass never interleaves with an action
 // arriving over the socket; nil runs fn where it stands.
@@ -195,20 +201,14 @@ type Engine struct {
 	// windows. A change after that may be missing from what it read.
 	readAt time.Time
 	// requested is the frame every window in applied was last asked to
-	// take, and minSizes what each window kept instead of a smaller size
-	// it was asked for, on either axis. A layout that reads minSizes can
-	// give the window that much and share the rest out, rather than have
-	// it overlap a neighbor.
+	// take.
 	requested map[uint32]action.Frame
-	minSizes  map[uint32]action.MinSize
-	// appMinSizes is the largest minimum any window of an application has
-	// shown, by bundle identifier, and store is the file it is kept in
-	// between daemons, or empty to keep it in memory only. A window with
-	// no record of its own is handed its application's, so an app seen
-	// once is laid out right the first time its windows are, rather than
-	// once more after they refuse.
-	appMinSizes map[string]action.MinSize
-	store       string
+	// reported is the smallest size the last read gave for each window, and
+	// minSizes what the engine learned from a window that kept more than that.
+	// A layout is handed the larger of the two, so it can give the window that
+	// much and share the rest out.
+	reported map[uint32]action.MinSize
+	minSizes map[uint32]learnedMinSize
 	// resizeGrace is how long after an apply a resize event is taken to be
 	// the engine's own, and used to refresh applied rather than compared
 	// against it: an application that snaps its frame does so a moment
@@ -265,8 +265,7 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 		pending:     map[string]bool{},
 		applied:     map[uint32]action.Frame{},
 		requested:   map[uint32]action.Frame{},
-		minSizes:    map[uint32]action.MinSize{},
-		appMinSizes: map[string]action.MinSize{},
+		minSizes:    map[uint32]learnedMinSize{},
 		titles:      map[uint32]string{},
 		resizeGrace: defaultResizeGrace,
 		wake:        make(chan Event, 1),

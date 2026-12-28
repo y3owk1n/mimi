@@ -5,6 +5,7 @@ import (
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/geometry"
+	"github.com/y3owk1n/mimi/internal/native"
 )
 
 // WindowEntry is one window as the window listing reports it: the window
@@ -29,19 +30,18 @@ type WindowEntry struct {
 	// of the display holding the window's center, or the nearest one when
 	// the center is off every display. 0 when no display could be read.
 	Display int `json:"display"`
-	// MinSize is the smallest size the window has been seen to accept,
-	// when the tiling engine has asked it for less and watched it refuse:
-	// the width and height it kept instead, each 0 when the window took
-	// what it was given on that axis. Absent outside a layout input.
+	// MinSize is the smallest size the window takes, 0 on an axis
+	// where it is not known. Absent outside a layout input, and when it is
+	// known on neither axis.
 	MinSize *MinSize `json:"minSize,omitempty"`
 	// Unanswered is whether the application has not answered the last write of
 	// the window's frame. The window can then still move away from Frame.
 	Unanswered bool `json:"-"`
 }
 
-// MinSize is a lower bound on a window's size, learned rather than asked
-// for: macOS gives no way to read an application's minimum, but a window
-// written smaller than it lands at the minimum instead.
+// MinSize is the smallest size a window takes. The window server reports it
+// for most windows. An application can also refuse a size only when it is asked
+// for it, and the tiling engine learns that one from the size the window kept.
 type MinSize struct {
 	Width  float64 `json:"width"`
 	Height float64 `json:"height"`
@@ -328,6 +328,19 @@ func QueryWindowsWithTitles(known map[uint32]string) (WindowsInfo, error) {
 // engine calls it when the application creates a window.
 func ExpectWindow(pid int) {
 	defaultDesktop.expectWindow(pid)
+}
+
+// QueryMinSizes reads the smallest size of each window from the window
+// server, leaving out a window it knows no minimum for.
+func QueryMinSizes(numbers []uint32) map[uint32]MinSize {
+	read := native.MinSizes(numbers)
+
+	sizes := make(map[uint32]MinSize, len(read))
+	for number, size := range read {
+		sizes[number] = MinSize{Width: size.W, Height: size.H}
+	}
+
+	return sizes
 }
 
 // QueryDisplays lists the connected displays of the desktop mimi is running

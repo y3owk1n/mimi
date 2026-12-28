@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"context"
-	"path/filepath"
 
 	"go.uber.org/zap"
 
@@ -12,7 +11,6 @@ import (
 	"github.com/y3owk1n/mimi/internal/dropzone"
 	"github.com/y3owk1n/mimi/internal/mousefocus"
 	"github.com/y3owk1n/mimi/internal/native"
-	"github.com/y3owk1n/mimi/internal/paths"
 	"github.com/y3owk1n/mimi/internal/place"
 	"github.com/y3owk1n/mimi/internal/stackbar"
 	"github.com/y3owk1n/mimi/internal/tiling"
@@ -34,7 +32,6 @@ type engines struct {
 // newEngines builds the engines, each off until update turns it on. serialize
 // is where their desktop work runs, so it never races an action.
 func newEngines(
-	cfg *config.Config,
 	serialize tiling.Serializer,
 	logger *zap.SugaredLogger,
 ) *engines {
@@ -43,9 +40,6 @@ func newEngines(
 	}
 
 	tiler := tiling.New(tiling.LiveDesktop{}, serialize, logger.Named("tiling"))
-	tiler.SetStore(
-		filepath.Join(filepath.Dir(paths.ExpandHome(cfg.Settings.SocketFile)), "minsizes.json"),
-	)
 	tiler.SetMouse(native.LeftMouseButtonDown)
 	tiler.SetMouseUp(native.SinceLeftMouseUp)
 	tiler.SetModifiers(native.ModifierKeys)
