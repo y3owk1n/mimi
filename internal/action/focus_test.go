@@ -52,6 +52,70 @@ func TestExecutor_FocusWindow_RecentGoesBack(t *testing.T) {
 	wantFocused(t, desktop, 4)
 }
 
+// TestExecutor_FocusFloating_SwitchesSides pins floating with windows 2 and 4
+// tiled, 1, 3, 5 and 6 floating, and 1 to 3 of one app. It goes to the window of
+// the other side that was in front last, and with cycle through every floating
+// one.
+func TestExecutor_FocusFloating_SwitchesSides(t *testing.T) {
+	t.Parallel()
+
+	switches := action.FocusWindowArgs{Floating: true}
+	cycles := action.FocusWindowArgs{Floating: true, Cycle: true}
+	sameApp := action.FocusWindowArgs{Floating: true, SameApp: true}
+
+	cases := []struct {
+		name    string
+		focused int
+		tiled   []uint32
+		args    action.FocusWindowArgs
+		want    action.WindowID
+	}{
+		{"from a tiled window", 1, []uint32{2, 4}, switches, 5},
+		{"from a tiled window, cycling", 1, []uint32{2, 4}, cycles, 5},
+		{"from a floating window", 4, []uint32{2, 4}, switches, 4},
+		{"on to the next floating window", 2, []uint32{2, 4}, cycles, 5},
+		{"past the last floating window", 5, []uint32{2, 4}, cycles, 1},
+		{"with no window in front", -1, []uint32{2, 4}, switches, 5},
+		{"the only floating window stays", 0, []uint32{2, 3, 4, 5, 6}, cycles, 1},
+		{"within the app", 1, []uint32{2, 4}, sameApp, 3},
+		{"no floating window", 1, []uint32{1, 2, 3, 4, 5, 6}, switches, 0},
+		{"no tiled window", 1, []uint32{}, switches, 0},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := desktopWithWindows(6, test.focused)
+			// Window 5 was in front last among the floating ones, and 4 among
+			// the tiled ones.
+			for index, order := range []int{5, 3, 4, 2, 1, 6} {
+				desktop.windows[index].order = order
+				desktop.windows[index].number = uint32(index + 1)
+
+				if index < 3 {
+					desktop.windows[index].pid = 100
+				}
+			}
+
+			err := action.NewExecutor(desktop).FocusFloating(test.args, test.tiled)
+			if test.want == 0 {
+				if err == nil {
+					t.Fatal("FocusFloating() error = nil, want one")
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("FocusFloating() error = %v, want nil", err)
+			}
+
+			wantFocused(t, desktop, test.want)
+		})
+	}
+}
+
 func TestExecutor_FocusWindow_BackwardCyclingWrapsToLast(t *testing.T) {
 	t.Parallel()
 

@@ -126,7 +126,7 @@ func TestResizeWindowArgsFromFlags_UsesChangedForEveryDimensionFlag(t *testing.T
 	t.Run("cycle is forwarded when given", func(t *testing.T) {
 		t.Parallel()
 
-		got := resizeFlags(t, leftHalfPreset, "--cycle")
+		got := resizeFlags(t, leftHalfPreset, cycleFlag)
 
 		if !got.Cycle || got.Preset != leftHalfPreset {
 			t.Fatalf("got %+v, want Cycle=true Preset=left-half", got)
@@ -487,11 +487,11 @@ func malformedActionArgv() []malformedAction {
 		},
 		{
 			name: "cycle on a preset that does not cycle",
-			argv: []string{resizeWindowCommandName, "fill", "--cycle"},
+			argv: []string{resizeWindowCommandName, "fill", cycleFlag},
 		},
 		{
 			name: "cycle combined with a size flag",
-			argv: []string{resizeWindowCommandName, leftHalfPreset, "--cycle", widthFlag, "800"},
+			argv: []string{resizeWindowCommandName, leftHalfPreset, cycleFlag, widthFlag, "800"},
 		},
 		{
 			name: "a direction combined with --backward",
@@ -865,29 +865,37 @@ func TestWindowActions_NumberReachesTheCommand(t *testing.T) {
 	}
 }
 
+const (
+	floatingWord = "floating"
+	cycleFlag    = "--cycle"
+)
+
 // TestFocusWindow_WordReachesTheCommand pins what focus_window's word sends. An
 // empty word cycles, because a hotkey may pass one.
 func TestFocusWindow_WordReachesTheCommand(t *testing.T) {
 	t.Parallel()
 
 	cases := []struct {
-		word string
-		want action.FocusWindowArgs
+		word  string
+		flags []string
+		want  action.FocusWindowArgs
 	}{
-		{"", action.FocusWindowArgs{}},
-		{nextWord, action.FocusWindowArgs{}},
-		{"prev", action.FocusWindowArgs{Backward: true}},
-		{"up", action.FocusWindowArgs{Direction: "up"}},
+		{"", nil, action.FocusWindowArgs{}},
+		{nextWord, nil, action.FocusWindowArgs{}},
+		{"prev", nil, action.FocusWindowArgs{Backward: true}},
+		{"up", nil, action.FocusWindowArgs{Direction: "up"}},
+		{floatingWord, nil, action.FocusWindowArgs{Floating: true}},
+		{floatingWord, []string{cycleFlag}, action.FocusWindowArgs{Floating: true, Cycle: true}},
 	}
 
 	for _, test := range cases {
-		t.Run("word "+test.word, func(t *testing.T) {
+		t.Run(strings.Join(append(test.flags, "word", test.word), " "), func(t *testing.T) {
 			t.Parallel()
 
 			socket := filepath.Join(shortSocketDir(t), "mimi.sock")
 			requests := recordingDaemon(t, socket)
 
-			argv := []string{focusWindowCommandName, test.word}
+			argv := append([]string{focusWindowCommandName, test.word}, test.flags...)
 
 			_, err := runCommand(t, actionArgv(configWithSocket(t, socket), argv)...)
 			if err != nil {
@@ -942,7 +950,13 @@ func TestFocusWindow_OldFlagsWorkUnlisted(t *testing.T) {
 func TestFocusWindow_RefusesAWordItCannotFollow(t *testing.T) {
 	t.Parallel()
 
-	for _, args := range [][]string{{"lfet"}, {"down", "--up"}} {
+	for _, args := range [][]string{
+		{"lfet"},
+		{"down", "--up"},
+		{cycleFlag},
+		{nextWord, cycleFlag},
+		{floatingWord, "--down"},
+	} {
 		socket := filepath.Join(shortSocketDir(t), "mimi.sock")
 		requests := recordingDaemon(t, socket)
 

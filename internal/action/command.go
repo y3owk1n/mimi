@@ -160,6 +160,12 @@ type FocusWindowArgs struct {
 	Number uint32 `json:"number"`
 	// Recent goes back to the window that was in front before this one.
 	Recent bool `json:"recent,omitempty"`
+	// Floating switches between the windows a layout tiles and the rest, which
+	// float.
+	Floating bool `json:"floating,omitempty"`
+	// Cycle makes Floating go on to the next floating window from a floating
+	// one, instead of back to a tiled one.
+	Cycle bool `json:"cycle,omitempty"`
 }
 
 // NewFocusWindowCommand builds focus_window's command directly from the CLI's
@@ -191,19 +197,19 @@ func NewFocusWindowCommand(
 }
 
 // WithFocusWord applies focus_window's optional word to a command built from
-// its flags: a direction, "next", "prev" or "recent". An empty word is none, so a
-// hotkey that passes one still cycles. The word says which way to go, so it takes no
-// flag that says the same.
+// its flags: a direction, "next", "prev", "recent" or "floating". An empty word is
+// none, so a hotkey that passes one still cycles. The word says which way to go,
+// so it takes no flag that says the same.
 func WithFocusWord(cmd Command, args []string) (Command, error) {
 	if len(args) > 1 {
 		return Command{}, derrors.New(
 			derrors.CodeInvalidInput,
-			"focus_window takes one word: left, right, up, down, next, prev or recent",
+			"focus_window takes one word: left, right, up, down, next, prev, recent or floating",
 		)
 	}
 
 	if len(args) == 0 || strings.TrimSpace(args[0]) == "" {
-		return cmd, nil
+		return cmd, validateFocusWindowArgs(cmd.FocusWindow)
 	}
 
 	focus := &cmd.FocusWindow
@@ -221,12 +227,15 @@ func WithFocusWord(cmd Command, args []string) (Command, error) {
 		focus.Backward = true
 	case "recent":
 		focus.Recent = true
+	case "floating":
+		focus.Floating = true
 	default:
 		_, err := parseFocusDirection(word)
 		if err != nil {
 			return Command{}, derrors.Newf(
 				derrors.CodeInvalidInput,
-				"unknown focus_window word %q (supported: left, right, up, down, next, prev, recent)",
+				"unknown focus_window word %q "+
+					"(supported: left, right, up, down, next, prev, recent, floating)",
 				word,
 			)
 		}
@@ -234,7 +243,7 @@ func WithFocusWord(cmd Command, args []string) (Command, error) {
 		focus.Direction = word
 	}
 
-	return cmd, nil
+	return cmd, validateFocusWindowArgs(*focus)
 }
 
 // MoveWindowArgs is move_window's typed payload: "left", "right", "up" or
@@ -383,6 +392,21 @@ func focusDirectionOf(focusUp, focusDown, focusLeft, focusRight bool) (string, e
 // once wherever a payload comes from — the CLI's flags, or a socket the daemon
 // decoded a command off with nothing having checked it.
 func validateFocusWindowArgs(args FocusWindowArgs) error {
+	if args.Cycle && !args.Floating {
+		return derrors.New(
+			derrors.CodeInvalidInput,
+			"--cycle only goes with floating: focus_window floating --cycle",
+		)
+	}
+
+	if args.Floating &&
+		(args.Direction != "" || args.Backward || args.Recent || args.Number != 0) {
+		return derrors.New(
+			derrors.CodeInvalidInput,
+			"floating cannot be combined with a direction, --backward, recent, or --number",
+		)
+	}
+
 	if args.Number != 0 {
 		// A named window is a destination, not a place to move from, so
 		// nothing that says how to move means anything beside it.
@@ -716,6 +740,12 @@ func ExecuteCommand(cmd Command) error {
 	return defaultExecutor.ExecuteCommand(cmd)
 }
 
+// FocusFloating runs focus_window floating against the desktop mimi is running
+// on. ExecuteCommand cannot, since only the daemon knows the tiled windows.
+func FocusFloating(args FocusWindowArgs, tiled []uint32) error {
+	return defaultExecutor.FocusFloating(args, tiled)
+}
+
 // ExecuteCommand runs a fully-typed command.
 //
 // Every branch checks the payload it is handed before driving the desktop with
@@ -735,6 +765,13 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 
 		if cmd.FocusWindow.Number != 0 {
 			return e.focusWindowNumberAnywhere(cmd.FocusWindow.Number)
+		}
+
+		if cmd.FocusWindow.Floating {
+			return derrors.New(
+				derrors.CodeActionFailed,
+				"focus_window floating needs the daemon running with tiling on",
+			)
 		}
 
 		return e.FocusWindow(cmd.FocusWindow)

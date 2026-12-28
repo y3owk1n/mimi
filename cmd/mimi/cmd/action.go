@@ -143,11 +143,12 @@ func buildFocusWindowCommand(state *cliState) *cobra.Command {
 		focusLeft  bool
 		focusRight bool
 		sameApp    bool
+		cycle      bool
 		number     uint32
 	)
 
 	cmd := &cobra.Command{
-		Use:   "focus_window [left|right|up|down|next|prev|recent]",
+		Use:   "focus_window [left|right|up|down|next|prev|recent|floating]",
 		Short: "Focus the next window, or the nearest one on a side",
 		Long: `Cycle keyboard focus through all focusable windows on the current space,
 or move focus to the nearest window on one side.
@@ -156,6 +157,12 @@ With no word, or with next, it cycles forward, wrapping at the end. prev
 cycles backward. left, right, up and down move focus to the nearest window
 that way based on screen position. recent goes back to the window that was in
 front before this one, so running it again returns.
+
+floating switches between the windows a tiling layout places and the ones that
+float. It goes to the floating window that was in front last, and from a
+floating window back to the last tiled one. With --cycle it goes on to the next
+floating window instead of back. A window that a rule keeps out of the layout
+counts as floating. floating needs the daemon running with tiling on.
 
 Only windows that are focusable (not minimized, not hidden) and on the
 current space are included. With --same-app, only the windows of the
@@ -176,9 +183,11 @@ Examples:
   mimi action focus_window left
   mimi action focus_window next
   mimi action focus_window recent
+  mimi action focus_window floating
+  mimi action focus_window floating --cycle
   mimi action focus_window --same-app
   mimi action focus_window --number 4242`,
-		ValidArgs: append(sides(), steps("recent")...),
+		ValidArgs: append(sides(), steps("recent", "floating")...),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			focusCmd, err := action.NewFocusWindowCommand(
 				backward,
@@ -192,6 +201,8 @@ Examples:
 			if err != nil {
 				return err
 			}
+
+			focusCmd.FocusWindow.Cycle = cycle
 
 			focusCmd, err = action.WithFocusWord(focusCmd, args)
 			if err != nil {
@@ -216,6 +227,9 @@ Examples:
 		BoolVar(&sameApp, "same-app", false, "Stay within the focused window's application")
 	cmd.Flags().
 		Uint32Var(&number, "number", 0, "Focus the window with this window-server number")
+
+	cmd.Flags().
+		BoolVar(&cycle, "cycle", false, "With floating, go on to the next floating window instead of back")
 
 	// The words replaced these. They still work, for the hotkeys that use them.
 	for _, old := range append(sides(), "backward") {

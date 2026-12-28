@@ -111,6 +111,15 @@ alt - m         : mimi action maximize_window
 alt - f         : mimi action float_window
 ```
 
+In the shipped layouts, `focus_window left` goes from one tiled window to another. These two reach the floating windows:
+
+```
+alt + shift - f : mimi action focus_window floating
+alt - 0x32      : mimi action focus_window floating --cycle
+```
+
+The first goes to the floating window you used last. Press it again to go back to your last tiled window. The second goes to the next floating window each time you press it. A window that a [rule](CONFIGURATION.md#rules) keeps out of the layout counts as floating. `0x32` is the backtick key.
+
 For a tiled window, mimi asks the layout to do it. [How the parts fit together](HOW_IT_FITS.md#one-command-tiled-or-not) says what happens to any other.
 
 Everything else a layout can do goes through `mimi tiling cmd`. For `bsp`:
