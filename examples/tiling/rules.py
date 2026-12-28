@@ -94,12 +94,21 @@ def area(inp, gap, state=None):
     """The visible frame of the display this input is for, inset by gap on
     every side and by PADDING at each edge. mimi runs a layout once per
     display, so this is the one area a run ever fills. Given `state`, a
-    `padding` command is applied to it first."""
+    `padding` command is applied to it first.
+
+    A window that needs more than the padding leaves gets the padding too, so
+    that it stays on the display."""
     if state is not None:
         padding_command(inp, state)
     v = inp["display"]["visible"]
     top, bottom = padding(inp, "top", state), padding(inp, "bottom", state)
     left, right = padding(inp, "left", state), padding(inp, "right", state)
+    floats = inp.get("unmanaged", [])
+    least = [size for number, size in min_sizes(inp).items() if number not in floats]
+    if max((w for w, _ in least), default=0) > v["width"] - 2 * gap - left - right:
+        left = right = 0.0
+    if max((h for _, h in least), default=0) > v["height"] - 2 * gap - top - bottom:
+        top = bottom = 0.0
     return {
         "x": v["x"] + gap + left,
         "y": v["y"] + gap + top,

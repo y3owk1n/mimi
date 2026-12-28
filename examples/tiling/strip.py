@@ -221,7 +221,9 @@ def frames_for(columns, box, edge, gap, offset):
         tabbed = bool(column.get("tabbed"))
         y = box["y"]
         for number, height in zip(column["windows"], row_heights(column, box, gap)):
-            frames.append((number, {"x": x, "y": y, "width": width, "height": height}))
+            # Rows that need more than there is overlap at the bottom.
+            top = max(box["y"], min(y, box["y"] + box["height"] - height))
+            frames.append((number, {"x": x, "y": top, "width": width, "height": height}))
             if not tabbed:
                 y += height + gap
     return frames
