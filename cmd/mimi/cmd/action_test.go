@@ -958,3 +958,40 @@ func TestFocusWindow_RefusesAWordItCannotFollow(t *testing.T) {
 		}
 	}
 }
+
+// TestResizeWindow_NeedsToKnowHow pins that the command with no preset and no
+// flag fails before it reaches a window, also when --number names one.
+func TestResizeWindow_NeedsToKnowHow(t *testing.T) {
+	for _, flags := range [][]string{nil, {"--number", "4294967295"}, {"--verbose"}} {
+		_, err := runCommand(t, append([]string{actionCommandName, "resize_window"}, flags...)...)
+		if err == nil || !strings.Contains(err.Error(), "needs a preset") {
+			t.Errorf("with %v = %v, want it to ask for a preset or a flag", flags, err)
+		}
+	}
+}
+
+// TestSaysHowToResize_CountsAnyFlagButTheWindow pins which flags are enough on
+// their own. One set to false was given too.
+func TestSaysHowToResize_CountsAnyFlagButTheWindow(t *testing.T) {
+	t.Parallel()
+
+	for arg, want := range map[string]bool{
+		"--number=7":        false,
+		"--width=800":       true,
+		"--anchor=cc":       true,
+		"--margin=false":    true,
+		"--no-margin=false": true,
+		"--cycle=false":     true,
+	} {
+		cmd := buildResizeWindowCommand(&cliState{})
+
+		err := cmd.ParseFlags([]string{arg})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if got := saysHowToResize(cmd); got != want {
+			t.Errorf("%s says how to resize = %v, want %v", arg, got, want)
+		}
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/y3owk1n/mimi/internal/action"
+	derrors "github.com/y3owk1n/mimi/internal/errors"
 	"github.com/y3owk1n/mimi/internal/geometry"
 )
 
@@ -645,6 +646,13 @@ Examples:
 			// to trim it, which is why a padded name named a preset here and
 			// was rejected on every other path (mimi#132); the trim now lives
 			// in action.ParseResizePresetArg, which every path runs.
+			if presetArg(args) == "" && !saysHowToResize(cobraCmd) {
+				return derrors.New(
+					derrors.CodeInvalidInput,
+					"resize_window needs a preset, such as left-half, or a flag, such as --width 800",
+				)
+			}
+
 			resizeCmd, err := action.NewResizeWindowCommand(
 				resizeWindowArgsFromFlags(cobraCmd, presetArg(args)),
 			)
@@ -682,6 +690,20 @@ Examples:
 	cmd.Flags().Int("dh", 0, "Grow the window taller by this many points (negative shrinks)")
 
 	return cmd
+}
+
+// saysHowToResize reports whether resize_window got a flag besides --number,
+// which only says which window, and the ones every command takes.
+func saysHowToResize(cmd *cobra.Command) bool {
+	given := cmd.Flags().NFlag()
+
+	for _, other := range []string{"number", "config", "verbose"} {
+		if cmd.Flags().Changed(other) {
+			given--
+		}
+	}
+
+	return given > 0
 }
 
 // resizeWindowArgsFromFlags reads resize_window's typed payload directly off
