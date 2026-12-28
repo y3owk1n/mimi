@@ -348,3 +348,98 @@ func TestEngine_LayoutInFront_NamesTheLayoutOfTheSpace(t *testing.T) {
 		t.Fatalf("after a reload that keeps the switch: %q in front, want wide", got)
 	}
 }
+
+// TestEngine_ChooseLayout_HandsFloatingWindowsOver pins that a window one layout
+// floats reaches the next one in unmanaged. A layout that leaves it alone keeps
+// it floating. One that repeats the list and places the window anyway has it.
+func TestEngine_ChooseLayout_HandsFloatingWindowsOver(t *testing.T) {
+	t.Parallel()
+
+	const place = `{number: 1, frame: {x: 0, y: 0, width: 100, height: 100}}`
+
+	dir := t.TempDir()
+	for name, output := range map[string]string{
+		"floats": `{frames: [], unmanaged: [1], state: {}}`,
+		"keeps":  `{frames: [], unmanaged: .unmanaged, state: {}}`,
+		"places": `{frames: [` + place + `], unmanaged: .unmanaged, state: {}}`,
+	} {
+		//nolint:gosec // a layout has to be executable
+		err := os.WriteFile(
+			filepath.Join(dir, name+".sh"), []byte("#!/bin/sh\njq -c '"+output+"'\n"), 0o700)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for next, want := range map[string]int{"keeps": 1, "places": 0} {
+		ctx := context.Background()
+		desktop := newDesktop()
+		desktop.spaceIDs = map[uint32]uint64{7: 5000}
+
+		engine := tiling.New(desktop, nil, nil)
+		engine.Update(enabled(filepath.Join(dir, "floats.sh")), shell)
+
+		err := engine.Pass(ctx, tiling.Event{Kind: created})
+		if err != nil {
+			t.Fatalf("Pass() error = %v", err)
+		}
+
+		_, err = engine.ChooseLayout(ctx, next)
+		if err != nil {
+			t.Fatalf("ChooseLayout(%s) error = %v", next, err)
+		}
+
+		if got := engine.State().Unmanaged; len(got) != want {
+			t.Errorf("unmanaged after a switch to %s = %v, want %d", next, got, want)
+		}
+	}
+}
+
+// TestEngine_Reset_TilesTheFloatingWindowsInFront pins that a reset forgets the
+// floating windows of the space in front now, which no pass may have seen yet,
+// and leaves those of another space alone.
+func TestEngine_Reset_TilesTheFloatingWindowsInFront(t *testing.T) {
+	t.Parallel()
+
+	desktop := newDesktop()
+	engine := tiling.New(desktop, nil, nil)
+	engine.Update(enabled(`jq -c '{frames: [], unmanaged: [.windows[].number], state: {}}'`), shell)
+
+	show := func(number uint32) {
+		desktop.mu.Lock()
+		defer desktop.mu.Unlock()
+
+		desktop.windows.Windows = []action.WindowEntry{
+			{Number: number, PID: 10, Frame: action.Frame{Width: 100, Height: 100}},
+		}
+	}
+
+	for _, number := range []uint32{1, 2} {
+		show(number)
+
+		err := engine.Pass(context.Background(), tiling.Event{Kind: created})
+		if err != nil {
+			t.Fatalf("Pass() error = %v", err)
+		}
+	}
+
+	show(1)
+
+	_, err := engine.Reset(false)
+	if err != nil {
+		t.Fatalf("Reset() error = %v", err)
+	}
+
+	if got := engine.State().Unmanaged; !reflect.DeepEqual(got, []uint32{2}) {
+		t.Fatalf("unmanaged after a reset = %v, want [2]", got)
+	}
+
+	_, err = engine.Reset(true)
+	if err != nil {
+		t.Fatalf("Reset(all) error = %v", err)
+	}
+
+	if got := engine.State().Unmanaged; len(got) != 0 {
+		t.Fatalf("unmanaged after a reset of every space = %v, want none", got)
+	}
+}

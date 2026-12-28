@@ -17,6 +17,7 @@ them, so a column of four does not look like a column of one.
   mimi tiling cmd focus <left|right>
                                  focus the column that way, landing on the
                                  window it was last on
+  mimi tiling cmd togglefloat    take the focused window out, or put it back
   mimi tiling cmd togglemax      the temporary maximise every layout answers
 
 Dragging a tab moves its window along its column, to another column, or out
@@ -29,7 +30,7 @@ raising anything. `mimi query windows` reports each window's `order`, which
 is how this layout knows which member is really on top.
 """
 
-from rules import area, command, gap, maximised, replaced, serve, shown, unmanaged_of, write_output
+from rules import area, command, gap, maximised, replaced, serve, set_floating_aside, shown, write_output
 
 
 def columns_of(state, numbers):
@@ -73,6 +74,7 @@ def find(columns, number):
 
 
 def main(inp):
+    inp, floats = set_floating_aside(inp)
     GAP = gap(inp)
     state = inp.get("state") or {}
     # A window that took another's place, such as a native tab brought to the
@@ -86,7 +88,8 @@ def main(inp):
 
     columns = columns_of(state, numbers)
     if not columns:
-        write_output([], {"columns": []}, unmanaged=unmanaged_of(inp, state))
+        state["columns"] = []
+        write_output([], state, unmanaged=floats)
         return
 
     at, _ = find(columns, focused)
@@ -184,8 +187,8 @@ def main(inp):
     state["seen"] = remembered
     out = maximised(inp, state, frames, box)
 
-    write_output(out, state, focus, unmanaged=unmanaged_of(inp, state), stacks=stacks)
+    write_output(out, state, focus, unmanaged=floats, stacks=stacks)
 
 
 if __name__ == "__main__":
-    serve(main, commands=["focus", "move", "next", "prev", "stack", "unstack", "togglemax"])
+    serve(main, commands=["focus", "move", "next", "prev", "stack", "unstack", "togglefloat", "togglemax"])

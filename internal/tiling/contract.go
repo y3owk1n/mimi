@@ -78,11 +78,9 @@ type Input struct {
 	// Stacks is the stacks the layout last named on this display, handed
 	// back for the same reason Unmanaged is.
 	Stacks []Stack `json:"stacks,omitempty"`
-	// Unmanaged is the windows on this display the layout last said it is
-	// not managing, by number. The engine hands the set back so that a
-	// layout restarted mid-session, or one that keeps its floats somewhere
-	// other than state, can pick it up again instead of disagreeing with
-	// the engine about which windows are its own.
+	// Unmanaged is the windows on this display a layout last said it is not
+	// managing, by number. After a switch that was another layout, so a
+	// window the user floated can stay floating in every layout.
 	Unmanaged []uint32 `json:"unmanaged,omitempty"`
 	// Replaced is the windows on this display that took the place of one
 	// the last pass had here. A native tab is a window of its own, so

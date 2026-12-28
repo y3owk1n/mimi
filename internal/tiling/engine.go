@@ -872,7 +872,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		before = append(before, out.Before...)
 		after = append(after, out.After...)
 
-		e.keepUnmanaged(input, out.Unmanaged)
+		e.keepUnmanaged(input, out)
 		e.keepStacks(input, out.Frames, out.Stacks)
 	}
 

@@ -119,14 +119,11 @@ def leaves(node):
 
 def rename(state, renames):
     """Put each window that took another's place, such as a native tab
-    brought to the front, where that one was: in its leaf, among the floats,
-    and in the placements a resize is read against."""
+    brought to the front, where that one was: in its leaf and in the placements a resize is read against."""
     for leaf in leaves(state.get("tree")):
         leaf["win"] = renames.get(leaf["win"], leaf["win"])
         if "order" in leaf:
             leaf["order"] = [renames.get(n, n) for n in leaf["order"]]
-    if "floating" in state:
-        state["floating"] = [renames.get(n, n) for n in state["floating"]]
     if "placed" in state:
         state["placed"] = {str(renames.get(int(k), int(k))): f for k, f in state["placed"].items()}
 
@@ -354,11 +351,11 @@ def main(inp):
     focused_win = inp["windows"][inp["focused"]] if inp["focused"] >= 0 else None
     focused = focused_win["number"] if focused_win else None
 
-    # togglefloat first: it changes which windows belong in the tree. The
-    # shared rules never see this list, so it lives in the state. An
+    # togglefloat first: it changes which windows belong in the tree. mimi
+    # remembers the floating windows, across a switch of layout too. An
     # option-drag of a floating window tiles it again, where it was dropped.
     keys = modifiers(inp)
-    floats = set(state.get("floating", []))
+    floats = set(inp.get("unmanaged", []))
     if command(inp, "togglefloat") is not None and focused:
         floats ^= {focused}
     # A move and a resize both count. A window leaving a row changes size

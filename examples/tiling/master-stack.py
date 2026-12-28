@@ -10,6 +10,7 @@ not reshuffle the layout, and the layout answers these commands:
                                  left makes the focused window the master, and
                                  right sends the master to the stack
   mimi tiling cmd ratio +0.05    widen the master (or -0.05 to narrow it)
+  mimi tiling cmd togglefloat    take the focused window out, or put it back
   mimi tiling cmd togglemax      fill the area with the focused window, for now
 
 mimi gives those names no meaning; this file does. Add your own. With
@@ -27,20 +28,21 @@ Usage: master-stack.py [ratio]     (the gap is tiling.gap, else the macOS tiled-
 
 import sys
 
-from rules import area, clamp, command, gap, maximised, replaced, serve, unmanaged_of, write_output
+from rules import area, clamp, command, gap, maximised, replaced, serve, set_floating_aside, write_output
 
 RATIO = float(sys.argv[1]) if len(sys.argv) > 1 else 0.6
 
 
 def main(inp):
+    inp, floats = set_floating_aside(inp)
     GAP = gap(inp)
     state = inp.get("state") or {}
+    box = area(inp, GAP, state)
     windows = inp["windows"]
     if not windows:
-        write_output([], None, unmanaged=unmanaged_of(inp))
+        write_output([], state, unmanaged=floats)
         return
 
-    box = area(inp, GAP, state)
     numbers = [w["number"] for w in windows]
     by_number = {w["number"]: w for w in windows}
     focused = numbers[inp["focused"]] if inp["focused"] >= 0 else None
@@ -111,10 +113,8 @@ def main(inp):
         )
 
     state.update(master=master, ratio=ratio)
-    write_output(
-        maximised(inp, state, frames, box), state, unmanaged=unmanaged_of(inp, state)
-    )
+    write_output(maximised(inp, state, frames, box), state, unmanaged=floats)
 
 
 if __name__ == "__main__":
-    serve(main, commands=["swap", "move", "ratio", "togglemax"])
+    serve(main, commands=["swap", "move", "ratio", "togglefloat", "togglemax"])
