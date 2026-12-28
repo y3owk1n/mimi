@@ -1,6 +1,15 @@
 # Architecture
 
-mimi is a macOS window and space utility with three execution paths:
+How mimi works inside, for people who change it. To use mimi, start at the
+[README](../README.md).
+
+- [CLI actions](#cli-actions): the Desktop seam, queries, tiling
+- [Hook daemon](#hook-daemon): observers, the event bus, hooks, borders, reload
+- [Package layout](#package-layout)
+- [Permissions](#permissions)
+- [Decisions](#decisions)
+
+mimi has three execution paths:
 
 1. CLI actions, direct: one-shot commands (`mimi action ...`) run in the CLI process.
 2. CLI actions over daemon IPC: the same commands, sent over a Unix socket when the daemon is running.
@@ -29,7 +38,7 @@ windows on the active space, window frames, screens, and Mission Control
 spaces. The package-level `action.ExecuteCommand` runs on an Executor bound to
 the real desktop. `cmd`, `internal/ipc` and `internal/tiling` call it.
 
-Two rules hold the seam in place:
+The seam has two rules:
 
 - Only data crosses it. A window enumerates as an opaque `action.WindowID`
   plus its PID and window number, and frames cross as `geometry.Rect`. The
@@ -39,7 +48,7 @@ Two rules hold the seam in place:
   above the seam holds or releases a native reference.
 - The consumer owns the interface. The interface, its value types and the
   adapter all live in `internal/action`. `internal/native` is a CGO package
-  that knows nothing about the abstraction above it.
+  that does not refer to the interface.
 
 As a result, unit tests run the branch logic against a fake desktop, on any
 machine, with no Accessibility grant. That logic covers focus cycling and its
@@ -57,7 +66,9 @@ fake assumes.
 | `move_window_to_space` | Up to macOS 27.2, private SkyLight: `SLSBridgedMoveWindowsToManagedSpaceOperation` run through `SLSPerformAsynchronousBridgedWindowManagementOperation`, falling back to `SLSMoveWindowsToManagedSpace`. On 27.3 WindowManager rejects both for another app's window. There a window that is its app's only one moves with `SLSProcessAssignToSpace`, which mimi sets and then clears. The Dock carries any other window. `CoreDockSendDragWindowMessage` makes the Dock hold it while the Switch to Desktop N, Move left a space, or Move right a space symbolic hotkey switches spaces. `--whole-app` always uses `SLSProcessAssignToSpace`. With `--follow`, the `space` gesture and an Accessibility raise |
 | `move_window_to_display` | Accessibility (`AXUIElement`), `NSScreen` for the display list, `SLSSetActiveMenuBarDisplayIdentifier` to activate the target display |
 | `focus_display` | `SLSSetActiveMenuBarDisplayIdentifier` to activate the display, then Accessibility to focus the window in front on it |
-| `resize_window` | Accessibility (`AXUIElement`), `NSScreen` for the visible frame |
+| `resize_window`, `maximize_window` | Accessibility (`AXUIElement`), `NSScreen` for the visible frame |
+| `move_window` | Fills half of the display, as `resize_window` does. The daemon sends it to the layout for a tiled window |
+| `float_window` | No macOS call. The daemon sends it to the layout |
 | `apply_frames` | Accessibility (`AXUIElement`), one frame write per window named by window number |
 | `close_window`, `minimize_window`, `unminimize_window`, `fullscreen_window` | Accessibility (`AXUIElement`), on the frontmost window or the one named by window number |
 
@@ -65,7 +76,7 @@ After posting a gesture or a move, the native code pumps the run loop briefly so
 
 When the daemon is running, `mimi action` first tries the Unix socket at `settings.socket_file`. The request is one line of JSON carrying `ipc.ProtocolVersion` and the typed command. The daemon runs the action on a worker goroutine locked to one OS thread and returns the result. If the socket is unavailable, the CLI falls back to direct execution. A daemon from a different build rejects a request whose version does not match its own. The CLI then prints a warning that names the mismatch and the fix, and runs the action on the direct path.
 
-Each action builds its command through a constructor in `internal/action` (`NewFocusWindowCommand`, `NewFocusAppCommand`, `NewSpaceCommand`, `NewMoveWindowToSpaceCommand`, `NewFocusDisplayCommand`, `NewMoveWindowToDisplayCommand`, `NewResizeWindowCommand`, `NewApplyFramesCommand`, `NewWindowCommand`), and the constructor validates the arguments. A malformed argument is rejected before either path is chosen. No socket is opened, and the message is the same whether or not a daemon is listening.
+Each action builds its command through a constructor in `internal/action` (`NewFocusWindowCommand`, `NewFocusAppCommand`, `NewSpaceCommand`, `NewMoveWindowToSpaceCommand`, `NewFocusDisplayCommand`, `NewMoveWindowToDisplayCommand`, `NewMoveWindowCommand`, `NewResizeWindowCommand`, `NewApplyFramesCommand`, `NewWindowCommand`), and the constructor validates the arguments. The CLI rejects a malformed argument before it chooses a path. It opens no socket, and the message is the same whether or not a daemon is listening.
 
 ### Queries
 
@@ -82,7 +93,7 @@ mimi ships no layout. `query windows` and `query displays` give a program
 every window on the active space, with frames in window coordinates, and
 `apply_frames` writes a whole layout back in one action. `internal/tiling` is
 the engine that runs such a program for the daemon. It subscribes to the bus
-for window, application and space events and settles each burst into one
+for window, app, and space events and settles each burst into one
 pass. On each pass it hands the program the JSON the queries print, the event,
 and the state the program returned last time for that space. Then it applies
 the frames the program prints. The program is a pure function of its input.
@@ -98,16 +109,17 @@ server's action worker (`ipc.Server.Serialize`). A pass therefore never
 interleaves with an action arriving over the socket and never releases window
 references that action holds.
 
-`mimi tiling relayout`, `mimi tiling cmd <name>`, `mimi tiling windows`, `mimi
-tiling state` and `mimi tiling reset` reach the engine over the same socket as
+The `mimi tiling` commands `relayout`, `cmd`, `layout`, `pause`, `resume`,
+`toggle`, `tab`, `windows`, `state`, and `reset` reach the engine over the same socket as
 the actions, as the `tiling` action. The server runs that action on the
 connection's goroutine (`ipc.Server.HandleDirect`) rather than the worker,
 because the engine queues its own work on the worker. With no daemon,
-`relayout` and `cmd` run an engine inside the CLI with no state, and `windows`,
-`state` and `reset` print an empty answer. `mimi tiling preview` always runs in
+`relayout` and `cmd` run an engine inside the CLI with no state. `windows`,
+`state`, `reset`, and `layout` with no name print an empty answer. The others
+fail. `mimi tiling preview` always runs in
 the CLI.
 
-Two helpers hang off the engine. `internal/dropzone` shows where a dragged
+Two packages work with the engine. `internal/dropzone` shows where a dragged
 window would land by asking the engine for a drop preview while the mouse
 button is down. `internal/stackbar` draws a tab bar over the windows a layout
 stacked in one frame, from the stacks the engine reports after each pass.
@@ -133,7 +145,7 @@ NSWorkspace + AX observers (workspace.m, axobserver.m)
 ### Observers
 
 - App lifecycle: `NSWorkspace` app notifications (activate, deactivate, launch, quit, hide, unhide). They feed app hooks and attach or detach the per-process AX observers, so they run when app or window hooks are configured.
-- AX window events: focus, title change, create, close, move, resize, minimize, unminimize. The router debounces moves and resizes. The native code asks the application for the window's title, number and position before it reports an event. Each application has its own serial queue for this, so an application that is slow to answer delays only its own events.
+- AX window events: focus, title change, create, close, move, resize, minimize, unminimize. The router debounces moves and resizes. The native code asks the app for the window's title, number, and position before it reports an event. Each app has its own serial queue for this, so an app that is slow to answer delays only its own events.
 - Space changes: `NSWorkspaceActiveSpaceDidChangeNotification`, observed when `on_space_changed` hooks are configured or tiling is enabled.
 
 ### Event bus
@@ -142,7 +154,7 @@ A pub-sub bus that fans each event out to subscribers without blocking. A full s
 
 ### Hook executor
 
-The executor matches events against configured hooks, applies the `app`, `bundle_id`, `title`, `space` and `display` filters, and runs shell commands with `mimi_*` environment variables and the event as JSON on stdin. Before it runs a command, it rewrites each `$mimi_*` reference so the shell expands it from the environment, inside single quotes too. No event value enters the command text, so a window title cannot run as code.
+The executor matches events against configured hooks, applies the `app`, `bundle_id`, `title`, `space`, and `display` filters, and runs shell commands with `mimi_*` environment variables and the event as JSON on stdin. Before it runs a command, it rewrites each `$mimi_*` reference so the shell expands it from the environment, inside single quotes too. No event value enters the command text, so a window title cannot run as code.
 
 ### Border
 
@@ -150,7 +162,7 @@ The executor matches events against configured hooks, applies the `app`, `bundle
 
 ### Config reload
 
-`internal/config` watches the config file, and the daemon also reloads on `SIGHUP`. A reload updates the hook registry, the observers, the tiling engine, the border, the drop zone and the stack bars in place.
+`internal/config` watches the config file, and the daemon also reloads on `SIGHUP`. A reload updates the hook registry, the observers, the tiling engine, the border, the drop zone, and the stack bars in place.
 
 ---
 
@@ -162,7 +174,8 @@ cmd/genman/         Man page generator (just genman)
 internal/
   action/           Action dispatch (focus_window, focus_app, space,
                     move_window_to_space, focus_display,
-                    move_window_to_display, resize_window, apply_frames,
+                    move_window_to_display, resize_window, move_window,
+                    maximize_window, float_window, apply_frames,
                     close_window, minimize_window, unminimize_window,
                     fullscreen_window, tiling), the queries, the
                     Desktop seam and its native adapter
@@ -201,15 +214,28 @@ internal/
 Accessibility is required for:
 
 - All `mimi action` commands
-- `mimi query window`, `mimi query windows` and `mimi query minimized`
-- `mimi tiling preview`, `relayout` and `cmd`
-- Tiling, borders, the drop zone and stack bars in the daemon
+- `mimi query window`, `mimi query windows`, and `mimi query minimized`
+- `mimi tiling preview`, `relayout`, and `cmd`
+- Tiling, window rules, borders, the drop zone, tab bars, and focus follows mouse in the daemon
 - Window hooks (`on_window_*`)
 
-App lifecycle hooks (`on_app_*`), space hooks (`on_space_changed`), `mimi query space`, `mimi query spaces`, `mimi query displays` and `mimi query margins` do not require Accessibility.
+App lifecycle hooks (`on_app_*`), space hooks (`on_space_changed`), `mimi query space`, `mimi query spaces`, `mimi query displays`, and `mimi query margins` do not require Accessibility.
 
 ---
 
 ## Platform notes
 
 Space switching and window-to-space moves use undocumented private APIs that may break on macOS updates. They are provided as-is for personal automation, with no stability guarantee.
+
+---
+
+## Decisions
+
+[`docs/adr/`](adr/) records why some parts are the way they are:
+
+- [The daemon's wire format is typed and versioned](adr/0001-typed-versioned-daemon-wire.md)
+- [A reload is sent as a signal](adr/0002-reload-is-signal-mediated.md)
+- [A setting the daemon never reads is reinstall-only](adr/0003-a-setting-the-daemon-never-reads-is-reinstall-only.md)
+- [focus_app cycles in desktop order](adr/0004-focus-app-cycles-in-desktop-order.md)
+- [Engine state is read over the socket](adr/0005-engine-state-is-read-over-the-socket.md)
+- [A stack is windows that share a frame](adr/0006-a-stack-is-windows-sharing-a-frame-with-focus-on-top.md)

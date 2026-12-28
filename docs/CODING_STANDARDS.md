@@ -1,27 +1,22 @@
 # mimi coding standards
 
-This document defines the coding standards and conventions for the mimi project.
+The rules for code in this repo. More specific rules have pages of their own:
+
+- [Go conventions](go/CONVENTIONS.md): style, imports, naming, error handling
+- [Objective-C guidelines](go/OBJECTIVE_C.md): files, naming, memory management
+- [Testing patterns](testing/TESTING_PATTERNS.md): the two tiers, file names, table-driven tests
+
+[Contributing](../CONTRIBUTING.md) has the commit format and the checks to run before a pull request.
 
 ---
 
 ## Table of contents
 
-- [Quick reference](#quick-reference)
 - [General standards](#general-standards)
 - [Logging standards](#logging-standards)
 - [Error handling](#error-handling)
 - [Documentation standards](#documentation-standards)
-- [Git commit standards](#git-commit-standards)
-- [Pre-commit checklist](#pre-commit-checklist)
 - [References](#references)
-
----
-
-## Quick reference
-
-- [Go CONVENTIONS.md](./go/CONVENTIONS.md): Go code style, imports, naming, error handling
-- [Go OBJECTIVE_C.md](./go/OBJECTIVE_C.md): .h/.m files, naming, memory management
-- [TESTING_PATTERNS.md](./testing/TESTING_PATTERNS.md): test file naming, unit and integration tiers, table-driven tests
 
 ---
 
@@ -36,42 +31,6 @@ This document defines the coding standards and conventions for the mimi project.
 - Indentation: tabs, displayed 4 wide
 - Trailing whitespace: trimmed
 - Final newline: required
-
-### File organization
-
-```
-mimi/
-├── cmd/
-│   ├── mimi/           # CLI entry point and cobra commands
-│   └── genman/         # Man page generator
-├── internal/
-│   ├── action/         # CLI action dispatch
-│   ├── baseline/       # Recorded macOS window behavior (test oracle)
-│   ├── border/         # Window borders
-│   ├── config/         # Configuration management
-│   ├── daemon/         # Daemon lifecycle
-│   ├── dropzone/       # Drop zone preview while dragging a tiled window
-│   ├── errors/         # Structured error types
-│   ├── events/         # Event types + pub-sub bus
-│   ├── geometry/       # Pure window geometry (no dependencies)
-│   ├── hooks/          # Hook registry + executor
-│   ├── ipc/            # Unix socket between the CLI and the daemon
-│   ├── logging/        # Structured logging
-│   ├── native/         # Objective-C + CGO bridge: AX window wrappers,
-│   │                   # Mission Control operations, observers
-│   ├── observe/        # Go-side event routing
-│   ├── paths/          # Path helpers
-│   ├── permissions/    # Accessibility permission checks (CGO)
-│   ├── service/        # launchd service management
-│   ├── stackbar/       # Tab bar over stacked windows
-│   ├── systray/        # Menu bar UI (CGO)
-│   └── tiling/         # Tiling engine and layout programs
-├── configs/            # Embedded default config
-├── docs/               # Documentation
-├── examples/           # Example tiling layouts
-├── nix/                # Nix packaging
-└── resources/          # App bundle Info.plist, entitlements and icon
-```
 
 ### Naming conventions
 
@@ -150,59 +109,7 @@ Do not comment:
 
 ### Package documentation
 
-Every package should have a `doc.go` file with package-level documentation.
-
----
-
-## Git commit standards
-
-### Format
-
-```
-<type>(<optional scope>): <subject>
-
-<body>
-
-<footer>
-```
-
-The repo squash-merges with the PR title as the commit subject, so the PR title follows this format too.
-
-### Types
-
-Shown in the changelog:
-
-- `feat`: New feature
-- `fix`: Bug fix
-- `perf`: Performance improvements
-- `improve`: Improvement to existing behavior
-- `experiment`: Experimental feature
-- `revert`: Revert of an earlier commit
-- `docs`: Documentation changes
-
-Hidden from the changelog:
-
-- `refactor`: Code refactoring
-- `style`: Code style changes (formatting, etc.)
-- `test`: Adding or updating tests
-- `ci`: CI workflows
-- `build`: Build system
-- `chore`: Dependencies, tooling, other upkeep
-
-`release-please-config.json` is the source for this split.
-
----
-
-## Pre-commit checklist
-
-- [ ] Code formatted (`just fmt`)
-- [ ] Linters pass (`just lint`)
-- [ ] Tests pass (`just test`)
-- [ ] Build succeeds (`just build`)
-- [ ] Documentation updated if needed
-- [ ] Commit message follows standards
-
-CI also runs `just fmt-check`, `just vet`, and `just test-all`.
+Every package has a `doc.go` file that says what the package is for.
 
 ---
 
