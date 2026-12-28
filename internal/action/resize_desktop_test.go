@@ -218,6 +218,48 @@ func TestExecutor_MaximizeWindow_GoesBackWhenTheWindowLandsLate(t *testing.T) {
 	}
 }
 
+// TestExecutor_MaximizeWindow_FillsAgainAfterAMoveRightAfterIt pins that a
+// window the user moves while it still settles counts as moved, so the next
+// maximize fills the display.
+func TestExecutor_MaximizeWindow_FillsAgainAfterAMoveRightAfterIt(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow()}
+		maximize := action.NewWindowCommand(action.NameMaximizeWindow, 0)
+		executor := action.NewExecutor(desktop)
+
+		err := executor.ExecuteCommand(maximize)
+		if err != nil {
+			t.Fatalf("maximize_window: error = %v", err)
+		}
+
+		time.Sleep(60 * time.Millisecond)
+
+		filled, _ := desktop.WindowFrame(desktop.windows[0].id)
+		moved := filled
+		moved.X += 40
+
+		err = desktop.fakeDesktop.SetWindowFrame(desktop.windows[0].id, moved)
+		if err != nil {
+			t.Fatalf("SetWindowFrame() error = %v", err)
+		}
+
+		time.Sleep(time.Second)
+
+		err = executor.ExecuteCommand(maximize)
+		if err != nil {
+			t.Fatalf("maximize_window after the move: error = %v", err)
+		}
+
+		time.Sleep(time.Second)
+
+		if got := desktop.windows[0].frame; got != filled {
+			t.Fatalf("maximize_window after a move = %+v, want %+v", got, filled)
+		}
+	})
+}
+
 func TestExecutor_ResizeWindow_ErrorPaths(t *testing.T) {
 	t.Parallel()
 

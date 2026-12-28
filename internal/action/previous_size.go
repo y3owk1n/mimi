@@ -1,6 +1,7 @@
 package action
 
 import (
+	"math"
 	"time"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -50,9 +51,11 @@ func (e *Executor) placeWindow(win Window, current, frame geometry.Rect, filled 
 // settleSize waits for a window to land and remembers where it did. The window
 // server reports the old frame for some milliseconds after a write, and a busy
 // application stays at a size in between for longer. An application may also take another
-// size than the one asked for, as a terminal does.
+// size than the one asked for, as a terminal does. Every step brings the window
+// nearer to asked, so a step away from it is the user moving the window.
 func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
 	landed := asked
+	left := apart(old, asked)
 	agreed := 0
 
 	for range settleReads {
@@ -66,6 +69,12 @@ func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
 		if now == old {
 			continue
 		}
+
+		if apart(now, asked) > left {
+			return
+		}
+
+		left = apart(now, asked)
 
 		if now == landed {
 			agreed++
@@ -83,6 +92,12 @@ func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
 	if landed == asked {
 		e.noteLanding(win.Number, asked, old)
 	}
+}
+
+// apart is how many points the edges and sizes of two frames differ by.
+func apart(first, second geometry.Rect) float64 {
+	return math.Abs(first.X-second.X) + math.Abs(first.Y-second.Y) +
+		math.Abs(first.W-second.W) + math.Abs(first.H-second.H)
 }
 
 // noteLanding remembers now as where the last action left a window, in place of
