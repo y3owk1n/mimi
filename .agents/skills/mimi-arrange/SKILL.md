@@ -75,15 +75,23 @@ JSON
 Then query again and compare. An app can refuse to get smaller than its own
 minimum. When one does, give it the size it kept and fit the others around it.
 
-`mimi action apply_frames --file "${TMPDIR:-/tmp}/mimi-undo.json"` puts
-everything back. Tell the user that command.
+`mimi action apply_frames --file "${TMPDIR:-/tmp}/mimi-undo.json"` puts the
+windows back. Tell the user that command.
+
+The file does not have the space of a window. When you bring one over in step 1,
+note its space and frame from `mimi query windows` before you move it. To undo
+that, put its old frame in the file, apply the file, then run
+`mimi action move_window_to_space <space> --number <n>`.
 
 ## 5. Save it, if they want it again
 
 Write a script that does steps 1, 3, and 4 when it runs, and have them bind it
 in their hotkey tool. In the script:
 
-- When the user chose to pause tiling, run `mimi tiling pause` first.
+- When the user keeps tiling, run the commands of the layout in place of the
+  frames.
+- Otherwise check tiling as in step 2 each time, and run `mimi tiling pause` when
+  it is on. A pause ends when the daemon restarts.
 - Find windows by `bundleId`. A window number lasts only as long as the window.
 - Leave out an app that is not open, and stop when none is, since
   `apply_frames` refuses an empty list.
