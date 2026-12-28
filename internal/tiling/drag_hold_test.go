@@ -289,6 +289,9 @@ func TestEngine_Run_TellsOfAReplacementAfterASpaceSwitch(t *testing.T) {
 	t.Parallel()
 
 	seen := filepath.Join(t.TempDir(), "inputs")
+	// The layout answers once this file is gone, so its second run lasts until
+	// the drag has begun.
+	hold := filepath.Join(t.TempDir(), "hold")
 	desktop := &numberedDesktop{
 		snappingDesktop: &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}},
 	}
@@ -301,7 +304,8 @@ func TestEngine_Run_TellsOfAReplacementAfterASpaceSwitch(t *testing.T) {
 		RelayoutOnDrag: true,
 		DebounceMS:     10,
 		TimeoutSecs:    5,
-		Layout: `(cat; echo) | tee -a ` + seen + ` | (sleep 0.2; jq -c '{frames: [.windows[] | ` +
+		Layout: `(cat; echo) | tee -a ` + seen + ` | (while [ -e ` + hold + ` ]; do sleep 0.01; done; ` +
+			`jq -c '{frames: [.windows[] | ` +
 			`{number, frame: {x: 0, y: 0, width: 800, height: 800}}]}')`,
 	}, "/bin/sh")
 
@@ -317,11 +321,22 @@ func TestEngine_Run_TellsOfAReplacementAfterASpaceSwitch(t *testing.T) {
 	time.Sleep(2 * engine.resizeGrace)
 	desktop.number.Store(2)
 
+	err := os.WriteFile(hold, nil, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	sub <- events.Event{Kind: events.WindowFocus, PID: 10}
 
 	waitForInputs(t, seen, 2)
 	held.Store(true)
 	desktop.move(300)
+
+	err = os.Remove(hold)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	time.Sleep(300 * time.Millisecond)
 	desktop.away.Store(true)
 	held.Store(false)
