@@ -52,7 +52,7 @@ func TestRouted_AsksTheLayoutThatHasTheWindow(t *testing.T) {
 
 				return test.answer, nil
 			},
-			func(context.Context) (tiling.Placement, error) { return tiling.NoPlacement(), nil },
+			func() (tiling.Placement, error) { return tiling.NoPlacement(), nil },
 			func(action.FocusWindowArgs, []uint32, []uint32) error {
 				did = append(did, "floating")
 
@@ -99,7 +99,7 @@ func TestRouted_TellsFloatingWhichWindowsFloat(t *testing.T) {
 
 				return tiling.Answered, nil
 			},
-			func(context.Context) (tiling.Placement, error) {
+			func() (tiling.Placement, error) {
 				return tiling.Placement{
 					Mode: mode, Floating: []uint32{1}, KeptOut: []uint32{5}, Tiled: []uint32{2, 4},
 				}, nil

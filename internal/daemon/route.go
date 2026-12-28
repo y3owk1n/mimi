@@ -49,13 +49,13 @@ func layoutCommandOf(cmd action.Command) (string, []string) {
 func routed(
 	ctx context.Context,
 	ask func(ctx context.Context, name string, args []string) (tiling.Answer, error),
-	placement func(ctx context.Context) (tiling.Placement, error),
+	placement func() (tiling.Placement, error),
 	focusFloating func(args action.FocusWindowArgs, floating, tiled []uint32) error,
 	run func(cmd action.Command) error,
 ) func(cmd action.Command) (json.RawMessage, error) {
 	return func(cmd action.Command) (json.RawMessage, error) {
 		if cmd.Name == action.NameFocusWindow && cmd.FocusWindow.Floating {
-			placed, err := placement(ctx)
+			placed, err := placement()
 			if err != nil {
 				return nil, err
 			}

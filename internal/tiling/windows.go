@@ -1,9 +1,10 @@
 package tiling
 
 import (
-	"context"
 	"maps"
 	"slices"
+
+	"github.com/y3owk1n/mimi/internal/action"
 )
 
 // Mode is whether the engine places windows.
@@ -85,34 +86,74 @@ func NoPlacement() Placement {
 	}
 }
 
-// PlacementNow is Placement for the spaces in front now. It runs the layout
-// first when the user went to another space since the last run.
-func (e *Engine) PlacementNow(ctx context.Context) (Placement, error) {
+// PlacementNow is Placement for the windows on screen now, without Layout and
+// Stacks. Placement is out of date between a change and the layout run for it.
+// PlacementNow reads the windows again and runs no layout, so it moves nothing
+// and is safe during a drag. A window that no layout has seen yet is tiled.
+func (e *Engine) PlacementNow() (Placement, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	if e.Mode() != ModeOn {
-		return e.placementLocked(), nil
+	placed := NoPlacement()
+	placed.Mode = e.Mode()
+
+	if placed.Mode != ModeOn {
+		return placed, nil
 	}
 
-	var spaces map[uint32]uint64
+	var read desktopRead
 
 	err := e.run(func() error {
 		var err error
 
-		spaces, err = e.desktop.ActiveSpaceIDs()
+		read.displays, err = e.desktop.Displays()
+		if err != nil {
+			return err
+		}
+
+		read.spaces, err = e.desktop.ActiveSpaces()
+		if err != nil {
+			return err
+		}
+
+		read.spaceIDs, err = e.desktop.ActiveSpaceIDs()
+		if err != nil {
+			return err
+		}
+
+		read.fullScreen, err = e.desktop.FullScreenDisplays()
+		if err != nil {
+			return err
+		}
+
+		read.windows, err = e.desktop.Windows()
 
 		return err
 	})
-	if err == nil && !maps.Equal(spaces, e.listedOn) {
-		err = e.passLocked(ctx, Event{Kind: EventRelayout})
-	}
-
 	if err != nil {
 		return NoPlacement(), err
 	}
 
-	return e.placementLocked(), nil
+	managed, _ := e.managedLocked(read.windows)
+
+	for _, win := range read.windows.Windows {
+		display, _ := action.DisplayOf(win.Frame, read.displays)
+		spot := place{display.Index, read.spaces[display.ID], read.spaceIDs[display.ID], display.ID}
+
+		switch {
+		case !slices.ContainsFunc(managed.Windows, func(kept action.WindowEntry) bool {
+			return kept.Number == win.Number
+		}):
+			placed.KeptOut = append(placed.KeptOut, win.Number)
+		case read.notHere(win, display) != "" || e.layoutAtLocked(spot) == "":
+		case e.unmanaged[win.Number]:
+			placed.Floating = append(placed.Floating, win.Number)
+		default:
+			placed.Tiled = append(placed.Tiled, win.Number)
+		}
+	}
+
+	return placed, nil
 }
 
 // Placement is who places each window, as of the last run of the layout.
@@ -120,11 +161,6 @@ func (e *Engine) Placement() Placement {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	return e.placementLocked()
-}
-
-// placementLocked is Placement under the lock.
-func (e *Engine) placementLocked() Placement {
 	placed := NoPlacement()
 	placed.Mode = e.Mode()
 

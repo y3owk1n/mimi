@@ -1,6 +1,7 @@
 package tiling
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -98,8 +99,6 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 	for _, win := range read.listed {
 		e.listed[win.Number] = true
 	}
-
-	e.listedOn = read.spaceIDs
 
 	e.ruledOut = maps.Clone(e.listed)
 	for _, win := range read.windows.Windows {
@@ -562,6 +561,20 @@ func (e *Engine) buildInputsLocked(event Event, read desktopRead) []Input {
 	return inputs
 }
 
+// notHere is why no layout can have a window on display, or "" when one can.
+func (r desktopRead) notHere(win action.WindowEntry, display action.DisplayEntry) string {
+	switch {
+	case r.fullScreen[display.ID]:
+		return "full_screen"
+	case coversMenuBar(win.Frame, display):
+		return "menu_bar"
+	case win.Space != 0 && win.Space != r.spaces[display.ID]:
+		return "other_space"
+	default:
+		return ""
+	}
+}
+
 // logLeftOut logs at debug each window the window server listed that no
 // layout sees this pass. It lists them by number under their reason, checking
 // the reasons in the order buildInputsLocked does.
@@ -589,17 +602,9 @@ func (e *Engine) logLeftOut(read desktopRead, inputs []Input) {
 
 		display, _ := action.DisplayOf(win.Frame, read.displays)
 
-		reason := "no_layout"
-
-		switch {
-		case !managed[win.Number]:
+		reason := cmp.Or(read.notHere(win, display), "no_layout")
+		if !managed[win.Number] {
 			reason = "rule"
-		case read.fullScreen[display.ID]:
-			reason = "full_screen"
-		case coversMenuBar(win.Frame, display):
-			reason = "menu_bar"
-		case win.Space != 0 && win.Space != read.spaces[display.ID]:
-			reason = "other_space"
 		}
 
 		left[reason] = append(left[reason], win.Number)
