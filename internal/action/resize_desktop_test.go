@@ -218,6 +218,35 @@ func TestExecutor_MaximizeWindow_GoesBackWhenTheWindowLandsLate(t *testing.T) {
 	}
 }
 
+// TestExecutor_RestoreWindow_GoesBackAfterASmallShrink pins that a shrink of
+// fewer points than the size in between undershoots by is still followed.
+func TestExecutor_RestoreWindow_GoesBackAfterASmallShrink(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow(), halfway: 80 * time.Millisecond}
+		desktop.windows[0].frame.W = 210
+		had := desktop.windows[0].frame
+		executor := action.NewExecutor(desktop)
+
+		for _, args := range []action.ResizeWindowArgs{
+			{DW: -10, DWSet: true},
+			{Preset: action.RestoreSize},
+		} {
+			err := executor.ExecuteCommand(resizeCommandFor(t, args))
+			if err != nil {
+				t.Fatalf("resize_window %+v: error = %v", args, err)
+			}
+
+			time.Sleep(time.Second)
+		}
+
+		if got := desktop.windows[0].frame; got != had {
+			t.Fatalf("restore after a small shrink = %+v, want %+v", got, had)
+		}
+	})
+}
+
 // TestExecutor_MaximizeWindow_FillsAgainAfterAMoveRightAfterIt pins that a
 // window the user moves while it still settles counts as moved, so the next
 // maximize fills the display.

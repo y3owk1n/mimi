@@ -21,6 +21,11 @@ const (
 	settleReads  = 100
 )
 
+// undershoot is how far a write may take a window past the frame asked for
+// before it lands. MimiSetWindowFrame writes a shrinking width and height 24
+// points short first.
+const undershoot = 2 * 24
+
 // previousSize is the frame a window had before actions resized it.
 type previousSize struct {
 	before geometry.Rect
@@ -50,12 +55,13 @@ func (e *Executor) placeWindow(win Window, current, frame geometry.Rect, filled 
 
 // settleSize waits for a window to land and remembers where it did. The window
 // server reports the old frame for some milliseconds after a write, and a busy
-// application stays at a size in between for longer. An application may also take another
-// size than the one asked for, as a terminal does. Every step brings the window
-// nearer to asked, so a step away from it is the user moving the window.
+// application stays at a size in between for longer. An application may also
+// take another size than the one asked for, as a terminal does. After the
+// undershoot every step brings the window nearer to asked, so a step away from
+// it is the user moving the window.
 func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
 	landed := asked
-	left := apart(old, asked)
+	left := apart(old, asked) + undershoot
 	agreed := 0
 
 	for range settleReads {
