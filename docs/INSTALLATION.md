@@ -1,267 +1,123 @@
-# Installation guide
+# Installation
 
-This guide covers the ways to install Mimi on macOS.
+mimi needs macOS 14 or later and one permission, Accessibility.
 
----
+| Method | Pick it if |
+| --- | --- |
+| [Homebrew](#homebrew) | You use Homebrew. This is one command |
+| [Nix](#nix) | You manage your Mac with nix-darwin or Home Manager |
+| [oku](#oku) | You manage your tools with oku |
+| [Release zip](#release-zip) | You want no package manager |
+| [From source](#from-source) | You work on mimi, or want to change it |
 
-## Table of contents
+After any of them, do the [first run](#first-run).
 
-- [Requirements](#requirements)
-- [Method 1: Homebrew (recommended)](#method-1-homebrew-recommended)
-- [Method 2: Nix flake](#method-2-nix-flake)
-- [Method 3: oku](#method-3-oku)
-- [Method 4: From source](#method-4-from-source)
-- [Post-installation](#post-installation)
+- [First run](#first-run)
+- [Agent skills](#agent-skills)
 - [Shell completions](#shell-completions)
-- [Troubleshooting](#troubleshooting)
-- [Uninstallation](#uninstallation)
+- [Updating](#updating)
+- [Uninstalling](#uninstalling)
 
 ---
 
-## Requirements
-
-- macOS 14.0 or later
-- Accessibility permission (granted during setup)
-
----
-
-## Method 1: Homebrew (recommended)
-
-> [!NOTE]
-> The Homebrew tap lives in a separate repo, [y3owk1n/homebrew-tap](https://github.com/y3owk1n/homebrew-tap).
-> Report problems with the tap in that repo, or open a PR there.
+## Homebrew
 
 ```bash
-brew tap y3owk1n/tap
 brew install --cask y3owk1n/tap/mimi
 ```
 
-The `mimi-nightly` cask installs the [nightly build](https://github.com/y3owk1n/mimi/releases/tag/nightly). A push to `main` replaces it once CI passes on that commit. Homebrew refuses to install stable and nightly together, so uninstall one first.
+The cask installs `Mimi.app`, the `mimi` command, the man pages, and completions for bash, zsh, and fish. The cask is in [y3owk1n/homebrew-tap](https://github.com/y3owk1n/homebrew-tap). Report problems with it there.
+
+The `mimi-nightly` cask installs the [nightly build](https://github.com/y3owk1n/mimi/releases/tag/nightly), which follows `main`. Homebrew refuses to install both, so uninstall one first.
 
 ```bash
 brew install --cask y3owk1n/tap/mimi-nightly
-brew upgrade --cask --greedy y3owk1n/tap/mimi-nightly
 ```
-
-The nightly cask's version is always `latest`, so a plain `brew upgrade` skips it. Upgrade it with `--greedy`.
 
 ---
 
-## Method 2: Nix flake
+## Nix
 
-The flake exports an overlay, a nix-darwin module, and a home-manager module.
+The flake has an overlay, a nix-darwin module, and a Home Manager module. `pkgs.mimi` is the release zip and `pkgs.mimi-source` builds from source. Both install completions for bash, zsh, and fish.
 
-> `pkgs.mimi` uses the published release zip and `pkgs.mimi-source` builds from source.
-
-### Add the flake input
-
-Add Mimi to your flake inputs:
+Add the input to your flake:
 
 ```nix
-# flake.nix
+inputs.mimi.url = "github:y3owk1n/mimi"; # or "https://flakehub.com/f/y3owk1n/mimi/0.1"
+```
+
+Then use one of the two modules.
+
+**nix-darwin:**
+
+```nix
 {
-  inputs = {
-     # ... other inputs
-     mimi.url = "github:y3owk1n/mimi"; # or "https://flakehub.com/f/y3owk1n/mimi/0.1"
-     # ... other inputs
+  outputs = { nix-darwin, mimi, ... }: {
+    darwinConfigurations.your-hostname = nix-darwin.lib.darwinSystem {
+      modules = [
+        { nixpkgs.overlays = [ mimi.overlays.default ]; }
+        mimi.darwinModules.default
+        {
+          services.mimi.enable = true;
+          services.mimi.config = ''
+            [systray]
+            enabled = true
+            show_space_number = true
+          '';
+        }
+      ];
+    };
   };
 }
 ```
 
-### Option 1: nix-darwin module (system-level)
-
-Use the nix-darwin module for a system-wide installation:
+**Home Manager:**
 
 ```nix
-# flake.nix
 {
-  outputs = { self, nixpkgs, nix-darwin, mimi, ... }: {
-     darwinConfigurations.your-hostname = nix-darwin.lib.darwinSystem {
-       modules = [
-         # Apply the Mimi overlay
-         {
-           nixpkgs.overlays = [ mimi.overlays.default ];
-         }
-
-         # Import the Mimi module
-         mimi.darwinModules.default
-
-         # Configure Mimi
-         {
-            # Enable Mimi
-            services.mimi.enable = true;
-
-            # Optional: Use specific package version
-            # services.mimi.package = pkgs.mimi; # This will use the latest version
-            # services.mimi.package = pkgs.mimi-source; # This will build from source
-
-            # Optional: Inline configuration
-            services.mimi.config = ''
-				[settings]
-				hook_shell = "/bin/dash"
-
-				[systray]
-				enabled = true
-				show_space_number = true
-            '';
-         }
-       ];
-     };
+  outputs = { nixpkgs, home-manager, mimi, ... }: {
+    homeConfigurations.your-username = home-manager.lib.homeManagerConfiguration {
+      pkgs = nixpkgs.legacyPackages.aarch64-darwin;
+      modules = [
+        { nixpkgs.overlays = [ mimi.overlays.default ]; }
+        mimi.homeManagerModules.default
+        {
+          services.mimi.enable = true;
+          services.mimi.configFile = ./mimi/config.toml;
+        }
+      ];
+    };
   };
 }
 ```
 
-Module options:
+### Module options
 
-- `services.mimi.enable` - Enable mimi (default: `false`)
-- `services.mimi.package` - Package to use (default: `pkgs.mimi`, the release zip). Set `pkgs.mimi-source` to build from source.
-- `services.mimi.config` - Inline TOML configuration (default: the contents of `configs/default-config.toml`)
-- `services.mimi.configFile` - Path to an existing config file (default: `null`, takes precedence over `config`)
-- `services.mimi.launchd.enable` - Enable the launchd agent (default: `true`)
-- `services.mimi.launchd.keepAlive` - Sets the agent's `KeepAlive` (default: `true`)
-- `services.mimi.extraEnvironment` - Extra environment variables for the launchd agent (default: `{}`). They merge over a default `PATH` of `/run/current-system/sw/bin:/nix/var/nix/profiles/default/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin`. Setting `PATH` here replaces that default.
+Both modules have the same options, under `services.mimi`:
 
-When enabled, the module:
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `enable` | `false` | Install mimi and its launchd agent |
+| `package` | `pkgs.mimi` | Set `pkgs.mimi-source` to build from source |
+| `config` | The default config | The config, as TOML text |
+| `configFile` | `null` | A path to a config file. It wins over `config` |
+| `launchd.enable` | `true` | Run the daemon at login |
+| `launchd.keepAlive` | `true` | Start the daemon again when it exits |
+| `extraEnvironment` | `{}` | Environment variables for the daemon and its hooks |
 
-- Adds the package to `environment.systemPackages`
-- Creates a launchd user agent, when `launchd.enable` is set, with the configured environment, `RunAtLoad = true`, and `KeepAlive` set from `launchd.keepAlive`
-- Passes the config to the agent with `--config`, as a file in the Nix store
+They differ in where things go:
 
-Both packages install shell completions for bash, fish, and zsh.
+| | nix-darwin | Home Manager |
+| --- | --- | --- |
+| Package | `environment.systemPackages` | `home.packages` |
+| Config | A file in the Nix store, passed with `--config` | `~/.config/mimi/config.toml` |
+| Default `PATH` of the daemon | `/run/current-system/sw/bin`, the default Nix profile, `/opt/homebrew/bin` and the system directories | The same, with `~/.nix-profile/bin` and `/etc/profiles/per-user/<username>/bin` first |
 
-> [!NOTE]
-> **Codesign for source builds (`mimi-source`):** The Go linker signs the binary,
-> but that signature has no hardened runtime entitlements. To embed
-> `Mimi.entitlements` with `--options runtime`, run Apple's `codesign` outside
-> the build sandbox. The package bundles the entitlements file at
-> `Contents/Resources/Mimi.entitlements`.
->
-> The default `pkgs.mimi` (zip) package does not need this. Its app bundle is already signed with the entitlements.
->
-> #### nix-darwin
->
-> ```nix
-> { config, lib, ... }:
->
-> let
->   appPath = "/Applications/Nix Apps/Mimi.app";
->   entitlements = "${appPath}/Contents/Resources/Mimi.entitlements";
-> in {
->   system.activationScripts.postActivation.text = ''
->     if [ -e "${appPath}" ]; then
->       echo "Codesigning Mimi.app..."
->       /usr/bin/codesign --force --sign - \
->         --entitlements "${entitlements}" \
->         --options runtime \
->         --timestamp=none \
->         "${appPath}"
->     fi
->   '';
-> }
-> ```
+`PATH` in `extraEnvironment` replaces that default. Set it when a hook works from your shell and not from the daemon.
 
-### Option 2: home-manager module (user-level)
+### Without a module
 
-Use the home-manager module for a per-user installation:
-
-```nix
-# flake.nix
-{
-  outputs = { self, nixpkgs, home-manager, mimi, ... }: {
-     homeConfigurations.your-username = home-manager.lib.homeManagerConfiguration {
-       pkgs = nixpkgs.legacyPackages.aarch64-darwin;
-
-       modules = [
-         # Apply the Mimi overlay
-         {
-           nixpkgs.overlays = [ mimi.overlays.default ];
-         }
-
-         # Import the Mimi module
-         mimi.homeManagerModules.default
-
-         # Configure Mimi
-         {
-           # Enable Mimi
-           services.mimi.enable = true;
-
-           # Optional: Use specific package version
-           # services.mimi.package = pkgs.mimi; # This will use the latest version
-           # services.mimi.package = pkgs.mimi-source; # This will build from source
-
-           # Option A: Inline configuration
-           services.mimi.config = ''
-				[settings]
-				hook_shell = "/bin/dash"
-
-				[systray]
-				enabled = true
-				show_space_number = true
-           '';
-
-           # Option B: Use existing config file (takes precedence)
-           # services.mimi.configFile = ./path/to/config.toml;
-         }
-       ];
-     };
-  };
-}
-```
-
-Module options:
-
-- `services.mimi.enable` - Enable mimi (default: `false`)
-- `services.mimi.package` - Package to use (default: `pkgs.mimi`, the release zip). Set `pkgs.mimi-source` to build from source.
-- `services.mimi.config` - Inline TOML configuration (default: the contents of `configs/default-config.toml`)
-- `services.mimi.configFile` - Path to an existing config file (default: `null`, takes precedence over `config`)
-- `services.mimi.launchd.enable` - Enable the launchd agent (default: `true`)
-- `services.mimi.launchd.keepAlive` - Sets the agent's `KeepAlive` (default: `true`)
-- `services.mimi.extraEnvironment` - Extra environment variables for the launchd agent (default: `{}`). They merge over a default `PATH` that starts with `~/.nix-profile/bin` and `/etc/profiles/per-user/<username>/bin`, then the system Nix directories, `/usr/local/bin:/usr/bin:/bin`, and `/opt/homebrew/bin`. Setting `PATH` here replaces that default.
-
-When enabled, the module:
-
-- Adds the package to `home.packages`
-- Writes `~/.config/mimi/config.toml` from `config`, or links it to your `configFile`
-- Creates a launchd user agent (when `launchd.enable` is `true`) with `KeepAlive`, `RunAtLoad = true`, and the configured environment. The agent starts mimi with `--config` pointing at `~/.config/mimi/config.toml`.
-
-> [!NOTE]
-> **Codesign for source builds (`mimi-source`):** The Go linker signs the binary,
-> but that signature has no hardened runtime entitlements. To embed
-> `Mimi.entitlements` with `--options runtime`, run Apple's `codesign` outside
-> the build sandbox. The package bundles the entitlements file at
-> `Contents/Resources/Mimi.entitlements`.
->
-> The default `pkgs.mimi` (zip) package does not need this. Its app bundle is already signed with the entitlements.
->
-> #### Home Manager
->
-> ```nix
-> { config, lib, ... }:
->
-> let
->   username = config.home.username or "changeme";
->   appPath = "/Users/${username}/Applications/Home Manager Apps/Mimi.app";
->   entitlements = "${appPath}/Contents/Resources/Mimi.entitlements";
-> in {
->   home.activation.signMimi = lib.hm.dag.entryAfter [ "copyApps" ] ''
->     if [ -e "${appPath}" ]; then
->       echo "Codesigning Mimi.app..."
->       /usr/bin/codesign --force --sign - \
->         --entitlements "${entitlements}" \
->         --options runtime \
->         --timestamp=none \
->         "${appPath}"
->     fi
->   '';
-> }
-> ```
-
-### Option 3: Overlay or package only
-
-To manage the service yourself, use only the overlay:
-
-> [!NOTE]
-> Without a module you write the config and the launch agent yourself.
+Apply the overlay and install the package. You then write the config and the login service yourself, or run `mimi services install`.
 
 ```nix
 {
@@ -278,91 +134,17 @@ To manage the service yourself, use only the overlay:
 }
 ```
 
-Or install the flake's package directly:
-
-```nix
-{
-  outputs = { self, nixpkgs, nix-darwin, mimi, ... }: {
-     darwinConfigurations.your-hostname = nix-darwin.lib.darwinSystem {
-       modules = [
-         {
-           environment.systemPackages = [
-             mimi.packages.aarch64-darwin.default
-           ];
-         }
-       ];
-     };
-  };
-}
-```
-
-Or with home-manager:
-
-```nix
-{
-  home.packages = [ mimi.packages.${system}.default ];
-}
-```
-
-The flake's `packages` output has `default` (the release zip) and `source` (built from source), for `aarch64-darwin` only.
-
-### Configuration examples
-
-Minimal setup (nix-darwin):
-
-```nix
-{
-  services.mimi.enable = true;
-}
-```
-
-Inline config (home-manager):
-
-```nix
-{
-  services.mimi.enable = true;
-  services.mimi.config = ''
-	[settings]
-	hook_shell = "/bin/dash"
-
-	[systray]
-	enabled = true
-	show_space_number = true
-  '';
-}
-```
-
-External config file (home-manager):
-
-```nix
-{
-  services.mimi.enable = true;
-  services.mimi.configFile = ./dotfiles/mimi/config.toml;
-}
-```
-
-### Updating
-
-To update Mimi, update the flake lock:
-
-```bash
-nix flake update mimi
-# Then rebuild your system/home configuration
-```
-
----
+The flake also has the packages `mimi.packages.aarch64-darwin.default` and `.source`. On an Intel Mac use the overlay, which takes the Intel release zip.
 
 ### Tiling on Nix
 
 Both packages ship the example layouts at
-`${pkgs.mimi}/share/mimi/examples/tiling` (the same path in `pkgs.mimi-source`).
-They are Python scripts that use only the standard library, so the daemon needs
-a `python3` it can find. The default `PATH` of each module includes the
-directories its packages land in: your Home Manager profile for home-manager,
-and `/run/current-system/sw/bin` for nix-darwin. Adding `pkgs.python3` to your
-packages is enough. You can run the layouts in two ways.
+`${pkgs.mimi}/share/mimi/examples/tiling`. The path is the same in
+`pkgs.mimi-source`.
+They need a `python3` that the daemon can find. With either module, adding
+`pkgs.python3` to your packages is enough. You can run the layouts in two ways.
 
-Run them from the store. You copy nothing, and a new mimi brings new examples.
+**From the store.** You copy nothing, and a new mimi brings new examples.
 Name the interpreter and the layout by store path so that neither depends on
 `PATH`:
 
@@ -380,7 +162,7 @@ Name the interpreter and the layout by store path so that neither depends on
 }
 ```
 
-Keep your own copy. Copy `examples/tiling` into your dotfiles, edit it, and let
+**From your own copy.** Copy `examples/tiling` into your dotfiles, edit it, and let
 Home Manager put the directory in place. The layouts import `rules.py` from
 their own directory, so ship the whole directory:
 
@@ -411,9 +193,42 @@ what the layout would do before the daemon applies anything. Hotkeys call the
 same `mimi tiling cmd ...` commands as on any other install. See the
 [Tiling Guide](TILING.md).
 
+### Signing a source build
+
+`pkgs.mimi-source` has only the linker's signature. To give it the entitlements of the release, sign it after each switch, outside the build sandbox. `pkgs.mimi` needs none of this.
+
+**nix-darwin:**
+
+```nix
+{
+  system.activationScripts.postActivation.text = ''
+    app="/Applications/Nix Apps/Mimi.app"
+    if [ -e "$app" ]; then
+      /usr/bin/codesign --force --sign - --options runtime --timestamp=none \
+        --entitlements "$app/Contents/Resources/Mimi.entitlements" "$app"
+    fi
+  '';
+}
+```
+
+**Home Manager:**
+
+```nix
+{ config, lib, ... }:
+{
+  home.activation.signMimi = lib.hm.dag.entryAfter [ "copyApps" ] ''
+    app="${config.home.homeDirectory}/Applications/Home Manager Apps/Mimi.app"
+    if [ -e "$app" ]; then
+      /usr/bin/codesign --force --sign - --options runtime --timestamp=none \
+        --entitlements "$app/Contents/Resources/Mimi.entitlements" "$app"
+    fi
+  '';
+}
+```
+
 ---
 
-## Method 3: oku
+## oku
 
 [oku](https://github.com/y3owk1n/oku) installs Mimi from the repo's
 `oku.pkg.toml`. It takes the release zip for your Mac, checks it against the
@@ -435,226 +250,180 @@ mimi = { ref = "github:y3owk1n/mimi", service = true }
 ```
 
 - **App bundle.** oku copies `Mimi.app` to `~/Applications`, and `mimi` on your
-  `PATH` runs that copy, so the CLI and the daemon share its Accessibility
-  permission. macOS may ask for it again after an update.
+  `PATH` runs that copy. The CLI and the daemon therefore share its
+  Accessibility permission. macOS may ask for it again after an update.
 - **Login service.** `--service` registers `mimi start` with launchd under the
   label `dev.oku.mimi`, and `oku service` controls it. Its output goes to
   `~/.local/share/oku/logs/mimi.log`. It replaces
-  [`mimi services install`](#2-start-mimi-optional), so use one of the two, not
-  both. `mimi services` does not see oku's service.
+  `mimi services install`, so use one of the two, not both.
 - **From source.** `oku add -g github:y3owk1n/mimi --from-source` builds the
   release tag with a Go that oku installs. It writes `from_source = true` to
   your list, so every update builds too. The build needs the Xcode Command
   Line Tools.
-- **Latest main.** `oku add -g github:y3owk1n/mimi#mimi-main` builds the
+- **Latest `main`.** `oku add -g github:y3owk1n/mimi#mimi-main` builds the
   newest commit of `main` instead of a release, and needs the same tools. Its
   version is the date and commit, such as `2026.10.09-a73243f`.
   `oku update mimi` takes the newest commit. It installs the same `mimi`, so
   remove the release package first. Add `--service` to keep Mimi starting at
   login.
-- **Updating.** Run `oku update mimi`.
 
 ---
 
-## Method 4: From source
+## Release zip
 
-### Requirements
-
-- Go 1.27+
-- Xcode Command Line Tools
-- Just command runner
-
-### Build
+Download the zip for your Mac from [GitHub Releases](https://github.com/y3owk1n/mimi/releases/latest), `mimi-darwin-arm64.zip` for Apple Silicon or `mimi-darwin-amd64.zip` for Intel. To check that this repository's release workflow built it:
 
 ```bash
-git clone https://github.com/y3owk1n/mimi.git
-cd mimi
-
-# Build CLI
-just release
-mv ./bin/mimi /usr/local/bin/mimi
-
-# Or build app bundle
-just bundle
-mv ./build/Mimi.app /Applications/Mimi.app
+gh attestation verify mimi-darwin-arm64.zip --repo y3owk1n/mimi
 ```
 
-See [DEVELOPMENT.md](DEVELOPMENT.md) for more build options.
+Move `Mimi.app` to `/Applications`, and link the command:
+
+```bash
+xattr -cr /Applications/Mimi.app    # the app is not notarized, so macOS blocks it otherwise
+sudo ln -s /Applications/Mimi.app/Contents/MacOS/mimi /usr/local/bin/mimi
+```
 
 ---
 
-## Post-installation
+## From source
 
-### 1. Grant permissions
-
-Required: grant Mimi Accessibility. The list is under System Settings > Privacy & Security, and its name depends on the macOS version:
-
-- macOS 26 and earlier: Accessibility.
-- macOS 27.0 to 27.2: Device Control and Data Access.
-- macOS 27.3 and later: System & App Protection Override. macOS no longer shows a prompt, so Open System Settings in Mimi's alert opens this list. Click +, pick Mimi under Recently Requested, then click Override System Protections and allow it. Choose Apps, the default button, limits Mimi to the apps you pick. Mimi treats that as not granted.
-
-If you only use the CLI, you are done. To run the daemon, continue with the steps below.
-
-### 2. Start Mimi (optional)
+You need Go 1.27 or later, the Xcode Command Line Tools and [just](https://github.com/casey/just).
 
 ```bash
-# CLI, or the binary inside the app bundle
-mimi start
-/Applications/Mimi.app/Contents/MacOS/mimi start
-
-# Or install as a launchd service that starts at login
-mimi services install
+git clone https://github.com/y3owk1n/mimi.git && cd mimi
+just bundle                            # builds build/Mimi.app
+mv build/Mimi.app /Applications/
+sudo ln -s /Applications/Mimi.app/Contents/MacOS/mimi /usr/local/bin/mimi
 ```
 
-If Accessibility is not granted yet, `mimi start` shows an "Accessibility Permission Needed" alert. If no config file exists, it offers to create one at the default path.
+`just release` builds only the command, `bin/mimi`. The [Development guide](DEVELOPMENT.md) has the other recipes.
 
-> [!NOTE]
-> `services install` checks one launchd label, Mimi's own `com.y3owk1n.mimi`. It
-> refuses when that label is already loaded with no plist of Mimi's behind it,
-> and when `~/Library/LaunchAgents/com.y3owk1n.mimi.plist` exists but is not a
-> regular file (a symlink, for example).
->
-> It cannot see an installation registered under any other label. The
-> nix-darwin and home-manager modules above and oku's `--service` register
-> agents under their own labels. If you installed Mimi that way, check before
-> you run it. `launchctl list | grep -i mimi` lists every agent launchd holds
-> whose label contains "mimi", and all three labels do. If one is already
-> there, keep it and skip `services install`, so that you do not end up with
-> two daemons.
+---
 
-### 3. Verify (optional)
+## First run
+
+### 1. Allow Accessibility
+
+mimi needs Accessibility to read, move, and focus windows. macOS grants it to one program at a time, so what you allow depends on how you run mimi:
+
+| You run | Allow |
+| --- | --- |
+| The daemon, for tiling, hooks, borders, or the menu bar | Mimi. It asks when it starts |
+| `mimi action` with no daemon | The app you run it from, such as your terminal or hotkey tool |
+
+With the daemon running, it carries out the actions, so Mimi's own permission covers them.
+
+The list is in **System Settings > Privacy & Security**. Its name depends on the macOS version:
+
+| macOS | List | What to do |
+| --- | --- | --- |
+| 14 to 26 | Accessibility | Turn on Mimi |
+| 27.0 to 27.2 | Device Control and Data Access | Turn on Mimi |
+| 27.3 and later | System & App Protection Override | Click **+**, pick Mimi under **Recently Requested**, then click **Override System Protections**. **Choose Apps**, the default button, limits Mimi to the apps you pick, and Mimi treats that as not allowed |
+
+### 2. Write a config
 
 ```bash
-mimi --version
-mimi status  # Should show "mimi: running (pid ...)"
+mimi config init    # writes ~/.config/mimi/config.toml
 ```
 
-### 4. Configure (optional)
+It never replaces a config that is already there. With a Nix module, change the config in your Nix files instead. [Configuration](CONFIGURATION.md) has every setting.
 
-Mimi loads config from `~/.config/mimi/config.toml` by default. See [CONFIGURATION.md](CONFIGURATION.md) for the full search order.
+### 3. Start the daemon
 
-To get started, run `mimi config init`, which writes the default config to that path. It refuses when a config is already there, and `--force` replaces it. You can also copy `configs/default-config.toml` there by hand.
+```bash
+mimi services install    # now and at every login
+mimi start               # or only now, in this terminal
+```
 
-See [CONFIGURATION.md](CONFIGURATION.md) for all options, and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) if something does not work.
+If you have not allowed Accessibility yet, mimi shows an alert with a button that opens the right place. mimi starts by itself a few seconds after you allow it. Until then, `mimi status` says that it is waiting.
 
-### 5. Agent skills (optional)
+Skip `mimi services install` if a Nix module or `oku add --service` set up the login service. While that service runs mimi, the command refuses and names it.
 
-The repo carries three skills for coding agents such as Claude Code, Codex, and Cursor: `mimi-ask` answers what mimi can do and which command or skill to use, `mimi-setup-config` walks through the config file and applies it correctly, and `mimi-setup-layout` gets tiling working with one of the example layouts or a custom one. All three fetch the docs and example layouts they need at the installed version, so a Homebrew install needs no checkout.
+### 4. Check it
 
-Install them into the current project with the [skills](https://skills.sh) CLI:
+```bash
+mimi status     # what runs, and what is on
+mimi doctor     # every check, with a fix under each that fails
+```
+
+[Troubleshooting](TROUBLESHOOTING.md) starts from what you see. To tile your windows next, see [Tiling](TILING.md).
+
+---
+
+## Agent skills
+
+Three skills help coding agents such as Claude Code, Codex, and Cursor with mimi. They read the docs of the version you installed, so they need no checkout.
+
+| Skill | What it does |
+| --- | --- |
+| `mimi-ask` | Answers what mimi can do and which command does it |
+| `mimi-setup-config` | Writes and applies your config |
+| `mimi-setup-layout` | Gets tiling working, with a shipped layout or your own |
 
 ```bash
 npx skills add y3owk1n/mimi --skill mimi-ask --skill mimi-setup-config --skill mimi-setup-layout
 ```
 
-Add `-g` to install them for every project. The repo holds two more, `mimi-create-pr` and `mimi-file-issue`, for working on mimi itself. A checkout has all five under `.agents/skills/`.
+Add `-g` to install them for every project.
 
 ---
 
 ## Shell completions
 
-`mimi completion` generates completion scripts for bash, zsh, and fish. The Nix packages install them already.
-
-### Bash
+Homebrew, Nix, and oku install completions. For the other methods, write the script where your shell looks for it:
 
 ```bash
 mimi completion bash > /usr/local/etc/bash_completion.d/mimi
-```
-
-### Zsh
-
-```bash
-mimi completion zsh > "${fpath[1]}/_mimi"
-```
-
-### Fish
-
-```bash
+mimi completion zsh  > "${fpath[1]}/_mimi"
 mimi completion fish > ~/.config/fish/completions/mimi.fish
 ```
 
 ---
 
-## Troubleshooting
+## Updating
 
-### "Accessibility Permission Needed" alert
+| Method | Command |
+| --- | --- |
+| Homebrew | `brew upgrade --cask y3owk1n/tap/mimi` |
+| Homebrew nightly | `brew upgrade --cask --greedy y3owk1n/tap/mimi-nightly` |
+| Nix | `nix flake update mimi`, then rebuild |
+| oku | `oku update mimi` |
 
-`mimi start` shows this alert while Mimi lacks Accessibility permission. Click Request Permission to open the macOS prompt, then turn on Mimi in System Settings. On macOS 27.3 there is no prompt. Open System Settings opens the list instead, and you add Mimi as [Grant permissions](#1-grant-permissions) describes. The alert closes and Mimi starts by itself once you allow it, which can take a few seconds. Until then `mimi status` says that the daemon is waiting.
-
-### Command not found: mimi
-
-If you built the CLI, make sure the directory you moved it to is on your `PATH`:
-
-```bash
-# Add to ~/.zshrc or ~/.bashrc
-export PATH="/usr/local/bin:$PATH"
-```
-
-### Permission denied
-
-Make the binary executable:
+Then restart the daemon, so it runs the new build. `mimi status` says when it still runs the old one:
 
 ```bash
-chmod +x /usr/local/bin/mimi
+mimi services restart
 ```
 
-### App won't open (macOS quarantine)
+If that says no service is loaded, run `mimi services install`. If another installer's service runs mimi, it names that service and the command that restarts it.
 
-The release app is ad-hoc signed, not notarized, so macOS may quarantine it. Clear the quarantine attribute:
-
-```bash
-xattr -cr /Applications/Mimi.app
-```
-
-Then try again.
-
-### Nix build fails on an Intel Mac
-
-The flake's `packages` output covers `aarch64-darwin` only. On an Intel Mac, apply `mimi.overlays.default` and use `pkgs.mimi`. The package picks the `mimi-darwin-amd64.zip` release asset for `x86_64-darwin` on its own.
+macOS may ask for Accessibility again after an update, because the program changed.
 
 ---
 
-## Uninstallation
+## Uninstalling
 
-### Homebrew
+Remove the login service first, if `mimi services install` set it up:
 
 ```bash
-brew uninstall --cask y3owk1n/tap/mimi          # stable
-brew uninstall --cask y3owk1n/tap/mimi-nightly  # nightly
+mimi services uninstall
 ```
 
-### Manual
+| Method | Command |
+| --- | --- |
+| Homebrew | `brew uninstall --cask y3owk1n/tap/mimi` |
+| Homebrew nightly | `brew uninstall --cask y3owk1n/tap/mimi-nightly` |
+| Nix | Remove the module, then rebuild |
+| oku | `oku remove -g mimi` |
+| Zip or source | `rm -rf /Applications/Mimi.app && sudo rm /usr/local/bin/mimi` |
+
+To remove your config, your layouts, and mimi's own files too:
 
 ```bash
-# Stop and remove launchd service (if installed)
-mimi services uninstall
-
-# Remove app bundle
-rm -rf /Applications/Mimi.app
-
-# Remove CLI
-rm /usr/local/bin/mimi
-
-# Remove configuration
-rm -rf ~/.config/mimi
-
-# Remove PID file and socket (default pid_file and socket_file)
-rm -rf ~/.local/share/mimi
-
-# Remove the service's captured console output (when log_file is unset)
+rm -rf ~/.config/mimi ~/.local/share/mimi
 rm -f /tmp/mimi.log /tmp/mimi.err.log
 ```
 
-If you set `settings.log_file`, also remove that file and its `.out.log` and `.err.log` siblings.
-
-### Nix
-
-Remove the module from your configuration and rebuild.
-
-### oku
-
-```bash
-oku remove -g mimi
-```
-
-This also stops the service and deletes `Mimi.app` from `~/Applications`.
+If you set `settings.log_file` or `settings.event_log_file`, remove those files too.

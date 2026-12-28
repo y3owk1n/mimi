@@ -60,7 +60,7 @@ the table in the guide describe each in full. In short:
 | A strip wider than the screen that scrolls with focus, as niri | `strip.py` |
 
 `stacked.py` shows a tab for each window unless `[tiling.stackbar]` is off.
-`monocle.py` is the one to copy when they want to write their own.
+`columns.py` is the one to copy when they want to write their own.
 
 Ask which apps they never want tiled and write one `[[tiling.rules]]`
 entry per app in config.toml with `manage = false`, matching on
@@ -170,11 +170,11 @@ If the state shape had to change, run `mimi tiling reset --all`.
 ## Writing a custom layout
 
 Ask which language they want first. Any language works, and the guide's
-Use another language paragraph says what to weigh. In Python, start from
-`monocle.py` and keep `rules.py` beside it. In any other language,
+Use another language section says what to weigh. In Python, start from
+`columns.py` and keep `rules.py` beside it. In any other language,
 implement the contract directly, since the helpers are Python. The guide's
-Writing your own layout section has the contract, the helpers, and a
-complete layout in under thirty lines. Fetch it, do not work from memory.
+Writing your own layout section has a complete layout and the helpers, and
+`docs/LAYOUT_CONTRACT.md` has every field. Fetch both, do not work from memory.
 Two things the guide leaves to the reader:
 
 - `mimi tiling preview --input` prints a real input per display, so a

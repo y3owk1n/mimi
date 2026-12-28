@@ -2,7 +2,8 @@
 
 mimi has actions, tiling, hooks, borders, a tab bar, a drop zone, focus follows
 mouse and a menu. You can use any of them alone. This page says what happens
-when you use several at once.
+when you use several at once. For the steps to set tiling up, see
+[Tiling](TILING.md).
 
 ## Who places a window
 
@@ -14,16 +15,17 @@ One thing places a window at a time.
 | Stacked | Your layout. It shares a frame with other tiled windows | The same, and its tab |
 | Floating | You. The layout no longer places it | A drag, `resize_window` |
 | Kept out by a rule with `manage = false` | You. The layout never sees it | A drag, `resize_window` |
-| Minimized, hidden or in full screen | macOS | The Dock, the application |
+| Minimized, hidden, or in full screen | macOS | The Dock, the app |
 
 With tiling off or paused, you place every window.
 
-`mimi tiling windows` prints which windows are tiled, floating, stacked or kept
+`mimi tiling windows` prints which windows are tiled, floating, stacked, or kept
 out right now.
 
 ## One command, tiled or not
 
-A hotkey says what you want. mimi picks who does it.
+You can bind one command and use it on every window. mimi sends the command to
+your layout or carries it out itself.
 
 | Command | A window the layout was given | Any other window |
 | --- | --- | --- |
@@ -44,8 +46,8 @@ With no daemon, or with `-v`, mimi does what the last column says.
 
 `resize_window` is different. It sets the size you give on any window. With
 `relayout_on_drag` on, mimi then tells the layout, as it does after a drag, and
-the layout decides what to keep. With it off, the next layout run undoes the
-size of a tiled window.
+the layout decides what to keep. With `relayout_on_drag` off, the next layout
+run undoes the size of a tiled window.
 
 ## What tiling turns on
 
@@ -55,9 +57,9 @@ Without the second, nothing on screen shows that a stack holds more than one
 window. Set either to `false` to leave it off. They do nothing with tiling off.
 
 The drop zone is off until you turn it on, because it runs your layout again and
-again through a drag. In a test drag with `bsp.py` that took about 20% of a CPU
-core with `layout_mode = "oneshot"` and 1% with `"resident"`, so use it with
-`"resident"`.
+again through a drag. A test drag with `bsp.py` took about 20% of a CPU core
+with `layout_mode = "oneshot"` and 1% with `"resident"`. Use `"resident"` with
+the drop zone.
 
 ## Pausing
 
@@ -77,8 +79,8 @@ A pause keeps everything the layout remembers, and a config reload does not end
 it. Resuming puts the windows back. Restarting the daemon ends a pause.
 `on_tiling_changed` runs a command at each change.
 
-A layout you switched to with `mimi tiling layout` lasts as long as a pause does,
-except that a reload that names other layouts ends it too.
+A layout you switched to with `mimi tiling layout` ends when the daemon
+restarts, as a pause does. A reload that names other layouts ends it too.
 
 ## When a layout breaks
 
@@ -101,7 +103,7 @@ mimi places the windows of every display at once.
 
 ## Space, not workspace
 
-Every command, config key and menu says "space". `on_space_changed` and
+Every command, config key, and menu says "space". `on_space_changed` and
 `show_space_number` replace `on_workspace_changed` and `show_workspace_number`,
 and the old names still work. The event keeps the name `workspace_changed`,
 because scripts and layouts read it.
@@ -112,12 +114,5 @@ because scripts and layouts read it.
 the drop zone. A colour you write out in either section wins. The tab bar has the
 greys of a macOS tab bar.
 
-| In System Settings | Borders | Drop zone | Tab bar |
-| --- | --- | --- | --- |
-| Accent colour | Follow it, unless `accent` is set | Follows it, unless `accent` is set | Has none |
-| Increase Contrast | No transparency | Solid outline, at least 4 points | Solid |
-| Reduce Transparency | The same | No blur | The same |
-| Reduce Motion | The same | Does not slide | Does not fade or slide |
-
-With Reduce Motion on, tiled windows also move at once, whatever
-`[tiling.animation]` says.
+All three follow Increase Contrast, Reduce Transparency, and Reduce Motion in
+System Settings. [Appearance](CONFIGURATION.md#appearance) says how.
