@@ -242,6 +242,12 @@ void MimiQuit(void) {
 			systray_on_exit();
 		}
 
+		// The process may live on, waiting for the mimi that takes over.
+		if (appDelegate.statusItem) {
+			[[NSStatusBar systemStatusBar] removeStatusItem:appDelegate.statusItem];
+			appDelegate.statusItem = nil;
+		}
+
 		[NSApp stop:nil];
 
 		// [NSApp stop:] sets a flag checked on the *next* event loop
