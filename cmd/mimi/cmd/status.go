@@ -154,21 +154,7 @@ func printProbe(cmd *cobra.Command, socketPath string) {
 		status.ConfigPath,
 	)
 
-	tilingState := onOff(status.Features.Tiling)
-	if status.Features.TilingPaused {
-		tilingState = "paused"
-	}
-
-	cmd.Printf(
-		"features: %d hook(s), tiling %s, drop zone %s, tab bar %s, borders %s, focus follows mouse %s, systray %s\n",
-		status.Features.Hooks,
-		tilingState,
-		onOff(status.Features.Dropzone),
-		onOff(status.Features.Stackbar),
-		onOff(status.Features.Borders),
-		onOff(status.Features.FocusFollowsMouse),
-		onOff(status.Features.Systray),
-	)
+	cmd.Printf("features: %s\n", describeFeatures(status.Features))
 
 	if broken := status.LayoutFailure; broken != nil {
 		cmd.Printf(
@@ -219,6 +205,25 @@ func printLastReload(cmd *cobra.Command, last *daemon.Reload) {
 			strings.Join(last.ReinstallOnly, ", "),
 		)
 	}
+}
+
+// describeFeatures is what the daemon has on, as one line.
+func describeFeatures(features daemon.Features) string {
+	tilingState := onOff(features.Tiling)
+	if features.TilingPaused {
+		tilingState = "paused"
+	}
+
+	return fmt.Sprintf(
+		"%d hook(s), tiling %s, drop zone %s, tab bar %s, borders %s, focus follows mouse %s, systray %s",
+		features.Hooks,
+		tilingState,
+		onOff(features.Dropzone),
+		onOff(features.Stackbar),
+		onOff(features.Borders),
+		onOff(features.FocusFollowsMouse),
+		onOff(features.Systray),
+	)
 }
 
 func onOff(enabled bool) string {

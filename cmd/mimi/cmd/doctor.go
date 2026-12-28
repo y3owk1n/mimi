@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -31,26 +32,36 @@ is on the PATH the service runs with, mimi can write the log file, every
 layout the config names answers a sample input with frames, and which dock
 swipe encoding a space switch is sent with on this macOS.
 
-The layout check runs each layout once on a made-up desktop of two windows
-on one display, so it needs no Accessibility and touches no window. It
+The layout check runs each layout on made-up desktops of one, two and five
+windows on one display, so it needs no Accessibility and touches no window. It
 catches a layout that cannot be run, exits with an error, times out, prints
 something that is not the output contract, or prints nothing.
 
 A failed check prints what to do about it. The command exits 1 when any
 check fails, so a script can gate on it. --json prints the checks as one line
 of JSON instead, each with its name, a status of ok, warn, fail or skip, its
-detail, and its fix.`,
+detail, and its fix.
+
+--report prints the checks as Markdown for a GitHub issue, under the mimi and
+macOS versions and what the daemon has on. It writes your home directory as ~.
+Read it before you post it, since a check can name a hook command or a layout.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			checks := doctor.Assess(gatherFacts(cmd, state))
+			facts := gatherFacts(cmd, state)
+			checks := doctor.Assess(facts)
 
 			asJSON, _ := cmd.Flags().GetBool("json")
-			if asJSON {
+			asReport, _ := cmd.Flags().GetBool("report")
+
+			switch {
+			case asJSON:
 				err := json.NewEncoder(cmd.OutOrStdout()).Encode(checks)
 				if err != nil {
 					return derrors.Wrapf(err, derrors.CodeSerializationFailed, "encoding checks")
 				}
-			} else {
+			case asReport:
+				cmd.Print(doctor.Report(facts, checks))
+			default:
 				cmd.Print(doctor.Format(checks))
 			}
 
@@ -63,6 +74,8 @@ detail, and its fix.`,
 	}
 
 	cmd.Flags().Bool("json", false, "Print the checks as JSON")
+	cmd.Flags().Bool("report", false, "Print the checks as Markdown for a GitHub issue")
+	cmd.MarkFlagsMutuallyExclusive("json", "report")
 
 	return cmd
 }
@@ -81,12 +94,18 @@ func gatherFacts(cmd *cobra.Command, state *cliState) doctor.Facts {
 	_, err := os.Stat(facts.SocketPath)
 	facts.SocketPresent = err == nil
 
-	facts.CLIVersion = Version
+	facts.CLIVersion, facts.CLICommit = Version, GitCommit
+	facts.MacOS = macOSVersion()
+	facts.Home, _ = os.UserHomeDir()
 
 	if facts.Alive && facts.SocketPresent {
 		status, err := probeDaemon(socketPath)
 		facts.DaemonVersion, facts.ProbeErr = status.Version, err
 		facts.DaemonAccessibility = status.Accessibility
+
+		if err == nil {
+			facts.Features = describeFeatures(status.Features)
+		}
 	}
 
 	facts.Accessibility = permissions.Check().Accessibility
@@ -119,6 +138,22 @@ func gatherFacts(cmd *cobra.Command, state *cliState) doctor.Facts {
 	facts.SwipeOverride = os.Getenv("MIMI_FORCE_DOCK_SWIPE_AUGMENTATION")
 
 	return facts
+}
+
+// macOSVersion is the version and build of this macOS, as in 27.3 (26C62), or
+// "unknown".
+func macOSVersion() string {
+	version, err := syscall.Sysctl("kern.osproductversion")
+	if err != nil {
+		return "unknown"
+	}
+
+	build, err := syscall.Sysctl("kern.osversion")
+	if err != nil {
+		return version
+	}
+
+	return version + " (" + build + ")"
 }
 
 // dirWritable reports whether a file can be created in dir.

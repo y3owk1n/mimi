@@ -119,8 +119,8 @@ type Facts struct {
 	LogFile        string
 	LogDirWritable bool
 
-	// Layouts is every layout command the config names, run once each on
-	// the sample input.
+	// Layouts is every layout command the config names, run on the sample
+	// inputs.
 	Layouts []LayoutRun
 
 	// SwipeAugmented is which dock swipe encoding a space switch is sent
@@ -131,6 +131,16 @@ type Facts struct {
 	// SwipeGestureOff reports whether macOS drops the swipe because Swipe
 	// between full-screen applications is off in Trackpad settings.
 	SwipeGestureOff bool
+
+	// No check judges the fields below. Report prints them.
+
+	CLICommit string
+	// MacOS is the version and build of macOS.
+	MacOS string
+	// Features is what the daemon has on, "" when no daemon said.
+	Features string
+	// Home is the home directory, which Report writes as ~.
+	Home string
 }
 
 // Assess judges the facts, one check per line of docs/TROUBLESHOOTING.md a
@@ -397,8 +407,13 @@ func layoutCheck(run LayoutRun) Check {
 		return Check{
 			Name:   checkLayout,
 			Status: Fail,
-			Detail: run.Command + ": " + derrors.Message(run.Err),
-			Fix:    "run it by hand with mimi tiling preview --input | jq -c '.[0]' | " + run.Command,
+			Detail: fmt.Sprintf(
+				"%s: with %d window(s), %s",
+				run.Command,
+				run.Windows,
+				derrors.Message(run.Err),
+			),
+			Fix: "run it by hand with mimi tiling preview --input | jq -c '.[0]' | " + run.Command,
 		}
 	case run.Empty:
 		return Check{
@@ -411,7 +426,7 @@ func layoutCheck(run LayoutRun) Check {
 		return Check{
 			Name:   checkLayout,
 			Status: Warn,
-			Detail: fmt.Sprintf("%s: no frames for %d windows", run.Command, run.Windows),
+			Detail: fmt.Sprintf("%s: no frames for %d window(s)", run.Command, run.Windows),
 			Fix:    "give every window a frame on a preview event",
 		}
 	default:
@@ -533,6 +548,30 @@ func Format(checks []Check) string {
 	}
 
 	return out.String()
+}
+
+// Report renders the checks as Markdown for a GitHub issue. The user posts it in
+// public, so it leaves out the home directory, which has their name.
+func Report(facts Facts, checks []Check) string {
+	features := facts.Features
+	if features == "" {
+		features = "unknown, the daemon did not say"
+	}
+
+	report := fmt.Sprintf(
+		"- mimi: %s (%s)\n- macOS: %s\n- Features: %s\n\n```text\n%s```\n",
+		facts.CLIVersion,
+		facts.CLICommit,
+		facts.MacOS,
+		features,
+		Format(checks),
+	)
+
+	if facts.Home == "" {
+		return report
+	}
+
+	return strings.ReplaceAll(report, facts.Home, "~")
 }
 
 // Failed reports whether any check failed.

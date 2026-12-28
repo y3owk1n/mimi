@@ -2,6 +2,8 @@
 
 Run `mimi doctor` first. It checks the config, the permissions, the daemon, the service, and your layouts, and prints a fix under each check that fails.
 
+If nothing here helps, [report a bug](https://github.com/y3owk1n/mimi/issues/new/choose) and paste what `mimi doctor --report` prints.
+
 **Install and start**
 
 - [The command is not found](#the-command-is-not-found)

@@ -58,6 +58,15 @@ body:
 
     - type: textarea
       attributes:
+          label: Doctor report
+          description: |
+              Run `mimi doctor --report | pbcopy` and paste here. On an older mimi without `--report`, paste the output of `mimi doctor`.
+              Read it before you submit, since a check can name a hook command or a layout.
+      validations:
+          required: false
+
+    - type: textarea
+      attributes:
           label: Config (relevant sections)
           description: Paste the relevant sections of your config TOML. Remove any parts that aren't related to the bug.
           render: toml

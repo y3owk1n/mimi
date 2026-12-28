@@ -151,7 +151,7 @@ Open a [GitHub Issue](https://github.com/y3owk1n/mimi/issues/new) with:
 2. Minimal steps to reproduce.
 3. Expected and actual behavior.
 4. Logs. Set `log_level = "debug"` under `[settings]` and attach the relevant lines. mimi logs to its console, and also to `log_file` when you set one.
-5. The output of `mimi doctor`.
+5. The output of `mimi doctor --report`, or of `mimi doctor` on an older mimi.
 6. Your config file, with anything private removed.
 
 See also the [Troubleshooting Guide](docs/TROUBLESHOOTING.md), and the [Security Policy](SECURITY.md) for vulnerability reports.
