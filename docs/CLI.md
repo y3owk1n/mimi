@@ -82,6 +82,37 @@ mimi action focus_app Safari || open -a Safari    # start it when it is not runn
 - mimi skips minimized windows.
 - An app with no window opens one, as a click on its Dock icon does.
 
+A coding agent can use it to bring your terminal forward when it waits for you. Save this as an executable file, such as `~/.local/bin/agent-waiting`, with the name of your terminal in both places:
+
+```bash
+#!/bin/sh
+# Do nothing when the terminal is in front already, since focus_app would go to its next window.
+mimi query window | grep -q '"app":"Ghostty"' || mimi action focus_app Ghostty
+```
+
+Then name the file in the agent's own config. For Claude Code, that is a [notification hook](https://code.claude.com/docs/en/hooks#notification) in `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "Notification": [
+      {
+        "matcher": "permission_prompt|idle_prompt",
+        "hooks": [{ "type": "command", "command": "~/.local/bin/agent-waiting" }]
+      }
+    ]
+  }
+}
+```
+
+For Codex, it is [`notify`](https://learn.chatgpt.com/docs/config-file/config-advanced) in `~/.codex/config.toml`, which runs at the end of each turn:
+
+```toml
+notify = ["/Users/me/.local/bin/agent-waiting"]
+```
+
+The terminal takes the keyboard when it comes forward, even while you type in another app.
+
 #### `mimi action focus_display <number|next|prev>`
 
 Focus the window in front on another display. Displays count from left to right, then from top to bottom.
