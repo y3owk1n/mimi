@@ -1,6 +1,7 @@
 package action
 
 import (
+	"math"
 	"time"
 
 	derrors "github.com/y3owk1n/mimi/internal/errors"
@@ -11,12 +12,19 @@ import (
 // goes first, so windows that closed do not pile up.
 const maxPreviousSizes = 200
 
-// settlePoll is how often settleSize looks at a window, and settleReads how
-// many times before it takes the frame as it is.
+// settlePoll is how often settleSize looks at a window, settledReads how many
+// reads in a row must agree, and settleReads how many it makes before it takes
+// the frame as it is.
 const (
-	settlePoll  = 10 * time.Millisecond
-	settleReads = 20
+	settlePoll   = 10 * time.Millisecond
+	settledReads = 15
+	settleReads  = 100
 )
+
+// undershoot is how far a write may take a window past the frame asked for
+// before it lands. MimiSetWindowFrame writes a shrinking width and height 24
+// points short first.
+const undershoot = 2 * 24
 
 // previousSize is the frame a window had before actions resized it.
 type previousSize struct {
@@ -46,10 +54,15 @@ func (e *Executor) placeWindow(win Window, current, frame geometry.Rect, filled 
 }
 
 // settleSize waits for a window to land and remembers where it did. The window
-// server reports the old frame for some milliseconds after a write, and an
-// application may take another size than the one asked for, as a terminal does.
+// server reports the old frame for some milliseconds after a write, and a busy
+// application stays at a size in between for longer. An application may also
+// take another size than the one asked for, as a terminal does. After the
+// undershoot every step brings the window nearer to asked, so a step away from
+// it is the user moving the window.
 func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
-	landed := old
+	landed := asked
+	left := apart(old, asked) + undershoot
+	agreed := 0
 
 	for range settleReads {
 		time.Sleep(settlePoll)
@@ -59,23 +72,55 @@ func (e *Executor) settleSize(win Window, old, asked geometry.Rect) {
 			return
 		}
 
-		settled := now == landed && now != old
-		landed = now
-
-		if settled {
-			break
+		if now == old {
+			continue
 		}
+
+		if apart(now, asked) > left {
+			return
+		}
+
+		left = apart(now, asked)
+
+		if now == landed {
+			agreed++
+		} else {
+			agreed = 0
+		}
+
+		if !e.noteLanding(win.Number, landed, now) || agreed >= settledReads {
+			return
+		}
+
+		landed = now
 	}
 
+	if landed == asked {
+		e.noteLanding(win.Number, asked, old)
+	}
+}
+
+// apart is how many points the edges and sizes of two frames differ by.
+func apart(first, second geometry.Rect) float64 {
+	return math.Abs(first.X-second.X) + math.Abs(first.Y-second.Y) +
+		math.Abs(first.W-second.W) + math.Abs(first.H-second.H)
+}
+
+// noteLanding remembers now as where the last action left a window, in place of
+// was. It reports false when a later action remembered another frame.
+func (e *Executor) noteLanding(number uint32, was, now geometry.Rect) bool {
 	e.changesMu.Lock()
 	defer e.changesMu.Unlock()
 
-	// A later action may have remembered another frame by now.
-	held, ok := e.sizes[win.Number]
-	if ok && held.after == asked {
-		held.after = landed
-		e.sizes[win.Number] = held
+	held, ok := e.sizes[number]
+	if !ok || held.after != was {
+		return false
 	}
+
+	held.after = now
+	e.sizes[number] = held
+
+	return true
 }
 
 // writeFrame writes one window's frame and records that an action did.

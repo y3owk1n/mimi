@@ -151,16 +151,26 @@ func TestExecutor_MaximizeWindow_GoesBackAfterAFailedTry(t *testing.T) {
 type slowDesktop struct {
 	*fakeDesktop
 
+	// halfway is how long a window stays at a size between the old one and
+	// the new one, as in an application that is busy.
+	halfway time.Duration
+
 	old     geometry.Rect
 	written time.Time
 }
 
 func (d *slowDesktop) WindowFrame(windowID action.WindowID) (geometry.Rect, error) {
-	if time.Since(d.written) < 15*time.Millisecond {
+	since := time.Since(d.written)
+	if since < 15*time.Millisecond {
 		return d.old, nil
 	}
 
-	return d.fakeDesktop.WindowFrame(windowID)
+	frame, err := d.fakeDesktop.WindowFrame(windowID)
+	if since < 15*time.Millisecond+d.halfway {
+		frame.W -= 24
+	}
+
+	return frame, err
 }
 
 func (d *slowDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Rect) error {
@@ -176,23 +186,105 @@ func (d *slowDesktop) SetWindowFrame(windowID action.WindowID, frame geometry.Re
 func TestExecutor_MaximizeWindow_GoesBackWhenTheWindowLandsLate(t *testing.T) {
 	t.Parallel()
 
+	for name, halfway := range map[string]time.Duration{
+		"at once":                 0,
+		"after a size in between": 80 * time.Millisecond,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			synctest.Test(t, func(t *testing.T) {
+				desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow(), halfway: halfway}
+				desktop.windows[0].frame.W = 210
+				had := desktop.windows[0].frame
+				executor := action.NewExecutor(desktop)
+
+				for press := range 2 {
+					err := executor.ExecuteCommand(
+						action.NewWindowCommand(action.NameMaximizeWindow, 0),
+					)
+					if err != nil {
+						t.Fatalf("maximize_window, press %d: error = %v", press+1, err)
+					}
+
+					time.Sleep(time.Second)
+				}
+
+				if got := desktop.windows[0].frame; got != had {
+					t.Fatalf("maximize_window twice = %+v, want back at %+v", got, had)
+				}
+			})
+		})
+	}
+}
+
+// TestExecutor_RestoreWindow_GoesBackAfterASmallShrink pins that a shrink of
+// fewer points than the size in between undershoots by is still followed.
+func TestExecutor_RestoreWindow_GoesBackAfterASmallShrink(t *testing.T) {
+	t.Parallel()
+
 	synctest.Test(t, func(t *testing.T) {
-		desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow()}
+		desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow(), halfway: 80 * time.Millisecond}
 		desktop.windows[0].frame.W = 210
 		had := desktop.windows[0].frame
 		executor := action.NewExecutor(desktop)
 
-		for press := range 2 {
-			err := executor.ExecuteCommand(action.NewWindowCommand(action.NameMaximizeWindow, 0))
+		for _, args := range []action.ResizeWindowArgs{
+			{DW: -10, DWSet: true},
+			{Preset: action.RestoreSize},
+		} {
+			err := executor.ExecuteCommand(resizeCommandFor(t, args))
 			if err != nil {
-				t.Fatalf("maximize_window, press %d: error = %v", press+1, err)
+				t.Fatalf("resize_window %+v: error = %v", args, err)
 			}
 
 			time.Sleep(time.Second)
 		}
 
 		if got := desktop.windows[0].frame; got != had {
-			t.Fatalf("maximize_window twice = %+v, want back at %+v", got, had)
+			t.Fatalf("restore after a small shrink = %+v, want %+v", got, had)
+		}
+	})
+}
+
+// TestExecutor_MaximizeWindow_FillsAgainAfterAMoveRightAfterIt pins that a
+// window the user moves while it still settles counts as moved, so the next
+// maximize fills the display.
+func TestExecutor_MaximizeWindow_FillsAgainAfterAMoveRightAfterIt(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		desktop := &slowDesktop{fakeDesktop: desktopWithOneWindow()}
+		maximize := action.NewWindowCommand(action.NameMaximizeWindow, 0)
+		executor := action.NewExecutor(desktop)
+
+		err := executor.ExecuteCommand(maximize)
+		if err != nil {
+			t.Fatalf("maximize_window: error = %v", err)
+		}
+
+		time.Sleep(60 * time.Millisecond)
+
+		filled, _ := desktop.WindowFrame(desktop.windows[0].id)
+		moved := filled
+		moved.X += 40
+
+		err = desktop.fakeDesktop.SetWindowFrame(desktop.windows[0].id, moved)
+		if err != nil {
+			t.Fatalf("SetWindowFrame() error = %v", err)
+		}
+
+		time.Sleep(time.Second)
+
+		err = executor.ExecuteCommand(maximize)
+		if err != nil {
+			t.Fatalf("maximize_window after the move: error = %v", err)
+		}
+
+		time.Sleep(time.Second)
+
+		if got := desktop.windows[0].frame; got != filled {
+			t.Fatalf("maximize_window after a move = %+v, want %+v", got, filled)
 		}
 	})
 }
