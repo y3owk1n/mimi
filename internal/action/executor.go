@@ -89,11 +89,10 @@ func (e *Executor) FocusWindow(args FocusWindowArgs) error {
 	return nil
 }
 
-// FocusFloating focuses the floating window that was in front last, or the
-// tiled one when a floating window has focus. With Cycle it goes on to the next
-// floating window instead. tiled is the windows a layout tiles, and every other
-// window floats.
-func (e *Executor) FocusFloating(args FocusWindowArgs, tiled []uint32) error {
+// FocusFloating focuses the window of floating that was in front last, or the
+// one of tiled when a floating window has focus. With Cycle it goes on to the
+// next floating window instead.
+func (e *Executor) FocusFloating(args FocusWindowArgs, floating, tiled []uint32) error {
 	err := validateFocusWindowArgs(args)
 	if err != nil {
 		return err
@@ -104,31 +103,30 @@ func (e *Executor) FocusFloating(args FocusWindowArgs, tiled []uint32) error {
 		return err
 	}
 
-	var floating, placed []Window
+	var floats, tiles []Window
 
 	focused := -1
 
 	for index, win := range windows {
-		if slices.Contains(tiled, win.Number) {
-			placed = append(placed, win)
+		switch {
+		case slices.Contains(floating, win.Number):
+			if index == focusedIndex {
+				focused = len(floats)
+			}
 
-			continue
+			floats = append(floats, win)
+		case slices.Contains(tiled, win.Number):
+			tiles = append(tiles, win)
 		}
-
-		if index == focusedIndex {
-			focused = len(floating)
-		}
-
-		floating = append(floating, win)
 	}
 
 	if focused >= 0 && args.Cycle {
-		return e.activateWindow(floating[cycleTarget(focused, len(floating), false)])
+		return e.activateWindow(floats[cycleTarget(focused, len(floats), false)])
 	}
 
-	side, missing := floating, "no floating window on this space"
+	side, missing := floats, "no floating window on this space"
 	if focused >= 0 {
-		side, missing = placed, "no tiled window to go back to on this space"
+		side, missing = tiles, "no tiled window to go back to on this space"
 	}
 
 	if len(side) == 0 {

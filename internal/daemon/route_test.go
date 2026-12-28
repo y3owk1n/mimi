@@ -52,8 +52,8 @@ func TestRouted_AsksTheLayoutThatHasTheWindow(t *testing.T) {
 
 				return test.answer, nil
 			},
-			tiling.NoPlacement,
-			func(action.FocusWindowArgs, []uint32) error {
+			func(context.Context) (tiling.Placement, error) { return tiling.NoPlacement(), nil },
+			func(action.FocusWindowArgs, []uint32, []uint32) error {
 				did = append(did, "floating")
 
 				return nil
@@ -76,16 +76,17 @@ func TestRouted_AsksTheLayoutThatHasTheWindow(t *testing.T) {
 	}
 }
 
-// TestRouted_TellsFloatingWhichWindowsAreTiled pins that focus_window floating
-// gets the tiled windows while tiling is on, and is a plain action, which says
+// TestRouted_TellsFloatingWhichWindowsFloat pins that focus_window floating
+// gets the floating windows, the kept out ones among them, and the tiled ones
+// while tiling is on, and is a plain action, which says
 // what it needs, while tiling is off or paused.
-func TestRouted_TellsFloatingWhichWindowsAreTiled(t *testing.T) {
+func TestRouted_TellsFloatingWhichWindowsFloat(t *testing.T) {
 	t.Parallel()
 
 	const plain = "plain action"
 
 	for mode, want := range map[tiling.Mode]string{
-		tiling.ModeOn:     "floating [2 4]",
+		tiling.ModeOn:     "floating [1 5] [2 4]",
 		tiling.ModePaused: plain,
 		tiling.ModeOff:    plain,
 	} {
@@ -98,9 +99,13 @@ func TestRouted_TellsFloatingWhichWindowsAreTiled(t *testing.T) {
 
 				return tiling.Answered, nil
 			},
-			func() tiling.Placement { return tiling.Placement{Mode: mode, Tiled: []uint32{2, 4}} },
-			func(_ action.FocusWindowArgs, tiled []uint32) error {
-				got = fmt.Sprint("floating ", tiled)
+			func(context.Context) (tiling.Placement, error) {
+				return tiling.Placement{
+					Mode: mode, Floating: []uint32{1}, KeptOut: []uint32{5}, Tiled: []uint32{2, 4},
+				}, nil
+			},
+			func(_ action.FocusWindowArgs, floating, tiled []uint32) error {
+				got = fmt.Sprintf("floating %v %v", floating, tiled)
 
 				return nil
 			},

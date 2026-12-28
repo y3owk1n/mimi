@@ -1190,18 +1190,7 @@ func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]
 		frames[window.Number] = geometry.Rect{X: frame.X, Y: frame.Y, W: frame.W, H: frame.H}
 	}
 
-	slices.SortStableFunc(windows, func(left, right Window) int {
-		leftFrame, rightFrame := frames[left.Number], frames[right.Number]
-		if leftFrame.Y != rightFrame.Y {
-			return cmp.Compare(leftFrame.Y, rightFrame.Y)
-		}
-
-		if leftFrame.X != rightFrame.X {
-			return cmp.Compare(leftFrame.X, rightFrame.X)
-		}
-
-		return cmp.Compare(left.PID, right.PID)
-	})
+	sortByPosition(windows, frames)
 
 	focusedIndex := -1
 	for index, window := range windows {
@@ -1226,4 +1215,20 @@ func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]
 	}
 
 	return windows, focusedIndex, frames
+}
+
+// sortByPosition puts windows in the order a cycle visits them, top to bottom
+// and then left to right. Windows in the same place go by number, since their
+// stacking order changes with each step of the cycle.
+func sortByPosition(windows []Window, frames map[uint32]geometry.Rect) {
+	slices.SortFunc(windows, func(left, right Window) int {
+		leftFrame, rightFrame := frames[left.Number], frames[right.Number]
+
+		return cmp.Or(
+			cmp.Compare(leftFrame.Y, rightFrame.Y),
+			cmp.Compare(leftFrame.X, rightFrame.X),
+			cmp.Compare(left.PID, right.PID),
+			cmp.Compare(left.Number, right.Number),
+		)
+	})
 }

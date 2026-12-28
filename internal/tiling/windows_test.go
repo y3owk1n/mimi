@@ -3,6 +3,7 @@ package tiling_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -112,5 +113,44 @@ func TestEngine_Placement_LeavesOutWhatNoLayoutHas(t *testing.T) {
 	got := engine.Placement()
 	if len(got.Tiled)+len(got.Floating)+len(got.KeptOut)+len(got.Stacks) != 0 {
 		t.Fatalf("Placement() = %+v, want nothing in the lists", got)
+	}
+}
+
+// TestEngine_PlacementNow_FollowsTheUserToAnotherSpace pins that the windows of
+// a space the user just went to are known at once, before the layout runs for
+// the switch, and that nothing runs again while the space stays the same.
+func TestEngine_PlacementNow_FollowsTheUserToAnotherSpace(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	desktop := twoWindowDesktop()
+	desktop.spaceIDs = map[uint32]uint64{7: 5000}
+
+	engine := tiling.New(desktop, nil, nil)
+	engine.Update(enabled(stacking), shell)
+
+	err := engine.Pass(ctx, tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	desktop.mu.Lock()
+	desktop.windows.Windows = []action.WindowEntry{
+		{Number: 5, PID: 14, App: "E", Frame: action.Frame{Width: 500, Height: 500}},
+	}
+	desktop.mu.Unlock()
+
+	placed, err := engine.PlacementNow(ctx)
+	if err != nil || !slices.Equal(placed.Tiled, []uint32{1, 2}) {
+		t.Fatalf("PlacementNow() on the same space = %v, %v, want 1 and 2", placed.Tiled, err)
+	}
+
+	desktop.mu.Lock()
+	desktop.spaceIDs = map[uint32]uint64{7: 6000}
+	desktop.mu.Unlock()
+
+	placed, err = engine.PlacementNow(ctx)
+	if err != nil || !slices.Equal(placed.Tiled, []uint32{5}) {
+		t.Fatalf("PlacementNow() on the next space = %v, %v, want 5", placed.Tiled, err)
 	}
 }

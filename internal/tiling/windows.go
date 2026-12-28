@@ -1,6 +1,7 @@
 package tiling
 
 import (
+	"context"
 	"maps"
 	"slices"
 )
@@ -84,11 +85,46 @@ func NoPlacement() Placement {
 	}
 }
 
+// PlacementNow is Placement for the spaces in front now. It runs the layout
+// first when the user went to another space since the last run.
+func (e *Engine) PlacementNow(ctx context.Context) (Placement, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if e.Mode() != ModeOn {
+		return e.placementLocked(), nil
+	}
+
+	var spaces map[uint32]uint64
+
+	err := e.run(func() error {
+		var err error
+
+		spaces, err = e.desktop.ActiveSpaceIDs()
+
+		return err
+	})
+	if err == nil && !maps.Equal(spaces, e.listedOn) {
+		err = e.passLocked(ctx, Event{Kind: EventRelayout})
+	}
+
+	if err != nil {
+		return NoPlacement(), err
+	}
+
+	return e.placementLocked(), nil
+}
+
 // Placement is who places each window, as of the last run of the layout.
 func (e *Engine) Placement() Placement {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
+	return e.placementLocked()
+}
+
+// placementLocked is Placement under the lock.
+func (e *Engine) placementLocked() Placement {
 	placed := NoPlacement()
 	placed.Mode = e.Mode()
 

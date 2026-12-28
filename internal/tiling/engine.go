@@ -160,7 +160,9 @@ type Engine struct {
 	// rules keep out included, nil before the first. A window_created pass
 	// waits until the window it was raised for joins this list.
 	listed map[uint32]bool
-	// ruledOut is the ones of them the rules keep from the layout.
+	// listedOn is which space was in front on each display then.
+	listedOn map[uint32]uint64
+	// ruledOut is the ones of listed the rules keep from the layout.
 	ruledOut map[uint32]bool
 	// titles is every window's title as the last full read had it, by
 	// number, for a preview that would rather not ask the applications.

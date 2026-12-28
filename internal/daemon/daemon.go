@@ -218,11 +218,11 @@ func runCore(
 		ipcServer.HandleDirect(name, routed(
 			ctx,
 			pipeline.engines.tiler.Ask,
-			pipeline.engines.tiler.Placement,
-			func(args action.FocusWindowArgs, tiled []uint32) error {
-				return ipcServer.Serialize(
-					func() error { return action.FocusFloating(args, tiled) },
-				)
+			pipeline.engines.tiler.PlacementNow,
+			func(args action.FocusWindowArgs, floating, tiled []uint32) error {
+				return ipcServer.Serialize(func() error {
+					return action.FocusFloating(args, floating, tiled)
+				})
 			},
 			func(cmd action.Command) error {
 				return ipcServer.Serialize(func() error { return action.ExecuteCommand(cmd) })

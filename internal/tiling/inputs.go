@@ -99,6 +99,8 @@ func (e *Engine) settledInputsLocked(ctx context.Context, event Event) ([]Input,
 		e.listed[win.Number] = true
 	}
 
+	e.listedOn = read.spaceIDs
+
 	e.ruledOut = maps.Clone(e.listed)
 	for _, win := range read.windows.Windows {
 		delete(e.ruledOut, win.Number)

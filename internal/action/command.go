@@ -741,9 +741,9 @@ func ExecuteCommand(cmd Command) error {
 }
 
 // FocusFloating runs focus_window floating against the desktop mimi is running
-// on. ExecuteCommand cannot, since only the daemon knows the tiled windows.
-func FocusFloating(args FocusWindowArgs, tiled []uint32) error {
-	return defaultExecutor.FocusFloating(args, tiled)
+// on. ExecuteCommand cannot, since only the daemon knows which windows float.
+func FocusFloating(args FocusWindowArgs, floating, tiled []uint32) error {
+	return defaultExecutor.FocusFloating(args, floating, tiled)
 }
 
 // ExecuteCommand runs a fully-typed command.
