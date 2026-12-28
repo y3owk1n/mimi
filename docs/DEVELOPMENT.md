@@ -1,99 +1,104 @@
 # Development guide
 
-## Prerequisites
+Set up a checkout, then build, run, and test mimi. [Contributing](../CONTRIBUTING.md) has the steps for a pull request, and [Architecture](ARCHITECTURE.md) says how the code is laid out.
 
-- macOS (required for CGO/Objective-C)
-- Go 1.27 or later (`go.mod`)
-- [just](https://github.com/casey/just) (build system)
-- [oku](https://github.com/y3owk1n/oku) (optional, provisions Go, just, golangci-lint and clang-format at the versions `oku.lock` pins, which CI uses too)
+- [Set up](#set-up)
+- [Commands](#commands)
+- [Run your build](#run-your-build)
+- [Add a CLI command](#add-a-cli-command)
+- [Native code](#native-code)
+- [Testing](#testing)
+
+---
+
+## Set up
+
+You need macOS and the Xcode Command Line Tools:
 
 ```bash
+xcode-select --install
+```
+
+[oku](https://github.com/y3owk1n/oku) installs every other tool at the version that CI uses:
+
+```bash
+git clone https://github.com/y3owk1n/mimi.git
+cd mimi
 oku sync && oku allow
 just build
 ```
 
----
+Without oku, install Go 1.27 or later, then the rest with Homebrew:
 
-## Project layout
-
+```bash
+brew install just golangci-lint clang-format
 ```
-cmd/mimi/              CLI binary
-cmd/genman/            Man page generator
-internal/
-  action/              mimi action dispatch, queries, the Desktop seam
-  geometry/            Pure window geometry
-  native/              All Obj-C + CGO in the core: AX window wrappers,
-                       Mission Control operations, observers, overlays
-  ipc/                 Unix socket between CLI and daemon
-  observe/             Hook daemon event routing
-  events/              Event kinds and bus
-  hooks/               Hook registry and executor
-  shellexec/           Shell command lines with a timeout
-  tiling/              Layout program engine
-  place/               Rule placement of new windows
-  mousefocus/          Focus follows the mouse
-  border/              Window borders
-  dropzone/            Drop preview while dragging
-  stackbar/            Tab bar over stacked windows
-  config/              TOML config
-  daemon/              Daemon lifecycle
-  service/             launchd service management
-  doctor/              mimi doctor checks
-  logging/             Logger and event log
-  errors/              Coded errors
-  paths/               Path helpers
-  permissions/         Accessibility checks
-  systray/             Menu bar UI
-  baseline/            Recorded window behaviour for tests
-```
-
-[ARCHITECTURE.md](ARCHITECTURE.md#package-layout) describes each package.
 
 ---
 
-## Build commands
+## Commands
 
 ```bash
 just build          # build bin/mimi
-just test           # unit + integration tiers, one pass
+just fmt            # format Go and Objective-C
+just fmt-check      # check the Objective-C format
+just lint           # golangci-lint
+just vet            # go vet, untagged and -tags=integration
+just test           # unit and integration tiers, each test once
 just test-unit      # unit tier only
 just test-race      # both tiers under the race detector
-just lint           # golangci-lint
-just fmt            # format Go + Objective-C
-just fmt-check      # check Objective-C formatting
-just vet            # go vet, untagged and -tags=integration
 just bundle         # build build/Mimi.app
-just genman         # generate man pages
+just genman         # generate the man pages
 ```
+
+`just --list` prints them all.
 
 ---
 
-## Adding a CLI command
+## Run your build
+
+1. Stop the mimi you have installed, so that two do not place the same windows. Use `mimi services stop` for a login service, or `mimi stop`.
+2. Start yours with debug logs on the terminal:
+
+   ```bash
+   just build
+   ./bin/mimi start -v
+   ```
+
+3. In another terminal, run your build's commands, such as `./bin/mimi status`. The `mimi` on your `PATH` is another build. Your daemon may reject its actions, and they then run without the daemon.
+
+macOS grants Accessibility to each build. When a rebuild loses it, remove `bin/mimi` from the list in System Settings and add it again.
+
+To leave your own config alone, give both commands another one with `--config`. Set its `socket_file` and `pid_file` to other paths.
+
+---
+
+## Add a CLI command
 
 1. Create `cmd/mimi/cmd/<name>.go` with a constructor that returns a Cobra command using `RunE`.
-2. Register it with `AddCommand` in its parent: `newRootCmd` in `root.go` for a top-level command, or `newActionCmd` in `action.go` for an action.
-3. Put business logic in `internal/`.
-4. Document it in `docs/CLI.md`.
+2. Register it with `AddCommand` in its parent. The parent is `newRootCmd` in `root.go` for a top-level command, and `newActionCmd` in `action.go` for an action.
+3. Put the logic in `internal/`.
+4. Document it in [CLI.md](CLI.md).
 
 ---
 
 ## Native code
 
-Objective-C lives in:
+Objective-C and CGO live in three packages only:
 
-- `internal/native/` for window and space actions, hook daemon observers, and the border, drop zone and stack bar overlays
-- `internal/systray/` for the menu bar UI
-- `internal/permissions/` for Accessibility permission prompts
+- `internal/native/` has the window and space actions, the observers, and the drawing of borders, the drop zone, and tab bars.
+- `internal/systray/` has the menu bar menu.
+- `internal/permissions/` has the Accessibility check and alert.
 
-Format with `just fmt`. See [OBJECTIVE_C.md](go/OBJECTIVE_C.md).
+`just fmt` formats it. [Objective-C guidelines](go/OBJECTIVE_C.md) has the rules.
 
 ---
 
 ## Testing
 
 ```bash
-just test-unit          # unit tier, no Accessibility grant needed
-just test-integration   # every test with -tags=integration
+just test-unit          # needs no Accessibility
+just test-integration   # every test, the ones that drive the desktop too
 ```
 
-The integration tier lives in files named `*_integration_test.go` behind `//go:build integration`. Today it covers the recorded window baseline in `internal/baseline` and the real `launchctl` in `internal/service`. A test that drives the desktop skips, rather than fails, on a machine that cannot run it, such as one without an Accessibility grant. Do not add a `//go:build !integration` constraint, because `just test` runs only the tagged pass and would never run that file. See [TESTING_PATTERNS.md](testing/TESTING_PATTERNS.md).
+Stop your own daemon before the integration tier. A test that drives the desktop skips on a machine that cannot run it. [Testing patterns](testing/TESTING_PATTERNS.md) says what goes in which tier and how to write a test.

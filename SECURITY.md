@@ -23,16 +23,22 @@ Report it privately through [GitHub Security Advisories](https://github.com/y3ow
 
 ### Permissions
 
-mimi needs macOS Accessibility permission for:
+mimi needs macOS Accessibility for:
 
-- `mimi action` commands (window focus, space switching, moving and resizing windows)
-- Some `mimi query` commands (each command's help says whether it needs the grant)
+- Every `mimi action` command
+- `mimi query window`, `windows`, and `minimized`
 - Window hooks (`on_window_*`)
-- Tiling and window borders in the daemon
+- Tiling, window rules, borders, the drop zone, tab bars, and focus follows mouse
 
-With Accessibility granted, mimi reads window metadata and synthesizes input events for space switching. It does not record, transmit, or log UI content beyond what hooks need.
+Space hooks (`on_space_changed`), system hooks (`on_system_*`) and app hooks (`on_app_*`) do not need it.
 
-Workspace hooks (`on_workspace_changed`) and app hooks (`on_app_*`) do not need Accessibility.
+With Accessibility, mimi reads the titles, frames, and state of windows, moves and focuses them, and posts input events to switch spaces.
+
+### What mimi writes down
+
+- The log has no window titles and no hook commands. At `log_level = "debug"`, it has what your hooks print.
+- `settings.event_log_file` is off until you set it. It has every event, window titles too.
+- Hooks and layouts get window titles and application names, because they need them.
 
 ### No network access
 
@@ -40,11 +46,13 @@ mimi makes no outbound network connections and sends no telemetry.
 
 ### CGO and Objective-C
 
-Native code lives in `internal/native/`, `internal/systray/`, and `internal/permissions/`. Space switching, window-to-space moves, `focus_app`, `focus_display`, `move_window_to_display`, and borders use undocumented SkyLight private APIs. Report memory-safety issues in this layer promptly.
+The native code is in `internal/native/`, `internal/systray/`, and `internal/permissions/`. Space switching, window-to-space moves, `focus_app`, `focus_display`, `move_window_to_display`, and borders use undocumented SkyLight private APIs. Report memory-safety issues in this code as vulnerabilities.
 
-### Hook execution
+### Hooks and layouts
 
-Hooks run shell commands with the daemon's user privileges. Do not put untrusted content into hook commands or config files.
+Hooks and layouts are commands from your config, and they run with your user's privileges. Anyone who can write to your config or your layouts can run commands as you.
+
+mimi passes window titles and other values in the environment and on stdin, never in the command text, so a window title cannot run as code.
 
 ### Private APIs
 

@@ -16,13 +16,16 @@ func TestService_Method_EdgeCase(t *testing.T)
 
 | Type        | Command                 | Purpose                                                                  |
 | ----------- | ----------------------- | ------------------------------------------------------------------------ |
-| Unit        | `just test-unit`        | Business logic, algorithms, config loading and validation                |
+| Unit        | `just test-unit`        | Business logic, algorithms, config loading, and validation                |
 | Integration | `just test-integration` | Real macOS APIs and system tools (tagged `//go:build integration`)       |
 
 A build tag adds files to a build and never narrows the build to them. The
 `integration` build therefore already contains the unit tier, and
 `just test-integration` runs the integration tier on top of the unit tests, not
 the tagged tests alone.
+
+Do not add a `//go:build !integration` constraint. `just test` runs only the
+tagged pass, so it would never run that file.
 
 ## When to use each type
 

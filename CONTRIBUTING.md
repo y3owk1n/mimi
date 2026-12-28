@@ -36,31 +36,7 @@ This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). By participating
 
 ## Development setup
 
-### Prerequisites
-
-- Go 1.27+ ([install Go](https://golang.org/dl/))
-- Xcode Command Line Tools: `xcode-select --install`
-- [just](https://github.com/casey/just), the command runner: `brew install just`
-- golangci-lint: `brew install golangci-lint`
-- clang-format, which `just fmt` and `just fmt-check` run on the Objective-C files: `brew install clang-format`
-
-`oku sync && oku allow` installs pinned versions of all of these except the Xcode tools, from `oku.toml`, with [oku](https://github.com/y3owk1n/oku). CI installs the same versions with the setup actions.
-
-### Clone and verify
-
-```bash
-git clone https://github.com/y3owk1n/mimi.git
-cd mimi
-go version          # Should be 1.27+
-just --version
-golangci-lint --version
-just --list         # See all available commands
-```
-
-For full details see:
-
-- [Development Guide](docs/DEVELOPMENT.md)
-- [System Architecture](docs/ARCHITECTURE.md)
+Install the tools and build mimi as the [development guide](docs/DEVELOPMENT.md#set-up) says. [Architecture](docs/ARCHITECTURE.md) explains how the code fits together.
 
 ---
 
@@ -97,7 +73,9 @@ Format:
 
 ```
 <type>(<optional scope>): <subject>
+
 <optional body>
+
 <optional footer>
 ```
 
@@ -126,51 +104,31 @@ Examples:
 ```
 feat(action): focus a window by its number
 fix(border): follow a dragged window at every step
-docs: update configuration reference for workspace hooks
+docs: update the configuration reference for space hooks
 ```
 
 ---
 
 ## Pull requests
 
-- The repo squash-merges with the PR title as the commit subject, so the title is the line that reaches the changelog. Write it in the same conventional commit format (e.g. `feat(action): add space count command`).
+- The repo squash-merges with the PR title as the commit subject, so the title is the line that reaches the changelog. Write it in the same conventional commit format such as `feat(action): add space count command`.
 - The description explains what changed and why.
 - Keep each PR to one logical change.
-- Link related issues (e.g. `Closes #123`).
-- CI runs `just lint`, `just fmt-check`, `just vet`, `just build`, and `just test-all`. All of them must pass before merge.
+- Link related issues such as `Closes #123`.
+- CI runs `just lint`, `just fmt-check`, `just vet`, `just build`, and `just test-all`. `just test-all` adds the race detector.
 - A maintainer reviews every PR.
 
 ---
 
 ## Testing
 
-mimi splits tests into two tiers:
-
-| Tier        | File pattern            | Command                 | Build tag     |
-| ----------- | ----------------------- | ----------------------- | ------------- |
-| Unit        | `*_test.go`             | `just test-unit`        | none          |
-| Integration | `*_integration_test.go` | `just test-integration` | `integration` |
-
-Guidelines:
-
-- New code needs tests.
-- Use table-driven tests where possible.
-- Unit tests stay fast and need no Accessibility grant.
-- Integration tests drive real macOS APIs and start with `//go:build integration`.
-
-For detailed patterns see [Testing Patterns](docs/testing/TESTING_PATTERNS.md).
+New code needs tests. Unit tests stay fast and need no Accessibility. Integration tests drive real macOS APIs. [Testing patterns](docs/testing/TESTING_PATTERNS.md) says how to name, tag, and run both.
 
 ---
 
 ## Code style
 
-All code follows the [Coding Standards](docs/CODING_STANDARDS.md):
-
-- Go: [Go Conventions](docs/go/CONVENTIONS.md) covers imports, naming, error handling, and receivers.
-- Objective-C: [Objective-C Guidelines](docs/go/OBJECTIVE_C.md) covers `.h`/`.m` files, memory management, and naming.
-- Format with `just fmt` (runs `golangci-lint fmt` and `clang-format`).
-- Lint with `just lint` (runs `golangci-lint`).
-- Write godoc comments for all exported symbols.
+Follow the [coding standards](docs/CODING_STANDARDS.md). `just fmt` formats Go and Objective-C, and `just lint` checks the Go code.
 
 ---
 
@@ -192,8 +150,9 @@ Open a [GitHub Issue](https://github.com/y3owk1n/mimi/issues/new) with:
 1. The macOS version and the mimi version (`mimi --version`).
 2. Minimal steps to reproduce.
 3. Expected and actual behavior.
-4. Logs. Set `log_level = "debug"` under `[settings]` and attach the relevant lines. Logs go to stdout, and also to the `log_file` path when one is set.
-5. Your config file, with anything private removed.
+4. Logs. Set `log_level = "debug"` under `[settings]` and attach the relevant lines. mimi logs to its console, and also to `log_file` when you set one.
+5. The output of `mimi doctor`.
+6. Your config file, with anything private removed.
 
 See also the [Troubleshooting Guide](docs/TROUBLESHOOTING.md), and the [Security Policy](SECURITY.md) for vulnerability reports.
 
