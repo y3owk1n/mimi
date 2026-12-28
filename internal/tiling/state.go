@@ -154,9 +154,18 @@ func (e *Engine) Reset(all bool) (int, error) {
 		)
 	}
 
-	// The last pass listed the windows of the spaces in front.
-	for number := range e.listed {
-		delete(e.unmanaged, number)
+	// The space in front may have changed since the last pass.
+	inFront, err := e.readWindows(e.titles)
+	if err != nil {
+		return 0, derrors.Wrapf(
+			err,
+			derrors.CodeActionFailed,
+			"failed to read the windows of the space to reset",
+		)
+	}
+
+	for _, win := range inFront.Windows {
+		delete(e.unmanaged, win.Number)
 	}
 
 	dropped := 0

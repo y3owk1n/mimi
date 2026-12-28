@@ -19,12 +19,12 @@ def main(inp):
     inp, floats = set_floating_aside(inp)
     GAP = gap(inp)
     state = inp.get("state") or {}
+    box = area(inp, GAP, state)
     windows = inp["windows"]
     if not windows:
         write_output([], state, unmanaged=floats)
         return
 
-    box = area(inp, GAP, state)
     n = len(windows)
     col = (box["width"] - GAP * (n - 1)) // n
     frames = [

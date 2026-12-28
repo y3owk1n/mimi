@@ -195,7 +195,8 @@ def floating(inp):
     if command(inp, "togglefloat") is not None and inp["focused"] >= 0:
         floats ^= {inp["windows"][inp["focused"]]["number"]}
     if event["kind"] in ("window_move", "window_resize") and "option" in modifiers(inp):
-        floats ^= set(event.get("windows", []))
+        # mimi sends the event for every display. Only one of them has the window.
+        floats ^= set(event.get("windows", [])) & {w["number"] for w in inp["windows"]}
     return floats
 
 

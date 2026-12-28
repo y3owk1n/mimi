@@ -37,12 +37,12 @@ def main(inp):
     inp, floats = set_floating_aside(inp)
     GAP = gap(inp)
     state = inp.get("state") or {}
+    box = area(inp, GAP, state)
     windows = inp["windows"]
     if not windows:
         write_output([], state, unmanaged=floats)
         return
 
-    box = area(inp, GAP, state)
     numbers = [w["number"] for w in windows]
     by_number = {w["number"]: w for w in windows}
     focused = numbers[inp["focused"]] if inp["focused"] >= 0 else None
