@@ -289,10 +289,16 @@ func (e *Engine) rememberFrames(windows action.WindowsInfo, learn bool) {
 	}
 
 	if learned {
-		select {
-		case e.wake <- Event{Kind: EventRelayout}:
-		default:
-		}
+		e.askForPass()
+	}
+}
+
+// askForPass runs the layout again after this pass, for a minimum the layout
+// did not know.
+func (e *Engine) askForPass() {
+	select {
+	case e.wake <- Event{Kind: EventRelayout}:
+	default:
 	}
 }
 

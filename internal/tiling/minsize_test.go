@@ -982,3 +982,47 @@ func TestEngine_Run_AsksForLessAgainAfterAWhile(t *testing.T) {
 		}
 	}
 }
+
+// barStacker takes 28 points off every stack.
+type barStacker struct{}
+
+func (barStacker) Show([]PlacedStack, *action.Animation) {}
+func (barStacker) Clear()                                {}
+func (barStacker) Reserve(PlacedStack) float64           { return 28 }
+
+// shortDesktop is a desktop whose windows report a smallest height of 200.
+type shortDesktop struct{ *clampingDesktop }
+
+func (d *shortDesktop) MinSizes([]uint32) map[uint32]action.MinSize {
+	return map[uint32]action.MinSize{1: {Height: 200}, 2: {Height: 200}}
+}
+
+// TestEngine_Run_MakesRoomForANewTabBarOverAShortStack pins that a stack the
+// layout made as short as its windows go gets the tab bar's room on top. The
+// first input cannot have it, since there was no bar.
+func TestEngine_Run_MakesRoomForANewTabBarOverAShortStack(t *testing.T) {
+	t.Parallel()
+
+	desktop := &shortDesktop{twoHalves(0)}
+	engine := New(desktop, nil, nil)
+	engine.SetStacks(barStacker{})
+	engine.Update(config.TilingConfig{
+		Enabled: true, DebounceMS: 10, TimeoutSecs: 5,
+		Layout: `jq -c '{x: 0, y: 0, width: 1000, height: .windows[1].minSize.height} as $f | ` +
+			`{frames: [{number: 1, frame: $f}, {number: 2, frame: $f}], ` +
+			`stacks: [{windows: [1, 2], active: 1}], state: null}'`,
+	}, "/bin/sh")
+
+	go engine.Run(t.Context(), make(events.Subscriber, 8))
+
+	desktop.waitForApplies(t, 2, "startup and the pass that makes room for the bar")
+
+	desktop.mu.Lock()
+	defer desktop.mu.Unlock()
+
+	for pass, want := range []float64{172, 200} {
+		if got := desktop.applies[pass][1].Frame.Height; got != want {
+			t.Errorf("pass %d asked height %v for window 2, want %v", pass, got, want)
+		}
+	}
+}

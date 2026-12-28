@@ -122,6 +122,10 @@ func membersOf(stack Stack, windows []action.WindowEntry) []StackMember {
 // every window in a stack is given, in place, and keeps how much it took. A
 // window that gets no frame is in no stack, so nothing is kept for it.
 //
+// The layout did not know of a bar that is new or taller. When one leaves a
+// window less than its minimum height, the engine asks for another pass, whose
+// input has the bar in that minimum.
+//
 // The frame a layout returns is the whole of the space it set aside, so
 // nothing can be drawn outside it without landing on a neighbor or off the
 // screen. The caller holds the lock.
@@ -140,11 +144,15 @@ func (e *Engine) reserveForStacks(inputs []Input, frames []action.WindowFrame) {
 		}
 	}
 
+	before := maps.Clone(e.taken)
+
 	for _, input := range inputs {
 		for _, win := range input.Windows {
 			delete(e.taken, win.Number)
 		}
 	}
+
+	short := false
 
 	for index := range frames {
 		number, frame := frames[index].Number, &frames[index].Frame
@@ -159,6 +167,13 @@ func (e *Engine) reserveForStacks(inputs []Input, frames []action.WindowFrame) {
 		e.taken[number] = height
 		frame.Y += height
 		frame.Height -= height
+
+		short = short || height > before[number] &&
+			frame.Height < e.minSizeLocked(number).Height-samePoint
+	}
+
+	if short {
+		e.askForPass()
 	}
 }
 
