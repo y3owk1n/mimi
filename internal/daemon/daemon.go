@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -49,7 +50,12 @@ const (
 	grantCheckTimeout = 5 * time.Second
 	// unloadWait bounds how long Quit Mimi waits for launchd.
 	unloadWait = 3 * time.Second
+	// restartWait bounds how long a restart waits for launchd.
+	restartWait = 10 * time.Second
 )
+
+// errRestart is runCore ending because only a new process has Accessibility.
+var errRestart = errors.New("mimi has to start again")
 
 // Run starts the mimi daemon: window/space observers, hooks executor, and config watcher.
 func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, version string) error {
@@ -146,7 +152,12 @@ func Run(cfg *config.Config, logger *zap.SugaredLogger, configPath string, versi
 		systray.RunHeadless(func() {}, func() {})
 	}
 
-	return <-runDone
+	err := <-runDone
+	if errors.Is(err, errRestart) {
+		return restart(logger)
+	}
+
+	return err
 }
 
 func runCore(
@@ -166,9 +177,9 @@ func runCore(
 	}
 	defer removePID(cfg.Settings.PIDFile)
 
-	obsCfg, accessibilityGranted := setupObservers(cfg, logger)
-	if obsCfg == nil {
-		return nil
+	obsCfg, accessibilityGranted, err := setupObservers(cfg, logger)
+	if err != nil || obsCfg == nil {
+		return err
 	}
 
 	// The IPC server is built before the pipeline because the tiling engine
@@ -282,18 +293,24 @@ func runCore(
 	return nil
 }
 
-func setupObservers(cfg *config.Config, logger *zap.SugaredLogger) (*native.ObserverConfig, bool) {
+// setupObservers starts the observers, asking for Accessibility first. It
+// returns no config when the user quits instead.
+func setupObservers(
+	cfg *config.Config,
+	logger *zap.SugaredLogger,
+) (*native.ObserverConfig, bool, error) {
 	perm := permissions.Check()
 
 	accessibilityGranted := perm.Accessibility
 
-	var accessibilityPrompt func() bool
+	var (
+		accessibilityPrompt func() bool
+		choice              permissions.AccessibilityStartupChoice
+	)
+
 	if !accessibilityGranted {
 		accessibilityPrompt = func() bool {
-			choice := permissions.ShowAccessibilityStartupAlert(grantedElsewhere)
-			if choice == permissions.AccessibilityStartupRestartRequired {
-				restart(logger)
-			}
+			choice = permissions.ShowAccessibilityStartupAlert(grantedElsewhere)
 
 			return choice == permissions.AccessibilityStartupGranted
 		}
@@ -301,16 +318,20 @@ func setupObservers(cfg *config.Config, logger *zap.SugaredLogger) (*native.Obse
 
 	obsCfg := getObserverConfig(cfg)
 	if !native.StartObservers(obsCfg, accessibilityPrompt) {
+		if choice == permissions.AccessibilityStartupRestartRequired {
+			return nil, false, errRestart
+		}
+
 		// Only the startup Accessibility prompt stops the observers, and
 		// only when the user does not grant access.
 		logger.Infow("shutting down", "trigger", "accessibility_prompt")
 
-		return nil, false
+		return nil, false, nil
 	}
 
 	perm = permissions.Check()
 
-	return &obsCfg, perm.Accessibility
+	return &obsCfg, perm.Accessibility, nil
 }
 
 // grantedElsewhere reports whether a new mimi process has Accessibility.
@@ -336,17 +357,51 @@ func grantedElsewhere() bool {
 	return json.Unmarshal(out, &status) == nil && status.Accessibility
 }
 
-// restart starts mimi again in this process, which keeps its pid and so its
-// PID file and its launchd job. It returns only when that failed.
-func restart(logger *zap.SugaredLogger) {
+// restart starts mimi again as a new process. macOS shows no menu bar item for
+// a process that replaces itself. launchd restarts the job it runs. Any other
+// mimi stays until the new one exits, so a terminal still has it in front.
+func restart(logger *zap.SugaredLogger) error {
 	logger.Infow("restarting", "trigger", "accessibility_granted")
 
-	path, err := os.Executable()
-	if err == nil {
-		err = syscall.Exec(path, os.Args, os.Environ()) //nolint:gosec // this binary
+	ctx, cancel := context.WithTimeout(context.Background(), restartWait)
+	defer cancel()
+
+	restarted, err := service.RestartOwn(ctx)
+	if err != nil {
+		logger.Warnw("launchd job not restarted, starting mimi without it", "err", err)
 	}
 
-	logger.Warnw("not restarted, start mimi again", "err", err)
+	if restarted {
+		return nil
+	}
+
+	path, err := os.Executable()
+	if err != nil {
+		return derrors.Wrapf(err, derrors.CodeActionFailed, "starting mimi again")
+	}
+
+	//nolint:gosec,noctx // this binary, for as long as it runs
+	next := exec.Command(path, os.Args[1:]...)
+	next.Stdin, next.Stdout, next.Stderr = os.Stdin, os.Stdout, os.Stderr
+
+	// The terminal sends its own signals to both.
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
+
+	err = next.Start()
+	if err != nil {
+		return derrors.Wrapf(err, derrors.CodeActionFailed, "starting mimi again")
+	}
+
+	go func() {
+		for sig := range signals {
+			if sig == syscall.SIGTERM {
+				_ = next.Process.Signal(sig)
+			}
+		}
+	}()
+
+	return next.Wait()
 }
 
 // eventPipeline is what setupEventPipeline wires together: the bus, what

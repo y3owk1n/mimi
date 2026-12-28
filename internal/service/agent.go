@@ -17,22 +17,49 @@ const launchctl = "/bin/launchctl"
 // it. launchd then ends the process, and loads the job again at the next login.
 // A job that keeps mimi alive starts it again after a plain exit.
 func UnloadOwn(ctx context.Context) error {
+	target, err := ownTarget(ctx)
+	if err != nil || target == "" {
+		return err
+	}
+
+	err = exec.CommandContext(ctx, launchctl, "bootout", target).Run()
+	if err != nil {
+		return derrors.Wrapf(err, derrors.CodeServiceFailed, "unloading %s", target)
+	}
+
+	return nil
+}
+
+// RestartOwn has launchd end this process and start its job again, whoever
+// installed the job. It reports false when no job runs this process.
+func RestartOwn(ctx context.Context) (bool, error) {
+	target, err := ownTarget(ctx)
+	if err != nil || target == "" {
+		return false, err
+	}
+
+	err = exec.CommandContext(ctx, launchctl, "kickstart", "-k", target).Run()
+	if err != nil {
+		return false, derrors.Wrapf(err, derrors.CodeServiceFailed, "restarting %s", target)
+	}
+
+	return true, nil
+}
+
+// ownTarget is the launchd job that runs this process, as launchctl takes it,
+// or "" when there is none.
+func ownTarget(ctx context.Context) (string, error) {
 	label, err := jobOf(ctx, os.Getpid())
 	if err != nil || label == "" {
-		return err
+		return "", err
 	}
 
 	domain, err := guiDomain()
 	if err != nil {
-		return err
+		return "", err
 	}
 
-	err = exec.CommandContext(ctx, launchctl, "bootout", domain+"/"+label).Run()
-	if err != nil {
-		return derrors.Wrapf(err, derrors.CodeServiceFailed, "unloading %s", label)
-	}
-
-	return nil
+	return domain + "/" + label, nil
 }
 
 // AgentForPID is the label of the launchd job running pid in the user's
