@@ -114,8 +114,9 @@ The `mimi tiling` commands `relayout`, `cmd`, `layout`, `pause`, `resume`,
 the actions, as the `tiling` action. The server runs that action on the
 connection's goroutine (`ipc.Server.HandleDirect`) rather than the worker,
 because the engine queues its own work on the worker. With no daemon,
-`relayout` and `cmd` run an engine inside the CLI with no state, `windows`,
-`state` and `reset` print an empty answer, and the others fail. `mimi tiling preview` always runs in
+`relayout` and `cmd` run an engine inside the CLI with no state. `windows`,
+`state`, `reset`, and `layout` with no name print an empty answer. The others
+fail. `mimi tiling preview` always runs in
 the CLI.
 
 Two packages work with the engine. `internal/dropzone` shows where a dragged

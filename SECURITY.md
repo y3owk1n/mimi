@@ -36,7 +36,8 @@ With Accessibility, mimi reads the titles, frames, and state of windows, moves a
 
 ### What mimi writes down
 
-- The log has no window titles and no hook commands. At `log_level = "debug"`, it has what your hooks print.
+- mimi itself writes no window titles and no hook commands to the log.
+- The log can have what your own programs print, and that can include window titles. When a layout fails, the log has the end of its stderr. At `log_level = "debug"`, it also has what your hooks print. Check the log before you share it.
 - `settings.event_log_file` is off until you set it. It has every event, window titles too.
 - Hooks and layouts get window titles and application names, because they need them.
 
