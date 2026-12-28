@@ -97,9 +97,11 @@ curl -fsSL "https://raw.githubusercontent.com/y3owk1n/mimi/${tag:-main}/docs/TIL
 
 7. **Offer hotkeys.** mimi has none, so bind its commands in skhd, Hammerspoon,
    or another tool. `mimi action focus_window left` and `move_window left` work
-   on tiled windows and others. Everything else of a layout is
-   `mimi tiling cmd <name>`, and the comment at the top of its file lists the
-   names.
+   on tiled windows and others. Check `mimi action focus_window --help` first. An
+   older mimi takes `--left` instead of `left` and has no `move_window`, so bind
+   `mimi tiling cmd focus left` and `mimi tiling cmd move left` there, when the
+   layout has them. Everything else of a layout is `mimi tiling cmd <name>`, and
+   the comment at the top of its file lists the names.
 
 ## Change an existing setup
 

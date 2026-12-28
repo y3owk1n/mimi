@@ -74,6 +74,7 @@ of theirs. `mimi doctor` names it, and the change goes in that config.
 
 ## Completion
 
-Done when `mimi config validate` passes, `mimi status` shows the last reload
-applied with nothing left to restart, and you have seen the effect the user
-asked for.
+Done when `mimi config validate` passes, the running daemon has the change, and
+you have seen the effect the user asked for. `mimi status` shows the last reload
+as applied, with nothing left to restart. After a fresh start it shows no reload,
+since the daemon read the new file as it started.

@@ -76,8 +76,10 @@ gh issue create -R y3owk1n/mimi --title "<title>" --label bug --body-file <draft
 The label is `bug` or `enhancement`, and only the form adds it by itself.
 
 Without `gh`, or when it is not logged in, give the user the text of each field
-and this link:
-`https://github.com/y3owk1n/mimi/issues/new?template=bug_report.yml`.
+and the link of the form:
+
+- Bug: `https://github.com/y3owk1n/mimi/issues/new?template=bug_report.yml`
+- Feature: `https://github.com/y3owk1n/mimi/issues/new?template=feature_request.yml`
 
 ## Completion
 
