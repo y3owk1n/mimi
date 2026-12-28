@@ -94,12 +94,21 @@ def area(inp, gap, state=None):
     """The visible frame of the display this input is for, inset by gap on
     every side and by PADDING at each edge. mimi runs a layout once per
     display, so this is the one area a run ever fills. Given `state`, a
-    `padding` command is applied to it first."""
+    `padding` command is applied to it first.
+
+    A window that needs more than the padding leaves gets the padding too, so
+    that it stays on the display."""
     if state is not None:
         padding_command(inp, state)
     v = inp["display"]["visible"]
     top, bottom = padding(inp, "top", state), padding(inp, "bottom", state)
     left, right = padding(inp, "left", state), padding(inp, "right", state)
+    floats = inp.get("unmanaged", [])
+    least = [size for number, size in min_sizes(inp).items() if number not in floats]
+    if max((w for w, _ in least), default=0) > v["width"] - 2 * gap - left - right:
+        left = right = 0.0
+    if max((h for _, h in least), default=0) > v["height"] - 2 * gap - top - bottom:
+        top = bottom = 0.0
     return {
         "x": v["x"] + gap + left,
         "y": v["y"] + gap + top,
@@ -346,12 +355,17 @@ def min_sizes(inp):
     return sizes
 
 
+# The least fit() leaves a window that has no known minimum, in points.
+LEAST = 100.0
+
+
 def fit(sizes, mins):
     """sizes with each raised to its minimum, the extra taken from the rest
-    in proportion to what they have to spare. When they have too little to
-    spare the overflow stays, and something overlaps, which is what
+    in proportion to what they have to spare, down to LEAST. When they have too
+    little to spare the overflow stays, and something overlaps, which is what
     happens anyway when the minimums do not fit."""
     sizes = list(sizes)
+    mins = [max(m, min(s, LEAST)) for s, m in zip(sizes, mins)]
     short = [max(0.0, m - s) for s, m in zip(sizes, mins)]
     need = sum(short)
     if need <= 0:
@@ -363,3 +377,19 @@ def fit(sizes, mins):
         s + sh - (take * sp / total if total > 0 else 0)
         for s, sh, sp in zip(sizes, short, spare)
     ]
+
+
+def split(start, length, gap, mins):
+    """The (position, size) of len(mins) windows side by side from start, an
+    equal share each, or a window's minimum, with the extra taken from the
+    others. When the minimums need more than length the last ones overlap, so
+    that every window stays on the display, where focus can raise it."""
+    n = len(mins)
+    if n == 0:
+        return []
+    equal = (length - gap * (n - 1)) // n
+    out, at = [], start
+    for size in map(int, fit([equal] * n, mins)):
+        out.append((max(start, min(at, start + length - size)), size))
+        at += size + gap
+    return out

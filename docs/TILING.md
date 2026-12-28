@@ -265,7 +265,7 @@ Run `mimi doctor` first. Its `layout` line runs your layout on two made-up windo
 - When the app had just started, run `mimi tiling relayout`. A slow one may have refused mimi at first.
 - At `log_level = "debug"`, the `windows left out` line has the reason for each window by number: `rule`, `full_screen`, `menu_bar`, `other_space`, or `no_layout`.
 
-**A window overlaps another.** Some apps refuse to get smaller. mimi reads the smallest size each window takes, and `bsp` and `strip` make room for it. When all of them together need more than the display has, float one or use `strip`, which scrolls.
+**A window overlaps another.** Some apps refuse to get smaller. mimi reads the smallest size each window takes, and every layout but `monocle` makes room for it. When all of them together need more than the display has, float one or use `strip`, which scrolls.
 
 **The windows are in the wrong place.** `mimi tiling relayout` lays them out again. `mimi tiling reset` forgets what the layout remembers for the space in front, floating windows too.
 
@@ -375,6 +375,7 @@ The shipped layouts import `rules.py` from their own directory. A layout in Pyth
 | `modifiers(inp)` | The keys held during a drag |
 | `shown(inp, windows, focus)` | Which window of a stack is in front |
 | `min_sizes(inp)`, `fit(sizes, mins)` | Share out room so that each window gets the least it takes |
+| `split(start, length, gap, mins)` | The position and size of windows side by side, an equal share each, or the least it takes |
 
 `columns.py` is the shortest layout that uses most of them, so copy that one to start.
 

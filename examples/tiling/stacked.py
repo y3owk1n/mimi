@@ -30,7 +30,19 @@ raising anything. `mimi query windows` reports each window's `order`, which
 is how this layout knows which member is really on top.
 """
 
-from rules import area, command, gap, maximised, replaced, serve, set_floating_aside, shown, write_output
+from rules import (
+    area,
+    command,
+    gap,
+    maximised,
+    min_sizes,
+    replaced,
+    serve,
+    set_floating_aside,
+    shown,
+    split,
+    write_output,
+)
 
 
 def columns_of(state, numbers):
@@ -45,6 +57,13 @@ def columns_of(state, numbers):
             columns.append([number])
 
     return columns
+
+
+def spans(columns, box, gap, least):
+    """The (x, width) of every column: an equal share each, or the most that a
+    window in it needs."""
+    widths = [max(least.get(n, (0, 0))[0] for n in column) for column in columns]
+    return split(box["x"], box["width"], gap, widths)
 
 
 def seen_of(column, remembered):
@@ -83,6 +102,7 @@ def main(inp):
     state["columns"] = [[renames.get(n, n) for n in column] for column in state.get("columns", [])]
     state["seen"] = [renames.get(n, n) for n in state.get("seen", [])]
     box = area(inp, GAP, state)
+    least = min_sizes(inp)
     numbers = [w["number"] for w in inp["windows"]]
     focused = inp["windows"][inp["focused"]]["number"] if inp["focused"] >= 0 else None
 
@@ -114,13 +134,15 @@ def main(inp):
             columns[into].insert(event["index"], number)
         else:
             frame = next(w["frame"] for w in inp["windows"] if w["number"] == number)
-            places = (frame["x"] + frame["width"] / 2 - box["x"]) / (box["width"] + GAP) * len(columns)
-            into = max(0, min(int(places), len(columns) - 1))
+            middle = frame["x"] + frame["width"] / 2
+            places = spans(columns, box, GAP, least)
+            into = max([i for i, (x, _) in enumerate(places) if x <= middle], default=0)
             columns[mine].remove(number)
             if into != mine:
                 columns[into].append(number)
             else:
-                columns.insert(mine + (places - into >= 0.5), [number])
+                x, width = places[into]
+                columns.insert(mine + (middle >= x + width / 2), [number])
         columns = [column for column in columns if column]
     elif command(inp, "move") and at is not None:
         # The whole column trades places with the one that way.
@@ -161,13 +183,12 @@ def main(inp):
     # Every window in a column gets the column's frame. The one with focus
     # is the one seen; the rest are behind it, which is what the stack key
     # tells mimi to mark.
-    width = (box["width"] - GAP * (len(columns) - 1)) / len(columns)
     frames = []
     stacks = []
 
-    for index, column in enumerate(columns):
+    for column, (x, width) in zip(columns, spans(columns, box, GAP, least)):
         frame = {
-            "x": box["x"] + index * (width + GAP),
+            "x": x,
             "y": box["y"],
             "width": width,
             "height": box["height"],

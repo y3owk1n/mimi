@@ -198,7 +198,8 @@ def needs(node):
 
 def halves(node, rect):
     """The two rects a split divides rect into: the ratio's share for each,
-    then each side raised to what its windows need at the other's cost.
+    then each side raised to what its windows need, up to all of rect, with the
+    extra taken from the other.
 
     When both need more than there is, they overlap. The second keeps its
     far edge at the split's far edge and covers part of the first, so the
@@ -209,12 +210,12 @@ def halves(node, rect):
     need_a, need_b = needs(node["a"]), needs(node["b"])
     if node["dir"] == "h":
         aw = round((w - GAP) * r)
-        aw, bw = fit([aw, w - GAP - aw], [need_a[0], need_b[0]])
+        aw, bw = fit([aw, w - GAP - aw], [min(need_a[0], w), min(need_b[0], w)])
         a = {"x": x, "y": y, "width": aw, "height": h}
         b = {"x": x + w - bw, "y": y, "width": bw, "height": h}
     else:
         ah = round((h - GAP) * r)
-        ah, bh = fit([ah, h - GAP - ah], [need_a[1], need_b[1]])
+        ah, bh = fit([ah, h - GAP - ah], [min(need_a[1], h), min(need_b[1], h)])
         a = {"x": x, "y": y, "width": w, "height": ah}
         b = {"x": x, "y": y + h - bh, "width": w, "height": bh}
     return a, b
