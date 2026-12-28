@@ -1,5 +1,95 @@
 # Changelog
 
+## [0.24.0](https://github.com/y3owk1n/mimi/compare/v0.23.1...v0.24.0) (2026-12-28)
+
+
+### Features
+
+* **action,tiling:** move, maximize and float a window with one hotkey, tiled or not ([#527](https://github.com/y3owk1n/mimi/issues/527)) ([8719237](https://github.com/y3owk1n/mimi/commit/87192377f26624f6d9d40d4a3d9a6425b7f77462))
+* **action:** reach floating windows with focus_window floating ([#568](https://github.com/y3owk1n/mimi/issues/568)) ([e3dfff3](https://github.com/y3owk1n/mimi/commit/e3dfff3830e70775e23f0303db321b3003ec86cf))
+* **border,tiling:** set one accent color, and follow Increase Contrast ([#531](https://github.com/y3owk1n/mimi/issues/531)) ([fad21bd](https://github.com/y3owk1n/mimi/commit/fad21bd69bd35bab0a6d5ac4e81327f0ba040a2d))
+* **border,tiling:** use the system accent colour by default ([#512](https://github.com/y3owk1n/mimi/issues/512)) ([f67c234](https://github.com/y3owk1n/mimi/commit/f67c234afdf3d8481560c31e85216739c9bd6ca8))
+* **cli:** complete what each command takes with Tab ([#548](https://github.com/y3owk1n/mimi/issues/548)) ([095d94d](https://github.com/y3owk1n/mimi/commit/095d94dfd04fe03bbfc820f0a85067d8a84fa00d))
+* **cli:** print a doctor report for bug reports, and try layouts with more windows ([#570](https://github.com/y3owk1n/mimi/issues/570)) ([dc2e2eb](https://github.com/y3owk1n/mimi/commit/dc2e2eb00010a8962644f82c5ee86799a89c3066))
+* **config:** name the hook and the menu bar key after spaces, not workspaces ([#533](https://github.com/y3owk1n/mimi/issues/533)) ([b01bf14](https://github.com/y3owk1n/mimi/commit/b01bf142891c55976bdcb47fcd6586a2fec5d9fd))
+* give Mimi.app an icon ([#507](https://github.com/y3owk1n/mimi/issues/507)) ([36a8b37](https://github.com/y3owk1n/mimi/commit/36a8b3776c303805fd7bc748dbbc85d83779db85))
+* **hooks:** run a hook when tiling is paused or resumed ([#541](https://github.com/y3owk1n/mimi/issues/541)) ([90d1429](https://github.com/y3owk1n/mimi/commit/90d1429516abbb78727ca71fd70c1fca1cc32c74))
+* **systray:** add About, Open Config and shortcuts to the menu ([#506](https://github.com/y3owk1n/mimi/issues/506)) ([8c5b20e](https://github.com/y3owk1n/mimi/commit/8c5b20efbf9008aaa86791ca0142c103eea2eff7))
+* **systray:** dim the menu bar title while tiling is paused ([#539](https://github.com/y3owk1n/mimi/issues/539)) ([7a94be0](https://github.com/y3owk1n/mimi/commit/7a94be056873eb45549a77569143773e2db9dafe))
+* **systray:** open the tiling guide from the Help menu ([#550](https://github.com/y3owk1n/mimi/issues/550)) ([a488c64](https://github.com/y3owk1n/mimi/commit/a488c6471c7df69e0c03210d3063b6b131bb3139))
+* **systray:** show when a layout is broken, and why ([#543](https://github.com/y3owk1n/mimi/issues/543)) ([216883b](https://github.com/y3owk1n/mimi/commit/216883be71c46375c95554348afa1f73da10a3d0))
+* **systray:** turn tiling on and off from the menu bar ([#530](https://github.com/y3owk1n/mimi/issues/530)) ([8cb8e46](https://github.com/y3owk1n/mimi/commit/8cb8e46da0f087fcb58e807c08bc21d20b884ce0))
+* **tiling:** blur and fade the drop zone ([#513](https://github.com/y3owk1n/mimi/issues/513)) ([2c12ae7](https://github.com/y3owk1n/mimi/commit/2c12ae7b4aa62d9a542e21579ea0c95c8c21aee2))
+* **tiling:** copy the example layouts with mimi tiling init ([#529](https://github.com/y3owk1n/mimi/issues/529)) ([49320c1](https://github.com/y3owk1n/mimi/commit/49320c1c8579e0f4544fcf34513d2068fe95c79b))
+* **tiling:** follow the Reduce Motion setting ([#505](https://github.com/y3owk1n/mimi/issues/505)) ([f84d525](https://github.com/y3owk1n/mimi/commit/f84d525deac87c4be8d72d5274a38275f39d552b))
+* **tiling:** pause tiling and work the tab bar from the keyboard ([#528](https://github.com/y3owk1n/mimi/issues/528)) ([9cf0c4b](https://github.com/y3owk1n/mimi/commit/9cf0c4bd357a25d191a97f1003d7c8f4df4f23b9))
+* **tiling:** round the drop zone like the window you drag ([#511](https://github.com/y3owk1n/mimi/issues/511)) ([dfbf1ff](https://github.com/y3owk1n/mimi/commit/dfbf1ffffe753470df1e3d2f4fac44dc90c85657))
+* **tiling:** say which windows are tiled, floating or stacked ([#538](https://github.com/y3owk1n/mimi/issues/538)) ([02d7ca5](https://github.com/y3owk1n/mimi/commit/02d7ca55fdaad52f5c953fe6637295cd77fec69c))
+* **tiling:** show stacked windows as a native tab bar ([#523](https://github.com/y3owk1n/mimi/issues/523)) ([c3c0bda](https://github.com/y3owk1n/mimi/commit/c3c0bdaeaf7badc2b8837ad7078de737d8c322e2))
+* **tiling:** switch a space to another layout from the menu or a command ([#547](https://github.com/y3owk1n/mimi/issues/547)) ([e35ef65](https://github.com/y3owk1n/mimi/commit/e35ef65733d1aa4081062f9e8baec41ff6cf7114))
+* **tiling:** tile a dragged window and show stacks by default ([#532](https://github.com/y3owk1n/mimi/issues/532)) ([f954170](https://github.com/y3owk1n/mimi/commit/f954170b69221e8f179fb2a858876e195f4eb731))
+
+
+### Bug Fixes
+
+* **action:** answer the window and minimized queries while an app is not responding ([#520](https://github.com/y3owk1n/mimi/issues/520)) ([3a87140](https://github.com/y3owk1n/mimi/commit/3a87140d03b9a7890ec87a2a29c74733c66affc9))
+* **action:** answer the windows query while an app is not responding ([#516](https://github.com/y3owk1n/mimi/issues/516)) ([90f0d35](https://github.com/y3owk1n/mimi/commit/90f0d35a8bd4505bc4451fd85e2c550e502ad956))
+* **action:** ask how to resize when resize_window gets no preset or flag ([#557](https://github.com/y3owk1n/mimi/issues/557)) ([5f40904](https://github.com/y3owk1n/mimi/commit/5f409048defe7fbfac9516a897c58329d0f4cba1))
+* **action:** keep focus commands fast while an app is not responding ([#519](https://github.com/y3owk1n/mimi/issues/519)) ([3dc7d86](https://github.com/y3owk1n/mimi/commit/3dc7d86f7736f1619826b4748d108349d4f2bf37))
+* **action:** move windows without waiting for an app that is not responding ([#521](https://github.com/y3owk1n/mimi/issues/521)) ([8ae1f3f](https://github.com/y3owk1n/mimi/commit/8ae1f3f6e79c06a72a1778d56bb9b7e49fec2148))
+* **action:** put a slow window back at its earlier size ([#563](https://github.com/y3owk1n/mimi/issues/563)) ([d7c17a2](https://github.com/y3owk1n/mimi/commit/d7c17a2546c22e532eb6daf231c046d2deafd5b8))
+* **border:** move the border at once while another app is busy ([#518](https://github.com/y3owk1n/mimi/issues/518)) ([cf55e21](https://github.com/y3owk1n/mimi/commit/cf55e2121597d4c66990695ef47a0da38f104b13))
+* **cli:** answer with the direction, display and features asked for ([#526](https://github.com/y3owk1n/mimi/issues/526)) ([9997134](https://github.com/y3owk1n/mimi/commit/99971342e9e1291f47578f5d5c1b0003ce6556c5))
+* **cli:** keep layouts in a linked directory when tiling init is forced ([#535](https://github.com/y3owk1n/mimi/issues/535)) ([b65bc3f](https://github.com/y3owk1n/mimi/commit/b65bc3f758ae54576f8ee2d4d2e2300fd952fb21))
+* **cli:** list each focus_window direction once in the help ([#540](https://github.com/y3owk1n/mimi/issues/540)) ([9c44e72](https://github.com/y3owk1n/mimi/commit/9c44e72e569bc4901f390982554d41ad49256db0))
+* **cli:** name the command a mistyped one was close to ([#544](https://github.com/y3owk1n/mimi/issues/544)) ([8f5f55b](https://github.com/y3owk1n/mimi/commit/8f5f55b01ea21cab4ac30b51c4f2b69c80e01395))
+* **cli:** print tiling setup lines that fit the config you have ([#551](https://github.com/y3owk1n/mimi/issues/551)) ([6eaf70e](https://github.com/y3owk1n/mimi/commit/6eaf70eab64bbf92311278fe7e7e1ef55532b11e))
+* **cli:** say when another installer's login job runs mimi ([#556](https://github.com/y3owk1n/mimi/issues/556)) ([0be08e1](https://github.com/y3owk1n/mimi/commit/0be08e181ac42cb6ee599887ee3b88d305c8b74f))
+* **permissions:** keep the menu bar item when mimi starts itself after Accessibility is allowed ([#558](https://github.com/y3owk1n/mimi/issues/558)) ([8da5705](https://github.com/y3owk1n/mimi/commit/8da5705f8aa0922cb2c14c16a807b53e4b49e2c9))
+* **permissions:** say why mimi needs Accessibility ([#508](https://github.com/y3owk1n/mimi/issues/508)) ([afebe72](https://github.com/y3owk1n/mimi/commit/afebe7217dcb22f2b3c009da5fbb028977998c3f))
+* **permissions:** start by itself once Accessibility is allowed ([#537](https://github.com/y3owk1n/mimi/issues/537)) ([ce6cb45](https://github.com/y3owk1n/mimi/commit/ce6cb4556c8c87e366990354eb6e8ceb4dcc3295))
+* **permissions:** stop a source build from removing Mimi.app's permission ([#499](https://github.com/y3owk1n/mimi/issues/499)) ([2e20649](https://github.com/y3owk1n/mimi/commit/2e20649634527820b9dfa6d1ecdf9e3d5df0788b))
+* **permissions:** stop reporting a Choose Apps grant as full access on macOS 27.3 ([#497](https://github.com/y3owk1n/mimi/issues/497)) ([0233d77](https://github.com/y3owk1n/mimi/commit/0233d77ae34ff349b352d4e9757d1d7202b3ec1b))
+* **space,cli:** name the trackpad setting that stops space switching on macOS 27 ([#500](https://github.com/y3owk1n/mimi/issues/500)) ([e4fa56c](https://github.com/y3owk1n/mimi/commit/e4fa56cb4fd3537714ebe985a54aaffb1eb24025))
+* **space:** move a window while the pointer is on another display ([#502](https://github.com/y3owk1n/mimi/issues/502)) ([884115d](https://github.com/y3owk1n/mimi/commit/884115dd08dc2de8b6dfdad92bb615622f660456))
+* **space:** stop a space switch flashing part of the old space on macOS 27 ([#503](https://github.com/y3owk1n/mimi/issues/503)) ([2b8568c](https://github.com/y3owk1n/mimi/commit/2b8568c5fb3e46da6c10c58aaf52b52426ba535a))
+* **space:** switch spaces while a window is being dragged ([#501](https://github.com/y3owk1n/mimi/issues/501)) ([fe6f03c](https://github.com/y3owk1n/mimi/commit/fe6f03c800719b8e50d0993508e3ad994982d278))
+* **space:** work with Displays have separate Spaces turned off ([#575](https://github.com/y3owk1n/mimi/issues/575)) ([9b85ab4](https://github.com/y3owk1n/mimi/commit/9b85ab4bbfb2331391904cba2688fcbb59cd98a8))
+* **systray:** keep mimi from coming back after Quit Mimi ([#549](https://github.com/y3owk1n/mimi/issues/549)) ([862acc0](https://github.com/y3owk1n/mimi/commit/862acc010cb11376695160025698375d95c1cb97))
+* **systray:** name the layout when no tiled window is in front ([#552](https://github.com/y3owk1n/mimi/issues/552)) ([2092ff9](https://github.com/y3owk1n/mimi/commit/2092ff9725ed0780197fe3c6a3c11eaaeae6646f))
+* **systray:** open the menu at once while the config reloads ([#536](https://github.com/y3owk1n/mimi/issues/536)) ([0ee4721](https://github.com/y3owk1n/mimi/commit/0ee472138ee2a5b00077adbb6d57594e3b8b8d71))
+* **systray:** say which line of the config is wrong after a failed reload ([#555](https://github.com/y3owk1n/mimi/issues/555)) ([79454d3](https://github.com/y3owk1n/mimi/commit/79454d309a74c0b972d271780fff39cb51d8c9d5))
+* **systray:** show a warning sign when a config does not load ([#546](https://github.com/y3owk1n/mimi/issues/546)) ([108c45f](https://github.com/y3owk1n/mimi/commit/108c45f4cf5c424844fd0d896e69a05742ee27bb))
+* **tiling:** give windows their smallest size in every shipped layout ([#567](https://github.com/y3owk1n/mimi/issues/567)) ([b64cb34](https://github.com/y3owk1n/mimi/commit/b64cb34b9a1bcdbe90c0e50d9d7ac22432b9e321))
+* **tiling:** keep a floating window floating when you switch to another layout ([#559](https://github.com/y3owk1n/mimi/issues/559)) ([2d499af](https://github.com/y3owk1n/mimi/commit/2d499afc9983a764d6d2012d1fd32ace088ab915))
+* **tiling:** keep tiling while an app is not responding ([#515](https://github.com/y3owk1n/mimi/issues/515)) ([bd5a184](https://github.com/y3owk1n/mimi/commit/bd5a184cbab8b33ed82bd6e067042345df5b0d5d))
+* **tiling:** lay out a window that an app closes and reopens at once ([#517](https://github.com/y3owk1n/mimi/issues/517)) ([8f30dbf](https://github.com/y3owk1n/mimi/commit/8f30dbfadb002af1d101f78c04119c4d4f9b2609))
+* **tiling:** read the smallest size of a window from macOS ([#566](https://github.com/y3owk1n/mimi/issues/566)) ([5a5aad1](https://github.com/y3owk1n/mimi/commit/5a5aad128aa5953f4758d3fe10fc6eeb29f7fcaa))
+* **tiling:** remove the tab bar when the last windows of a space close ([#564](https://github.com/y3owk1n/mimi/issues/564)) ([ce21ac0](https://github.com/y3owk1n/mimi/commit/ce21ac0cdfe475d7260a26410f2fc541a96ef391))
+* **tiling:** round stack cards like the window in front ([#510](https://github.com/y3owk1n/mimi/issues/510)) ([db4bc1f](https://github.com/y3owk1n/mimi/commit/db4bc1fd6bbd657ebf7c222e903eccf1f1890a16))
+* **tiling:** run a failing layout once per event, and log it ([#542](https://github.com/y3owk1n/mimi/issues/542)) ([851493e](https://github.com/y3owk1n/mimi/commit/851493e8439d024d9cb6a8800275b4eb9d53861e))
+* **tiling:** run an edited layout when you reload the config ([#560](https://github.com/y3owk1n/mimi/issues/560)) ([80f5f78](https://github.com/y3owk1n/mimi/commit/80f5f78c534772fbc6a07b95902267fa87e786f9))
+* **tiling:** show the drop zone only for the window being dragged ([#514](https://github.com/y3owk1n/mimi/issues/514)) ([017a7a6](https://github.com/y3owk1n/mimi/commit/017a7a6c4bdeb6d6b5bb781a718c5f8c4fcd4aa9))
+* **tiling:** stop pulling a window back while you drag it ([#524](https://github.com/y3owk1n/mimi/issues/524)) ([3c32c22](https://github.com/y3owk1n/mimi/commit/3c32c22abd5883600aa7d425ffecc18445fa41e8))
+
+
+### Performance Improvements
+
+* **cli:** answer queries through the running daemon ([#504](https://github.com/y3owk1n/mimi/issues/504)) ([96844e1](https://github.com/y3owk1n/mimi/commit/96844e1c342cc2510364bb7bdc7c89a1c2faf1be))
+
+
+### Documentation
+
+* **cli:** group the commands in the help, and say where to start ([#545](https://github.com/y3owk1n/mimi/issues/545)) ([902809b](https://github.com/y3owk1n/mimi/commit/902809b11190e587c967761f6e700c18700c20b8))
+* **cli:** show how to bring the terminal forward when a coding agent waits ([#574](https://github.com/y3owk1n/mimi/issues/574)) ([1c9dea3](https://github.com/y3owk1n/mimi/commit/1c9dea371f77f4d2238a4242a052759ddcb626a7))
+* **readme:** add the mimi icon ([#509](https://github.com/y3owk1n/mimi/issues/509)) ([b5d2602](https://github.com/y3owk1n/mimi/commit/b5d2602a94d6d15ff7b090d5e27c7b44951d5060))
+* rewrite the README and user docs around what you want to do ([#561](https://github.com/y3owk1n/mimi/issues/561)) ([2245b2a](https://github.com/y3owk1n/mimi/commit/2245b2a313266d9cb6dafa8ed1d35a7f7549578b))
+* show what mimi does with screenshots and short clips ([#565](https://github.com/y3owk1n/mimi/issues/565)) ([8dca419](https://github.com/y3owk1n/mimi/commit/8dca419aca6bad97ac04f02b367a196b6e240695))
+* **skills:** add a skill that arranges open windows ([#573](https://github.com/y3owk1n/mimi/issues/573)) ([6946e40](https://github.com/y3owk1n/mimi/commit/6946e40f3e5dde793733a24414b6f1849cd023b6))
+* **skills:** add a troubleshooting skill and make the others work without a checkout ([#572](https://github.com/y3owk1n/mimi/issues/572)) ([fcec719](https://github.com/y3owk1n/mimi/commit/fcec719571b99b3dd0be7056fb9ee4afec1766d4))
+* **tiling:** do not have the setup skill add a second tiling section ([#554](https://github.com/y3owk1n/mimi/issues/554)) ([1cd9c11](https://github.com/y3owk1n/mimi/commit/1cd9c119e1892e47d9d3e2f31a34cc17ee210e12))
+* update the contributor docs and keep each fact in one place ([#562](https://github.com/y3owk1n/mimi/issues/562)) ([7e946c7](https://github.com/y3owk1n/mimi/commit/7e946c7e01435366e8d5b9c6bc9331ad1087a170))
+
 ## [0.23.1](https://github.com/y3owk1n/mimi/compare/v0.23.0...v0.23.1) (2026-12-24)
 
 
