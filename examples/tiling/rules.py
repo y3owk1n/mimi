@@ -349,12 +349,17 @@ def min_sizes(inp):
     return sizes
 
 
+# The least fit() leaves a window that has no known minimum, in points.
+LEAST = 100.0
+
+
 def fit(sizes, mins):
     """sizes with each raised to its minimum, the extra taken from the rest
-    in proportion to what they have to spare. When they have too little to
-    spare the overflow stays, and something overlaps, which is what
+    in proportion to what they have to spare, down to LEAST. When they have too
+    little to spare the overflow stays, and something overlaps, which is what
     happens anyway when the minimums do not fit."""
     sizes = list(sizes)
+    mins = [max(m, min(s, LEAST)) for s, m in zip(sizes, mins)]
     short = [max(0.0, m - s) for s, m in zip(sizes, mins)]
     need = sum(short)
     if need <= 0:
@@ -366,3 +371,19 @@ def fit(sizes, mins):
         s + sh - (take * sp / total if total > 0 else 0)
         for s, sh, sp in zip(sizes, short, spare)
     ]
+
+
+def split(start, length, gap, mins):
+    """The (position, size) of len(mins) windows side by side from start, an
+    equal share each, or a window's minimum, with the extra taken from the
+    others. When the minimums need more than length the last ones overlap, so
+    that every window stays on the display, where focus can raise it."""
+    n = len(mins)
+    if n == 0:
+        return []
+    equal = (length - gap * (n - 1)) // n
+    out, at = [], start
+    for size in map(int, fit([equal] * n, mins)):
+        out.append((max(start, min(at, start + length - size)), size))
+        at += size + gap
+    return out

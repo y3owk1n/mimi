@@ -28,7 +28,20 @@ Usage: master-stack.py [ratio]     (the gap is tiling.gap, else the macOS tiled-
 
 import sys
 
-from rules import area, clamp, command, gap, maximised, replaced, serve, set_floating_aside, write_output
+from rules import (
+    area,
+    clamp,
+    command,
+    fit,
+    gap,
+    maximised,
+    min_sizes,
+    replaced,
+    serve,
+    set_floating_aside,
+    split,
+    write_output,
+)
 
 RATIO = float(sys.argv[1]) if len(sys.argv) > 1 else 0.6
 
@@ -65,9 +78,20 @@ def main(inp):
     elif master not in numbers:
         master = focused if focused is not None else numbers[0]
 
+    least = min_sizes(inp)
+    inner = box["width"] - GAP  # the width shared between master and stack
+
+    def widths(ratio):
+        """The master's width and the stack's: the ratio's share, or the least
+        a side takes, with the extra taken from the other."""
+        master_w = int(inner * ratio)
+        stack_least = max((least.get(m, (0, 0))[0] for m in numbers if m != master), default=0)
+        master_w, stack_w = fit([master_w, inner - master_w], [least.get(master, (0, 0))[0], stack_least])
+        return int(master_w), max(inner - int(master_w), stack_w)
+
     # A stack window dropped on the master's side becomes the master.
     if inp["event"]["kind"] == "window_move" and n > 1:
-        boundary = box["x"] + (box["width"] - GAP) * state.get("ratio", RATIO)
+        boundary = box["x"] + widths(state.get("ratio", RATIO))[0]
         for number in inp["event"].get("windows", []):
             if number != master and number in by_number:
                 f = by_number[number]["frame"]
@@ -77,7 +101,6 @@ def main(inp):
     # The ratio: remembered, read off a dragged edge from either side of the
     # split, nudged by "ratio +0.05", clamped.
     ratio = state.get("ratio", RATIO)
-    inner = box["width"] - GAP  # the width shared between master and stack
     if inp["event"]["kind"] == "window_resize" and n > 1:
         dragged = inp["event"].get("windows", [])
         stack_dragged = [d for d in dragged if d != master and d in by_number]
@@ -90,27 +113,18 @@ def main(inp):
         ratio += float(args[0])
     ratio = clamp(ratio, 0.2, 0.8)
 
-    master_w = box["width"] if n == 1 else int(inner * ratio)
-    stack_w = inner - master_w
-    k = n - 1
-    stack_h = (box["height"] - GAP * (k - 1)) // k if k > 0 else 0
+    master_w, stack_w = (box["width"], 0) if n == 1 else widths(ratio)
 
     frames = [
         (master, {"x": box["x"], "y": box["y"], "width": master_w, "height": box["height"]})
     ]
-    stack = [w for w in windows if w["number"] != master]
-    for i, w in enumerate(stack):
-        frames.append(
-            (
-                w["number"],
-                {
-                    "x": box["x"] + master_w + GAP,
-                    "y": box["y"] + i * (stack_h + GAP),
-                    "width": stack_w,
-                    "height": stack_h,
-                },
-            )
-        )
+    stack = [number for number in numbers if number != master]
+    heights = [least.get(number, (0, 0))[1] for number in stack]
+    # The stack keeps the right edge, so it covers part of the master when both
+    # need more than there is.
+    x = box["x"] + box["width"] - stack_w
+    for number, (y, height) in zip(stack, split(box["y"], box["height"], GAP, heights)):
+        frames.append((number, {"x": x, "y": y, "width": stack_w, "height": height}))
 
     state.update(master=master, ratio=ratio)
     write_output(maximised(inp, state, frames, box), state, unmanaged=floats)
