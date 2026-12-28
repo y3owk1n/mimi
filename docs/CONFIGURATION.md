@@ -81,7 +81,12 @@ service_path = "/Users/me/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/
 
 ### Debug logging
 
-`log_level = "debug"` logs every event, and for each hook of that kind whether it matched or why it was skipped. The log never has window titles or hook commands. It does have what a hook printed, up to 64 KiB, so a title that a hook prints ends up there.
+`log_level = "debug"` logs every event, and for each hook of that kind whether it matched or why it was skipped. mimi itself writes no window titles and no hook commands to the log. Your own programs can put a title there:
+
+- At `log_level = "debug"`, the log has what a hook printed, up to 64 KiB.
+- At every level that shows warnings, it has the end of what a failed layout printed on stderr.
+
+Check the log before you share it.
 
 ---
 
@@ -129,7 +134,7 @@ accent = "#7a9e7e"
 | --- | --- | --- |
 | `accent` | The accent colour from System Settings | The colour of the focused window's border and of the drop zone |
 
-Colours are `#rrggbb`, or `#aarrggbb` with an alpha. In every border and drop zone colour, you can write `accent` for `rrggbb`. `accent` is the solid colour, and `#30accent` has an alpha of `30`.
+`accent` takes `#rrggbb`, with no alpha. Border and drop zone colours take `#rrggbb`, or `#aarrggbb` with an alpha. In those colours, you can write `accent` for `rrggbb`. `accent` is the solid colour, and `#30accent` has an alpha of `30`.
 
 mimi follows the accessibility settings of macOS:
 
