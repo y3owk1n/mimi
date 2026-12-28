@@ -171,7 +171,7 @@ reads one document per line on stdin for as long as stdin stays open, and
 prints one line of output per document, flushed after each. mimi stops a
 resident program that exits, times out, or prints something that is not an
 output, and starts it again on the next pass, waiting longer after each
-failure in a row. The shipped layouts handle both modes through `serve()` in
+failure in a row. After you edit a layout, `mimi config reload` starts it again. The shipped layouts handle both modes through `serve()` in
 `rules.py`.
 
 ### Input

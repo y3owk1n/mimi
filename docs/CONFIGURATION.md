@@ -29,6 +29,9 @@ file on disk all trigger the same reload. A bad config (for example an invalid
 failure is logged. `mimi config reload` prints how the reload went, and
 `mimi status` shows the last one, whatever triggered it.
 
+`mimi config reload` and the systray's item also run your layouts from their
+files again, for when you edited one. Saving the config does not.
+
 **Reloadable**. Every reload picks these up:
 
 - `settings.hook_timeout_secs`
@@ -318,7 +321,8 @@ therefore does not queue up passes.
   stdin closes. The daemon restarts it if it exits, backing off up to five
   seconds after repeated failures. The daemon stops it when tiling is
   disabled, when a reload changes `layout`, `timeout_secs` or
-  `settings.hook_shell`, and when mimi quits.
+  `settings.hook_shell`, and when mimi quits. After you edit the layout, run
+  `mimi config reload` to start it again.
 
 The layouts in `examples/tiling/` work in both modes.
 

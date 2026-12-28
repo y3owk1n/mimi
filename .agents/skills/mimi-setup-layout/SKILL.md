@@ -163,6 +163,8 @@ before enabling anything.
 **Editing a custom layout.** Keep the state keys the layout already
 writes, so the state a running daemon holds stays valid, and run the
 layout by hand against `mimi tiling preview --input` after every change.
+Then run `mimi config reload`, since a resident layout keeps running the old
+file until then.
 If the state shape had to change, run `mimi tiling reset --all`.
 
 ## Writing a custom layout

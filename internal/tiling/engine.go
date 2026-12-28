@@ -380,6 +380,30 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	}
 }
 
+// ReloadLayouts starts every resident layout again from its file and lays the
+// windows out, so an edited layout takes effect. Update keeps a resident layout
+// running, since most config changes are not about it.
+func (e *Engine) ReloadLayouts() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	if !e.configuredOn {
+		return
+	}
+
+	e.stopResidentLocked()
+	e.setProgramsLocked()
+
+	if e.paused.Load() {
+		return
+	}
+
+	select {
+	case e.wake <- Event{Kind: EventReload}:
+	default:
+	}
+}
+
 // SetMouse names the function that reports whether the left mouse button
 // is down. A drag that settles while it is, because the user paused, waits
 // for the release rather than laying the desktop out under their hand.

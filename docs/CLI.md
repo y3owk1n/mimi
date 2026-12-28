@@ -1145,7 +1145,12 @@ Restart the daemon to apply: settings.log_level
 A config the daemon could not apply is an error, exit code 1, with the
 reason. The daemon keeps the config it had. The second line lists settings
 the reload changed that need a restart, and another line lists those that
-need `mimi services install`. When the CLI cannot reach the daemon over its
+need `mimi services install`.
+
+It also runs your tiling layouts from their files again, so use it after you
+edit a layout. **Reload Config** in the menu does the same.
+
+When the CLI cannot reach the daemon over its
 socket, the daemon still gets the signal, and the command prints
 `Configuration reload requested`. When the daemon reports nothing within
 five seconds, the command fails and says to read the daemon's log.
