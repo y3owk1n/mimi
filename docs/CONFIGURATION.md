@@ -103,6 +103,8 @@ show_space_number = true
 | `enabled` | `true` | Show mimi in the menu bar |
 | `show_space_number` | `false` | Show the number of the space in front. The config that `mimi config init` writes turns it on. `show_workspace_number` is the old name and still works |
 
+<img src="images/menu.webp" alt="The menu, with Tile Windows checked, the bsp layout, Open Config, Reload Config, Help, and Quit Mimi." width="374">
+
 With several displays, the title has the space in front on each, such as `1 | 10`, and the number of the focused display is bold.
 
 | The title | Means |
@@ -274,6 +276,8 @@ enabled = true
 ```
 
 While you drag a tiled window, the drop zone shows where the layout would put it. It needs `relayout_on_drag`. mimi runs the layout up to 25 times a second during the drag, so use `layout_mode = "resident"`.
+
+<img src="images/dropzone.webp" alt="A window dragged over another one. An amber outline marks the window it would swap with.">
 
 | Key | Default | Meaning |
 | --- | --- | --- |

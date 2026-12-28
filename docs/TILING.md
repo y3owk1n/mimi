@@ -62,16 +62,27 @@ To stop for a while, run `mimi tiling pause`. To stop for good, set `enabled = f
 
 ## Pick a layout
 
-| Layout | Shape | Commands |
-| --- | --- | --- |
-| `monocle` | Every window fills the display, one behind the other | None of its own |
-| `columns` | Equal columns | `togglemax` |
-| `master-stack` | One main window on the left, the rest on the right | `swap`, `move <left\|right>`, `ratio <delta>`, `togglemax` |
-| `bsp` | A new window splits the focused one, as Hyprland tiles | `focus <dir>`, `move <dir>` or `swap <dir>`, `togglesplit`, `ratio <delta>`, `stack <dir>`, `unstack`, `next`, `prev`, `togglemax` |
-| `stacked` | Equal columns that hold one window or several as tabs, as yabai stacks | `focus <left\|right>`, `move <left\|right>`, `stack`, `unstack`, `next`, `prev`, `togglemax` |
-| `strip` | Columns on a strip that scrolls sideways, as niri tiles | `focus <dir>`, `move <dir>`, `consume`, `expel`, `width [fraction\|prev\|+d\|-d]`, `center`, `scroll <left\|right> [fraction]`, `togglestack`, `togglemax` |
+| | | |
+| :-- | :-- | :-- |
+| <img src="images/layout-monocle.webp" alt="Four windows as tabs, with one filling the display"><br>**`monocle`** Every window fills the display | <img src="images/layout-columns.webp" alt="Three windows side by side in equal columns"><br>**`columns`** Equal columns | <img src="images/layout-master-stack.webp" alt="One wide window on the left and three stacked on the right"><br>**`master-stack`** One main window, the rest beside it |
+| <img src="images/layout-bsp.webp" alt="A large window on the left, and the right half split into smaller ones, two of them as tabs"><br>**`bsp`** Each new window splits the focused one, as Hyprland tiles | <img src="images/layout-stacked.webp" alt="Three columns, two of them with a tab bar"><br>**`stacked`** Columns that hold several windows as tabs | <img src="images/layout-strip.webp" alt="Two columns of a strip that continues past the edge of the display"><br>**`strip`** Columns that scroll sideways, as niri tiles |
+
+Each layout has these commands:
+
+| Layout | Commands |
+| --- | --- |
+| `monocle` | None of its own |
+| `columns` | `togglemax` |
+| `master-stack` | `swap`, `move <left\|right>`, `ratio <delta>`, `togglemax` |
+| `bsp` | `focus <dir>`, `move <dir>` or `swap <dir>`, `togglesplit`, `ratio <delta>`, `stack <dir>`, `unstack`, `next`, `prev`, `togglemax` |
+| `stacked` | `focus <left\|right>`, `move <left\|right>`, `stack`, `unstack`, `next`, `prev`, `togglemax` |
+| `strip` | `focus <dir>`, `move <dir>`, `consume`, `expel`, `width [fraction\|prev\|+d\|-d]`, `center`, `scroll <left\|right> [fraction]`, `togglestack`, `togglemax` |
 
 Every one also answers `togglefloat` and [`padding`](#keeping-an-edge-clear). `<dir>` is `left`, `right`, `up`, or `down`. The comment at the top of each file explains its commands.
+
+`strip` scrolls to the column you focus:
+
+<img src="images/strip.webp" alt="The strip scrolls left column by column. Then one column gets wider, and two columns join into one and become tabs.">
 
 Try another layout on the space in front, without a change to your config:
 
@@ -135,6 +146,8 @@ alt - 0         : mimi tiling relayout
 
 ## Dragging windows
 
+<img src="images/drag.webp" alt="In bsp, a window dropped on another swaps with it. Then dragging an edge resizes the split.">
+
 | You | `bsp` | `master-stack` | `strip` |
 | --- | --- | --- | --- |
 | Drop a window on another | They swap | On the left side, it becomes the main window | It joins that column |
@@ -162,6 +175,8 @@ mimi tiling tab out              # take the window out of the stack
 ```
 
 With the mouse:
+
+<img src="images/tabs.webp" alt="A click on a tab shows its window. A tab dragged along the bar changes its place, and one dragged onto another column joins that column.">
 
 - Click a tab to show its window.
 - Point at a tab to see its full title and its close button. When a window asks to save, mimi brings it to the front.

@@ -322,6 +322,10 @@ The list is in **System Settings > Privacy & Security**. Its name depends on the
 | 27.0 to 27.2 | Device Control and Data Access | Turn on Mimi |
 | 27.3 and later | System & App Protection Override | Click **+**, pick Mimi under **Recently Requested**, then click **Override System Protections**. **Choose Apps**, the default button, limits Mimi to the apps you pick, and Mimi treats that as not allowed |
 
+On macOS 27.3 and later, the alert says what to click:
+
+<img src="images/alert.webp" alt="The alert from Mimi, titled Accessibility Permission Needed, with the buttons Open System Settings and Quit." width="360">
+
 ### 2. Write a config
 
 ```bash

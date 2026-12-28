@@ -22,7 +22,7 @@ A macOS command line tool that switches native Spaces and moves, resizes, and fo
 
 ---
 
-https://github.com/user-attachments/assets/1b21b596-1578-4344-96d3-eaea8a5ab9c0
+<img src="docs/images/tour.webp" alt="Windows tile as they open. Then the commands move focus, swap two windows, stack two as tabs, maximize one, and switch to the next space.">
 
 Every window and space move in mimi is a shell command, so you can bind it to a hotkey or call it from a script.
 
@@ -172,6 +172,10 @@ shift + alt - l : mimi action move_window right
 alt - m         : mimi action maximize_window
 ```
 
+| Resize with presets | Switch spaces and move a window between them |
+| :-- | :-- |
+| <img src="docs/images/resize.webp" alt="A window goes to the left half, two thirds, a third, the right half, the center, and the full display, then back to its first size."> | <img src="docs/images/spaces.webp" alt="The display switches to the next space and back, then a window moves to the next space."> |
+
 `focus_window`, `move_window`, and `maximize_window` work whether or not the window is tiled, so one set of hotkeys is enough. [Command line reference](docs/CLI.md)
 
 ### Tiling
@@ -188,20 +192,12 @@ layout = "~/.config/mimi/tiling/bsp.py"
 
 The default config has a `[tiling]` section already, so change the lines there.
 
-| Layout         | Shape                                                     |
-| :------------- | :-------------------------------------------------------- |
-| `monocle`      | Every window fills the display                            |
-| `columns`      | Equal columns                                             |
-| `master-stack` | One main window, the rest beside it                       |
-| `bsp`          | Each new window splits the focused one, as Hyprland tiles |
-| `stacked`      | Columns that hold several windows as tabs                 |
-| `strip`        | Columns that scroll sideways, as niri tiles               |
+| | | |
+| :-- | :-- | :-- |
+| <img src="docs/images/layout-monocle.webp" alt="Four windows as tabs, with one filling the display"><br>**`monocle`** Every window fills the display | <img src="docs/images/layout-columns.webp" alt="Three windows side by side in equal columns"><br>**`columns`** Equal columns | <img src="docs/images/layout-master-stack.webp" alt="One wide window on the left and three stacked on the right"><br>**`master-stack`** One main window, the rest beside it |
+| <img src="docs/images/layout-bsp.webp" alt="A large window on the left, and the right half split into smaller ones, two of them as tabs"><br>**`bsp`** Each new window splits the focused one, as Hyprland tiles | <img src="docs/images/layout-stacked.webp" alt="Three columns, two of them with a tab bar"><br>**`stacked`** Columns that hold several windows as tabs | <img src="docs/images/layout-strip.webp" alt="Two columns of a strip that continues past the edge of the display"><br>**`strip`** Columns that scroll sideways, as niri tiles |
 
-https://github.com/user-attachments/assets/9d0cbed9-c03c-4985-968f-dd78d7ca6f69
-
-https://github.com/user-attachments/assets/0d6d3b5d-d15f-4305-8a64-cf86025e4929
-
-They are Python with the standard library only. A layout of your own can be in any language. [Tiling Guide](docs/TILING.md)
+The layouts are Python with the standard library only. A layout of your own can be in any language. [Tiling Guide](docs/TILING.md)
 
 ### Hooks
 
