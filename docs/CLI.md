@@ -768,8 +768,9 @@ command fails when the window in front is in no stack. Needs a running daemon.
 
 ### `mimi tiling reset [--all]`
 
-Forget what the layout returned for the space in front on each display, so
-the next pass there starts it from a null state. With `--all`, forget every
+Forget what the layout returned for the space in front on each display, and
+which windows float there, so the next pass starts from a null state and tiles
+them all. With `--all`, forget every
 space the daemon remembers. Either way, forget every minimum size the engine
 has learned, the applications' included, and empty `minsizes.json`. Prints how
 many spaces it forgot, as `{"dropped":N}`.

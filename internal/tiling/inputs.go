@@ -24,14 +24,27 @@ const tabSlack = 32.0
 // keepUnmanaged records which of the windows this run was given the layout is
 // leaving alone. Only those windows are reclassified, so a run for one display
 // never speaks for another's, and a window the run was not given keeps
-// whatever it was. The caller holds the lock.
-func (e *Engine) keepUnmanaged(input Input, unmanaged []uint32) {
+// whatever it was.
+//
+// A layout can repeat the list it was handed and still place every window. When
+// the list comes from another layout, the windows it places are its own. The
+// caller holds the lock.
+func (e *Engine) keepUnmanaged(input Input, out Output) {
 	for _, win := range input.Windows {
 		delete(e.unmanaged, win.Number)
 	}
 
-	for _, number := range unmanaged {
+	for _, number := range out.Unmanaged {
 		e.unmanaged[number] = true
+	}
+
+	layout := e.layoutOfLocked(input)
+
+	for _, frame := range out.Frames {
+		before, _, _ := e.asks.layoutOf(frame.Number)
+		if before != layout && slices.Contains(input.Unmanaged, frame.Number) {
+			delete(e.unmanaged, frame.Number)
+		}
 	}
 }
 

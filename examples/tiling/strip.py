@@ -112,12 +112,9 @@ def rank(number, by_number):
 
 def rename(state, renames):
     """Put each window that took another's place, such as a native tab
-    brought to the front, where that one was: in its column, among the floats,
-    and in the placements a resize is read against."""
+    brought to the front, where that one was: in its column and in the placements a resize is read against."""
     for column in state.get("columns") or []:
         column["windows"] = [renames.get(n, n) for n in column["windows"]]
-    if "floating" in state:
-        state["floating"] = [renames.get(n, n) for n in state["floating"]]
     if "placed" in state:
         state["placed"] = {str(renames.get(int(k), int(k))): f for k, f in state["placed"].items()}
 
@@ -291,11 +288,11 @@ def main(inp):
     event = inp["event"]
     focused = inp["windows"][inp["focused"]]["number"] if inp["focused"] >= 0 else None
 
-    # togglefloat first: it changes which windows belong on the strip. The
-    # shared rules never see this list, so it lives in the state. An
+    # togglefloat first: it changes which windows belong on the strip. mimi
+    # remembers the floating windows, across a switch of layout too. An
     # option-drag of a floating window puts it back, in the column it was
     # dropped on, or in a column of its own on empty strip.
-    floats = set(state.get("floating", []))
+    floats = set(inp.get("unmanaged", []))
     if command(inp, "togglefloat") is not None and focused is not None:
         floats ^= {focused}
     # A move and a resize both count. A window leaving a row changes size
@@ -326,7 +323,7 @@ def main(inp):
     if not columns:
         write_output(
             [],
-            {"columns": [], "offset": 0, "floating": state.get("floating", [])},
+            {**state, "columns": [], "offset": 0},
             unmanaged=unmanaged_of(inp, state),
         )
         return

@@ -60,7 +60,7 @@ carries the same `event` and `displays`.
 | `focusKeptOut` | boolean | when true | `true` when the window with keyboard focus is one a `[[tiling.rules]]` entry with `manage = false` keeps from every layout, so `focused` is `-1` although a window has focus. Set on every input of the pass. A layout that hands focus out after a close should leave it alone then. |
 | `windows` | array of window | always | The windows on this display, in `focus_window` order. Never empty, since a display with no window gets no input. |
 | `state` | any JSON | always | What you printed as `state` on the last pass for this display, space and layout, or `null` when there is none. |
-| `unmanaged` | array of integer | when non-empty | Window numbers on this display you named in `unmanaged` on an earlier pass and have not claimed back since. |
+| `unmanaged` | array of integer | when non-empty | Window numbers on this display you named in `unmanaged` on an earlier pass and have not claimed back since. After a switch of layout, the ones the layout before you named. When you place one of those on your first pass, mimi takes it as yours, even if you name it in `unmanaged` too. |
 | `stacks` | array of stack | when non-empty | The stacks you named on the last pass for this display that mimi kept. See [Stack](#stack). |
 | `replaced` | array of replacement | when non-empty | Windows that took the place of one the last pass had here. See [Replacement](#replacement). |
 

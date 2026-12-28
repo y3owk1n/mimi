@@ -117,8 +117,9 @@ func (e *Engine) State() State {
 }
 
 // Reset forgets what the layout returned for the space in front on every
-// display, so the next pass there starts from null, and reports how many
-// entries it dropped. With all set it forgets every space instead.
+// display, and which windows float there, so the next pass there starts from
+// null. It reports how many entries it dropped. With all set it forgets every
+// space instead.
 //
 // This is the way out of a layout that has tied its own state in a knot.
 // Without it the only way was restarting the daemon, which threw away every
@@ -139,6 +140,7 @@ func (e *Engine) Reset(all bool) (int, error) {
 
 		clear(e.states)
 		clear(e.writtenAt)
+		clear(e.unmanaged)
 
 		return dropped, nil
 	}
@@ -150,6 +152,11 @@ func (e *Engine) Reset(all bool) (int, error) {
 			derrors.CodeActionFailed,
 			"failed to resolve which space to reset",
 		)
+	}
+
+	// The last pass listed the windows of the spaces in front.
+	for number := range e.listed {
+		delete(e.unmanaged, number)
 	}
 
 	dropped := 0

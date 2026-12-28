@@ -68,15 +68,18 @@ The shipped layouts are all Python with the standard library only:
 
 | Layout | Shape | Commands it answers |
 | --- | --- | --- |
-| `monocle.py` | Every window fills the display. Move between them with focus. No state or commands of its own. Names them all as one stack, so `[tiling.stackbar]` shows how many there are. The one to copy when starting your own. | none |
-| `columns.py` | Equal-width columns. | `togglemax` |
-| `master-stack.py [ratio]` | One master on the left, the rest stacked on the right. Remembers the master and the ratio. | `swap`, `move <left\|right>`, `ratio <delta>`, `togglemax` |
+| `monocle.py` | Every window fills the display. Move between them with focus. No state of its own. Names them all as one stack, so `[tiling.stackbar]` shows how many there are. The one to copy when starting your own. | `togglefloat` |
+| `columns.py` | Equal-width columns. | `togglefloat`, `togglemax` |
+| `master-stack.py [ratio]` | One master on the left, the rest stacked on the right. Remembers the master and the ratio. | `swap`, `move <left\|right>`, `ratio <delta>`, `togglefloat`, `togglemax` |
 | `bsp.py` | Dwindle BSP, as Hyprland tiles by default. A new window splits the focused one, and closing a window hands its area back. | `move <dir>` or `swap <dir>`, `focus <dir>`, `togglesplit`, `ratio <delta>`, `togglefloat`, `togglemax`, `stack <dir>`, `unstack`, `next`, `prev` |
-| `stacked.py` | Equal columns, where a column holds one window or several in one place with only the focused one seen, as yabai stacks and niri tabs. | `stack`, `unstack`, `next`, `prev`, `focus <left\|right>`, `move <left\|right>`, `togglemax` |
+| `stacked.py` | Equal columns, where a column holds one window or several in one place with only the focused one seen, as yabai stacks and niri tabs. | `stack`, `unstack`, `next`, `prev`, `focus <left\|right>`, `move <left\|right>`, `togglefloat`, `togglemax` |
 | `strip.py` | Scrollable strip, as niri tiles. Columns sit on a strip wider than the display, focus scrolls it, and neighbours peek in at the edges. | `focus <dir>`, `move <dir>`, `consume`, `expel`, `width [fraction\|prev\|+d\|-d]`, `center`, `scroll <dir> [fraction]`, `togglefloat`, `togglemax`, `togglestack` |
 
 Every shipped layout also answers `padding`, see
 [Keeping an edge clear](#keeping-an-edge-clear).
+
+A window you float stays floating when you switch to another layout, until you
+run `togglefloat` on it again. `mimi tiling reset` tiles every window again.
 
 None of them takes a gap argument. mimi supplies the gap. It is `tiling.gap`
 when the config sets it, otherwise the macOS tiled-window margin that
@@ -215,7 +218,7 @@ failure in a row. The shipped layouts handle both modes through `serve()` in
 | `focusKeptOut` | `true` when the focused window is one a `[[tiling.rules]]` entry with `manage = false` keeps from the layout, so `focused` is -1 while a window has focus. Absent otherwise. A layout that hands focus out after a close should leave it alone then. |
 | `windows` | The focusable windows whose centres are on this display, or nearest to it when a centre is off every display, in `focus_window` order. `number` is the window server's number, stable for the window's lifetime, and how you name a window in the output. `order` is where the window sits in the stacking order, 0 for the one in front. `space` is the space the window is on, 0 for one assigned to every space, and `display` is the display holding its centre, which here is always this display's `index`. `minSize` is present on a window mimi has asked for a smaller size and watched refuse: the `width` and `height` it kept instead, 0 on an axis it took as asked. Give the window at least that and share the rest out. See [When nothing happens](#when-nothing-happens), item 7. |
 | `state` | What you printed last time for this display and space, or `null`. |
-| `unmanaged` | The windows on this display you last said you were not managing, by number. Absent when there are none. mimi hands the set back so that a layout that keeps its floats outside `state`, or one restarted mid-session, can pick it up again. |
+| `unmanaged` | The windows on this display you last said you were not managing, by number. After a switch of layout, the ones the layout before you named. Absent when there are none. Leave these windows alone, and a window the user floated stays floating in every layout. |
 | `stacks` | The stacks you last named on this display, handed back for the same reason. Absent when there are none. |
 | `replaced` | The windows that took another's place since the last run, as `[{"window": n, "was": n}]`. Absent when there are none. A native tab is a window of its own, so bringing another tab to the front, opening one, or closing the one in front puts a new window number where the old one was. Rename `was` to `window` in your state and the tab group keeps its place. `replaced(inp)` in `rules.py` returns the pairs as a dict, and the shipped layouts apply it. |
 
@@ -266,10 +269,17 @@ config.toml with `manage = false`. It is then left out of `windows` for
 every layout, with no edit to the layout. [CONFIGURATION.md](CONFIGURATION.md#rules)
 has the shape.
 
-`rules.py` handles the rest for you. `unmanaged_of(inp, state)` returns the
+`rules.py` handles the rest for you. Start with
+`inp, floats = set_floating_aside(inp)` and pass `unmanaged=floats` to
+`write_output`. Your layout then never sees a floating window, and an
+Option-drag floats a window or tiles it again. List `togglefloat` in your
+commands and `mimi action float_window` does the same.
+
+A layout that needs to know which windows float, as `bsp.py` does, calls
+`unmanaged_of(inp, state)` instead. It returns the
 windows in `state["floating"]` when the layout keeps that list. For a layout
-that keeps no such list it returns the `unmanaged` list mimi handed back,
-which is what the layout said last run. It never joins the two. mimi echoes
+that keeps no such list it returns the `unmanaged` list mimi handed over,
+so do not place those windows. It never joins the two. mimi echoes
 the last answer on every run, so a window taken off the floating list would
 otherwise stay unmanaged for good. `write_output(..., unmanaged=...)` prints
 the result.
@@ -544,11 +554,12 @@ pause mid-drag.
 
 `event.modifiers` names the modifier keys held during the drag, as `shift`,
 `control`, `option` and `command`, so a drag with a key held can mean
-something else. In `bsp.py` and `strip.py` an Option-drag floats the window where
-you dropped it, an Option-drag of a floating window tiles it again where you
-dropped it, and a Shift-drag stacks it onto the window or column it was
-dropped on instead of swapping or joining. `modifiers(inp)` in `rules.py` is
-the set of keys held. Both read an Option-drag the same way
+something else. In every shipped layout an Option-drag floats the window where
+you dropped it, and an Option-drag of a floating window tiles it again. In
+`bsp.py` and `strip.py` it goes where you dropped it, and a Shift-drag stacks a
+window onto the window or column it was dropped on instead of swapping or
+joining. `modifiers(inp)` in `rules.py` is
+the set of keys held. They read an Option-drag the same way
 whether mimi reports it as a move or a resize, since a window pulled out of
 a row changes size on the way. A plain drag of a floating window runs no
 layout. A

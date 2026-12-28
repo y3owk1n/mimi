@@ -185,14 +185,44 @@ def modifiers(inp):
     return set(inp.get("event", {}).get("modifiers", []))
 
 
+def floating(inp):
+    """The windows that float, by number, after this event. mimi remembers them
+    and hands them over in `unmanaged`, so a window stays floating when you
+    switch to another layout. The togglefloat command and an option-drag float a
+    window, or tile a floating one again."""
+    floats = set(inp.get("unmanaged", []))
+    event = inp["event"]
+    if command(inp, "togglefloat") is not None and inp["focused"] >= 0:
+        floats ^= {inp["windows"][inp["focused"]]["number"]}
+    if event["kind"] in ("window_move", "window_resize") and "option" in modifiers(inp):
+        floats ^= set(event.get("windows", []))
+    return floats
+
+
+def set_floating_aside(inp):
+    """The input without its floating windows, and their numbers to hand to
+    `write_output` as `unmanaged`. A layout that starts with this never sees a
+    floating window. `focused` is -1 while one has focus. An option-drag always
+    reads as a move, since a window pulled out of a row changes size too."""
+    floats = floating(inp)
+    focused = inp["windows"][inp["focused"]]["number"] if inp["focused"] >= 0 else None
+    windows = [w for w in inp["windows"] if w["number"] not in floats]
+    numbers = [w["number"] for w in windows]
+    at = numbers.index(focused) if focused in numbers else -1
+    event = inp["event"]
+    if event["kind"] == "window_resize" and "option" in modifiers(inp):
+        event = {**event, "kind": "window_move"}
+    return {**inp, "event": event, "windows": windows, "focused": at}, sorted(floats)
+
+
 def unmanaged_of(inp, state=None):
     """The windows mimi should leave alone. A layout that keeps its floats in
     `state["floating"]` gets that list. Any other layout gets the `unmanaged`
-    list mimi handed back, which is what it said last run. Never both. mimi
-    echoes the last answer on every run, so a window taken off the floating
-    list would stay unmanaged for good. Hand the result to `write_output` so
-    mimi's drag reading and its drop zone agree with the layout about which
-    windows are the layout's.
+    list mimi handed over, which is what the last run said, so it must not place
+    those windows. Never both. mimi echoes the last answer on every run, so a
+    window taken off the floating list would stay unmanaged for good. Hand the
+    result to `write_output` so mimi's drag reading and its drop zone agree with
+    the layout about which windows are the layout's.
 
     Without it mimi keeps watching a window the layout has stopped placing,
     because not placing a window is also what a temporary maximise does to
