@@ -1,0 +1,7 @@
+#!/bin/bash
+# Builds mimi, and copies the example layouts.
+set -euo pipefail
+cd "$(dirname "$0")"
+rm -rf build; mkdir build
+CGO_ENABLED=1 GOARCH=arm64 go build -o build/mimi ../../cmd/mimi
+cp -R ../../examples/tiling build/tiling

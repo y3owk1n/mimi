@@ -1,0 +1,9 @@
+#!/bin/bash
+# The daemon runs a hook when an app comes to the front, and when the space changes.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_mimi mimi.toml
+niwa app "$m" Calculator.app
+niwa run --wait 10 "$m" grep -qx Calculator /tmp/activated || fail "no hook for Calculator"
+action space 2
+niwa run --wait 10 "$m" grep -qx 2 /tmp/spaces || fail "no hook for space 2"

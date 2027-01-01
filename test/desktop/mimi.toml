@@ -1,0 +1,4 @@
+# The config of every check but tiling.
+[hooks]
+on_app_activate = ["echo $mimi_APP_NAME >> /tmp/activated"]
+on_space_changed = ["echo $mimi_SPACE_INDEX >> /tmp/spaces"]

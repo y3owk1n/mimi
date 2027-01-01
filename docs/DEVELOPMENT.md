@@ -102,3 +102,20 @@ just test-integration   # every test, the ones that drive the desktop too
 ```
 
 Stop your own daemon before the integration tier. A test that drives the desktop skips on a machine that cannot run it. [Testing patterns](testing/TESTING_PATTERNS.md) says what goes in which tier and how to write a test.
+
+### On a clean Mac
+
+The checks in `test/desktop` use mimi on a macOS desktop in a virtual machine. They leave your own windows, spaces, and daemon alone. [niwa](https://github.com/y3owk1n/niwa) resets the machine before each check. It needs a Mac with Apple silicon and macOS 27, and CI does not run it.
+
+```bash
+cd test/desktop && niwa check
+```
+
+The first run downloads macOS and builds the machine, which takes a while.
+
+| Check | What it does |
+| --- | --- |
+| `windows` | Puts a window in each half of the display, maximizes it, and runs `maximize_window` again |
+| `spaces` | Switches to a second space and back with `recent`, and moves a window there |
+| `hooks` | Brings an app to the front and switches the space. A hook must run for each |
+| `tiling` | Tiles three windows with `examples/tiling/columns.py`, then closes one |
