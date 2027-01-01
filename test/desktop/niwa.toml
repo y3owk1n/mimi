@@ -1,0 +1,8 @@
+# Uses mimi on a real macOS desktop, in a virtual machine that is reset before each check.
+# https://github.com/y3owk1n/niwa
+name = "mimi"
+build = "./build-mimi"
+files = ["build/mimi", "build/tiling", "mimi.toml", "tiling.toml"]
+prepare = "prepare"
+checks = "checks"
+machines = ["macos"]

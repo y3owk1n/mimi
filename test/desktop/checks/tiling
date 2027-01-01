@@ -1,0 +1,10 @@
+#!/bin/bash
+# The example layout puts windows side by side, and fills the gap when one closes.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_mimi tiling.toml
+open_windows 3
+# Three columns of 413 points in 1280, with gaps of 10.
+want windows '[.windows[].frame | [.x, .width]] | sort' '[[10,413],[433,413],[856,413]]'
+action close_window
+want windows '[.windows[].frame | [.x, .width]] | sort' '[[10,625],[645,625]]'

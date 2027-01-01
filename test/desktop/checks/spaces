@@ -1,0 +1,16 @@
+#!/bin/bash
+# mimi switches to a space, moves a window to it, and comes back.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_mimi mimi.toml
+want space '[.index, .count]' '[1,2]'
+action space 2
+want space .index 2
+action space recent
+want space .index 1
+open_windows 1
+action move_window_to_space 2
+want spaces '[.spaces[].windows | length]' '[0,1]'
+want space .index 1
+action space next
+want window .app '"TextEdit"'

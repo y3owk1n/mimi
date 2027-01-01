@@ -1,0 +1,4 @@
+[tiling]
+enabled = true
+layout = "/opt/mimi/tiling/columns.py"
+gap = 10

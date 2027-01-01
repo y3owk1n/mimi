@@ -1,0 +1,15 @@
+#!/bin/bash
+# A window takes a half of the screen, fills it, and goes back to its first place.
+set -euo pipefail
+m=$1; . ./lib.sh
+start_mimi mimi.toml
+open_windows 1
+before=$(query window '[.frame.x, .frame.width]')
+action resize_window left-half --no-margin
+want window '[.frame.x, .frame.width]' '[0,640]'
+action resize_window right-half --no-margin
+want window '[.frame.x, .frame.width]' '[640,640]'
+action maximize_window
+want window '.frame.width > 1200' true
+action maximize_window
+want window '[.frame.x, .frame.width]' "$before"
