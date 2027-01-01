@@ -5,17 +5,17 @@ set -euo pipefail
 m=$1; . ./lib.sh
 python=https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18%2B20261215-aarch64-apple-darwin-install_only_stripped.tar.gz
 sum=d48c41b0e03bb060c3a87e18b00e4b1947671fb0286fa6c9066e1637f40c82c8
-niwa run "$m" sh -euc "curl -fsSL -o /tmp/python.tar.gz '$python'
-  echo '$sum  /tmp/python.tar.gz' | shasum -a 256 -c - > /dev/null
-  sudo tar -xzf /tmp/python.tar.gz -C /usr/local; rm /tmp/python.tar.gz
-  sudo ln -sf /usr/local/python/bin/python3 /usr/local/bin/python3
-  python3 -c 'import json'"
+niwa run "$m" sh -euc "curl -fsSL --retry 5 --retry-all-errors -o /tmp/python.tar.gz '$python'
+	echo '$sum  /tmp/python.tar.gz' | shasum -a 256 -c - > /dev/null
+	sudo tar -xzf /tmp/python.tar.gz -C /usr/local; rm /tmp/python.tar.gz
+	sudo ln -sf /usr/local/python/bin/python3 /usr/local/bin/python3
+	python3 -c 'import json'"
 niwa run "$m" niwa-allow "$mimi"
 # Mission Control has the only button for a new space.
 niwa run "$m" open -a "Mission Control"
 niwa run --wait 10 "$m" osascript -l JavaScript -e '
-  const bar = Application("System Events").processes.byName("WindowManager").groups[0].groups.byName("Spaces Bar")
-  bar.buttons.whose({description: "Add Desktop"})[0].click()' > /dev/null
+	const bar = Application("System Events").processes.byName("WindowManager").groups[0].groups.byName("Spaces Bar")
+	bar.buttons.whose({description: "Add Desktop"})[0].click()' > /dev/null
 niwa run "$m" open -a "Mission Control"; sleep 1 # closes it
 spaces=$(query spaces '.spaces | length')
 [ "$spaces" = 2 ] || fail "want 2 spaces, got $spaces"
