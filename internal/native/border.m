@@ -10,6 +10,7 @@
 extern int SLSMainConnectionID(void);
 extern CGError SLSGetWindowBounds(int cid, uint32_t wid, CGRect *bounds);
 extern int SLSSpaceGetType(int cid, uint64_t sid);
+extern CFArrayRef SLSCopyAssociatedWindows(int cid, uint32_t wid);
 
 // A border is a window the window server makes for the daemon directly,
 // not an AppKit window. A click on an application window does not raise it
@@ -44,6 +45,7 @@ enum {
 	kMimiWindowServerMoved = 806,
 	kMimiWindowServerResized = 807,
 	kMimiWindowServerReordered = 808,
+	kMimiWindowServerHidden = 816,
 	kMimiWindowServerAdded = 1325,
 	kMimiWindowServerRemoved = 1326,
 };
@@ -132,6 +134,8 @@ enum { kMimiEdgeTop, kMimiEdgeBottom, kMimiEdgeLeft, kMimiEdgeRight, kMimiEdgeCo
 // colour, drawn with paintedRadius.
 @property(nonatomic) BOOL painted;
 @property(nonatomic) double paintedRadius;
+// cut is the CGPath of the sheets left out of the ring, or nil.
+@property(nonatomic) id cut;
 // space is the space the border was shown on.
 @property(nonatomic) uint64_t space;
 // stretched is whether the border is one window the size of its display,
@@ -482,6 +486,48 @@ static void mimiClearRing(CGContextRef context, CGRect box, double thick) {
 	CGContextClearRect(context, CGRectMake(CGRectGetMaxX(box) - thick, box.origin.y, thick, box.size.height));
 }
 
+// The sheets attached to window number. The window server keeps a window and
+// its sheets together in the stack, so a border over the window is over its
+// sheets too. It reports no corner radius for a popover or a plain attached
+// window, which can be clear and as large as the window, so mimiSheets leaves
+// those out. Before macOS 26 it reports no radius at all, and mimiSheets finds
+// no sheet.
+static NSArray<NSNumber *> *mimiSheets(uint32_t number) {
+	NSMutableArray<NSNumber *> *sheets = [NSMutableArray array];
+	NSArray<NSNumber *> *attached = CFBridgingRelease(SLSCopyAssociatedWindows(SLSMainConnectionID(), number));
+	for (NSNumber *other in attached) {
+		if (other.unsignedIntValue != number && MimiWindowRadius(other.unsignedIntValue) > 0)
+			[sheets addObject:other];
+	}
+	return sheets;
+}
+
+// The outline of the sheets of window number, which is at bounds, for an inside
+// border to leave out. It has its origin at the window's bottom-left corner, y
+// up, as the ring does. Returns nil when there is no sheet.
+static id mimiSheetCut(uint32_t number, CGRect bounds) {
+	if (!gStyle.inside)
+		return nil;
+	CGMutablePathRef cut = NULL;
+	for (NSNumber *sheet in mimiSheets(number)) {
+		CGRect frame;
+		if (SLSGetWindowBounds(SLSMainConnectionID(), sheet.unsignedIntValue, &frame) != kCGErrorSuccess ||
+		    CGRectIsEmpty(frame))
+			continue;
+		CGRect at = CGRectMake(
+		    frame.origin.x - bounds.origin.x, CGRectGetMaxY(bounds) - CGRectGetMaxY(frame), frame.size.width,
+		    frame.size.height);
+		double radius = fmin(MimiWindowRadius(sheet.unsignedIntValue), fmin(frame.size.width, frame.size.height) / 2);
+		if (!cut)
+			cut = CGPathCreateMutable();
+		CGPathAddRoundedRect(cut, NULL, at, radius, radius);
+	}
+	return CFBridgingRelease(cut);
+}
+
+// Whether border has to be drawn again to leave out cut.
+static BOOL mimiCutChanged(MimiBorder *border, id cut) { return cut != border.cut && ![cut isEqual:border.cut]; }
+
 // Draw the part of ring that falls in own into edge, a window at frame.
 // ring has its origin at outer's bottom-left corner, and the context's is
 // the window's bottom-left corner, y up. Each strip draws only its own part,
@@ -491,10 +537,11 @@ static void mimiClearRing(CGContextRef context, CGRect box, double thick) {
 // allocator keeps those pages after CoreGraphics frees the buffer. When was
 // is null, the whole window is cleared first. Otherwise only the ring last
 // drawn at was is cleared, since a stretched edge is the size of the
-// display. was is measured from the window's top-left corner, y down.
+// display. was is measured from the window's top-left corner, y down. cut is
+// cleared from the ring, unless it is null.
 static void mimiDrawEdge(
-    MimiEdge *edge, CGPathRef ring, CGRect outer, CGRect frame, CGRect own, const CGRect *strips, CGColorRef color,
-    CGRect was, double thick) {
+    MimiEdge *edge, CGPathRef ring, CGPathRef cut, CGRect outer, CGRect frame, CGRect own, const CGRect *strips,
+    CGColorRef color, CGRect was, double thick) {
 	CGContextRef context = edge->context;
 	if (CGRectIsNull(was))
 		CGContextClearRect(context, CGRectMake(0, 0, frame.size.width, frame.size.height));
@@ -515,6 +562,11 @@ static void mimiDrawEdge(
 		CGContextTranslateCTM(context, outer.origin.x - frame.origin.x, CGRectGetMaxY(frame) - CGRectGetMaxY(outer));
 		CGContextAddPath(context, ring);
 		CGContextEOFillPath(context);
+		if (cut) {
+			CGContextSetBlendMode(context, kCGBlendModeClear);
+			CGContextAddPath(context, cut);
+			CGContextFillPath(context);
+		}
 		CGContextRestoreGState(context);
 	}
 	CGContextFlush(context);
@@ -524,6 +576,8 @@ static void mimiDrawEdge(
 // is bounds grown by the width outside or bounds inside, with its middle
 // cut out, both with rounded corners, split across the edges.
 static const int64_t kMimiSwapOverlap = 2 * NSEC_PER_SEC / 60;
+
+static void mimiFollowBordered(void);
 
 static void mimiDrawBorder(MimiBorder *border, CGRect bounds, BOOL active) {
 	int cid = SLSMainConnectionID();
@@ -539,6 +593,8 @@ static void mimiDrawBorder(MimiBorder *border, CGRect bounds, BOOL active) {
 	double scale = mimiScaleUnder(outer);
 	CGPathRef ring = MimiBorderRingPath(bounds.size, gStyle.width, radius, gStyle.inside);
 	CGColorRef color = MimiCreateLineColor(active ? gStyle.active : gStyle.inactive);
+	id cut = mimiSheetCut(border.target, bounds);
+	BOOL recut = mimiCutChanged(border, cut);
 
 	// An edge whose size changes gets a new window, drawn and put in place
 	// before the old one goes. A window reshaped in place shows its last
@@ -561,9 +617,11 @@ static void mimiDrawBorder(MimiBorder *border, CGRect bounds, BOOL active) {
 		}
 		CGPoint origin = frames[i].origin;
 		CGRect at = CGRectOffset(outer, -origin.x, -origin.y);
-		if (edge->number && (repaint || old[i].number || !CGRectEqualToRect(at, edge->ring))) {
+		if (edge->number && (repaint || recut || old[i].number || !CGRectEqualToRect(at, edge->ring))) {
 			CGRect was = repaint || old[i].number || !border.stretched ? CGRectNull : edge->ring;
-			mimiDrawEdge(edge, ring, outer, frames[i], own[i], strips, color, was, gStyle.width + radius + 1);
+			mimiDrawEdge(
+			    edge, ring, (__bridge CGPathRef)cut, outer, frames[i], own[i], strips, color, was,
+			    gStyle.width + radius + 1);
 			SLSFlushWindowContentRegion(cid, edge->number, NULL);
 		}
 		if (edge->number && !CGPointEqualToPoint(origin, edge->frame.origin))
@@ -590,6 +648,9 @@ static void mimiDrawBorder(MimiBorder *border, CGRect bounds, BOOL active) {
 	border.active = active;
 	border.painted = YES;
 	border.paintedRadius = radius;
+	border.cut = cut;
+	if (recut)
+		mimiFollowBordered();
 }
 
 static void mimiCloseAll(void) {
@@ -664,17 +725,29 @@ static void mimiReorder(uint32_t number) {
 		mimiOrderBeside(border, number);
 }
 
+// Draw a border again when a sheet of its window opened, closed, moved or
+// changed size.
+static void mimiCheckSheets(void) {
+	if (!gEnabled || gHidden || !gStyle.inside)
+		return;
+	for (MimiBorder *border in gBorders.allValues) {
+		mimiFollow(border.target);
+		if (mimiCutChanged(border, mimiSheetCut(border.target, border.targetBounds)))
+			mimiDrawBorder(border, border.targetBounds, border.active);
+	}
+}
+
 static void mimiSyncOnMain(BOOL refocus);
 
 // Take the borders down while Mission Control is up and bring them back
-// after. Mission Control's windows come and go in a burst, which runs one
-// check. WindowManager keeps its window over each display up through the
-// closing animation, so while the borders are down the check runs again
-// every 200 ms.
+// after. While they are up, look for sheets that opened or closed. Mission
+// Control's windows come and go in a burst, which runs one check.
+// WindowManager keeps its window over each display up through the closing
+// animation, so while the borders are down the check runs again every 200 ms.
 static atomic_int gCheckQueued;
 static const int64_t kMimiMissionControlRecheck = 200 * NSEC_PER_MSEC;
 
-static void mimiCheckMissionControl(void) {
+static void mimiCheckWindows(void) {
 	if (atomic_exchange(&gCheckQueued, 1))
 		return;
 	dispatch_async(dispatch_get_main_queue(), ^{
@@ -694,14 +767,21 @@ static void mimiCheckMissionControl(void) {
 		}
 		if (gHidden) {
 			dispatch_after(dispatch_time(DISPATCH_TIME_NOW, kMimiMissionControlRecheck), dispatch_get_main_queue(), ^{
-				mimiCheckMissionControl();
+				mimiCheckWindows();
 			});
 		}
+		mimiCheckSheets();
 	});
 }
 
 static void mimiApply(uint32_t event, uint32_t number) {
-	if (event == kMimiWindowServerReordered)
+	// Ordering a hidden border puts it back on the screen. The sync after Mission
+	// Control draws what changed.
+	if (gHidden)
+		return;
+	if (!gBorders[@(number)])
+		mimiCheckSheets();
+	else if (event == kMimiWindowServerReordered)
 		mimiReorder(number);
 	else
 		mimiFollow(number);
@@ -713,7 +793,7 @@ static void mimiWindowServerEvent(uint32_t event, void *data, size_t length, voi
 	if (!data || length < sizeof(uint32_t))
 		return;
 	if (event == kMimiWindowServerAdded || event == kMimiWindowServerRemoved) {
-		mimiCheckMissionControl();
+		mimiCheckWindows();
 		return;
 	}
 	uint32_t number;
@@ -727,15 +807,16 @@ static void mimiWindowServerEvent(uint32_t event, void *data, size_t length, voi
 	});
 }
 
-// Ask the window server for the events of every bordered window. It keeps
-// the last list given, so the whole list goes each time it changes.
+// Ask the window server for the events of every bordered window and its
+// sheets. It keeps the last list given, so the whole list goes each time it
+// changes.
 static void mimiFollowBordered(void) {
 	int cid = SLSMainConnectionID();
 	if (!gFollowing) {
 		gFollowing = YES;
 		const uint32_t followed[] = {
-		    kMimiWindowServerMoved, kMimiWindowServerResized, kMimiWindowServerReordered,
-		    kMimiWindowServerAdded, kMimiWindowServerRemoved,
+		    kMimiWindowServerMoved,  kMimiWindowServerResized, kMimiWindowServerReordered,
+		    kMimiWindowServerHidden, kMimiWindowServerAdded,   kMimiWindowServerRemoved,
 		};
 		for (size_t i = 0; i < sizeof(followed) / sizeof(followed[0]); i++) {
 			CGError registered = SLSRegisterConnectionNotifyProc(cid, mimiWindowServerEvent, followed[i], NULL);
@@ -746,7 +827,11 @@ static void mimiFollowBordered(void) {
 					  @"cg_error" : @(registered)});
 		}
 	}
-	NSArray<NSNumber *> *keys = gBorders.allKeys;
+	NSMutableArray<NSNumber *> *keys = [gBorders.allKeys mutableCopy];
+	if (gStyle.inside) {
+		for (NSNumber *key in gBorders)
+			[keys addObjectsFromArray:mimiSheets(key.unsignedIntValue)];
+	}
 	uint32_t *numbers = calloc(keys.count + 1, sizeof(uint32_t));
 	int count = 0;
 	for (NSNumber *key in keys) {
@@ -908,6 +993,9 @@ static void mimiSyncOnMain(BOOL refocus) {
 
 	if (made || dropped || moved)
 		mimiFollowBordered();
+	// A sheet may have opened or closed while the borders were down.
+	if (reshow)
+		mimiCheckSheets();
 }
 
 #pragma mark - C Interface
