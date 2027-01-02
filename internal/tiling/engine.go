@@ -928,14 +928,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		before = append(before, out.Before...)
 		after = append(after, out.After...)
 
-		for _, win := range input.Windows {
-			delete(e.narrowed, win.Number)
-		}
-
-		if out.narrowed.number != 0 {
-			e.narrowed[out.narrowed.number] = out.narrowed
-		}
-
+		e.keepNarrowedLocked(out)
 		e.keepVisitLocked(input)
 		e.keepUnmanaged(input, out)
 		e.keepStacks(input, out.Frames, out.Stacks)

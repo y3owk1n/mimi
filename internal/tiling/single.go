@@ -64,6 +64,19 @@ func (e *Engine) limitSingleLocked(input Input, out Output) narrowing {
 // side is the room the limit left on each side of the window.
 func (n narrowing) side() float64 { return (n.from - n.to) / 2 } //nolint:mnd // two sides
 
+// keepNarrowedLocked records what the limit changed in the frames of out. A
+// window with no frame did not move, so its record stays. The caller holds the
+// lock.
+func (e *Engine) keepNarrowedLocked(out Output) {
+	for _, frame := range out.Frames {
+		delete(e.narrowed, frame.Number)
+	}
+
+	if out.narrowed.number != 0 {
+		e.narrowed[out.narrowed.number] = out.narrowed
+	}
+}
+
 // giveBackWidth gives a window the width limit narrowed the width its layout
 // gave it, in the inputs, as giveBackTaken does for the height of a tab bar. A
 // window the user made wider or narrower since keeps its own. The caller holds

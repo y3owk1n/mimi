@@ -77,7 +77,8 @@ func TestEngine_Pass_LimitsTheWidthOfASingleWindow(t *testing.T) {
 
 // TestEngine_Pass_GivesTheLayoutItsOwnWidthBack pins that the layout reads the
 // width it gave a narrowed window, so a drag of the bottom edge is not taken for
-// one of a side. A width the user dragged stays.
+// one of a side. A width the user dragged stays. A pass with no frame changes
+// nothing.
 func TestEngine_Pass_GivesTheLayoutItsOwnWidthBack(t *testing.T) {
 	t.Parallel()
 
@@ -88,16 +89,18 @@ func TestEngine_Pass_GivesTheLayoutItsOwnWidthBack(t *testing.T) {
 	}}
 
 	cfg := enabled(
-		`jq -c '{frames: [{number: 1, frame: {x: 10, y: 20, width: 1000, height: 500}}]}'`,
+		`jq -c 'if .event.kind == "window_focus" then {} else {frames: [{number: 1, frame: {x: 10, y: 20, width: 1000, height: 500}}]} end'`,
 	)
 	cfg.SingleMaxWidth = 600
 
 	engine := tiling.New(desktop, nil, nil)
 	engine.Update(cfg, shell)
 
-	err := engine.Pass(ctx, tiling.Event{Kind: created})
-	if err != nil {
-		t.Fatalf("Pass() error = %v", err)
+	for _, kind := range []string{created, "window_focus"} {
+		err := engine.Pass(ctx, tiling.Event{Kind: kind})
+		if err != nil {
+			t.Fatalf("Pass() error = %v", err)
+		}
 	}
 
 	// The engine reads the windows back after a pass.
