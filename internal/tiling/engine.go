@@ -928,7 +928,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		before = append(before, out.Before...)
 		after = append(after, out.After...)
 
-		e.keepNarrowedLocked(out)
+		e.keepNarrowedLocked(input, out)
 		e.keepVisitLocked(input)
 		e.keepUnmanaged(input, out)
 		e.keepStacks(input, out.Frames, out.Stacks)

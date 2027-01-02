@@ -9,6 +9,9 @@ import (
 	"github.com/y3owk1n/mimi/internal/tiling"
 )
 
+// focusedKind is the event some layouts here answer with no frame.
+const focusedKind = "window_focus"
+
 // TestEngine_Pass_LimitsTheWidthOfASingleWindow pins that single_max_width
 // narrows a window the layout tiles alone, in the middle of its frame, and no
 // other window.
@@ -97,7 +100,7 @@ func TestEngine_Pass_GivesTheLayoutItsOwnWidthBack(t *testing.T) {
 	engine := tiling.New(desktop, nil, nil)
 	engine.Update(cfg, shell)
 
-	for _, kind := range []string{created, "window_focus"} {
+	for _, kind := range []string{created, focusedKind} {
 		err := engine.Pass(ctx, tiling.Event{Kind: kind})
 		if err != nil {
 			t.Fatalf("Pass() error = %v", err)
@@ -212,5 +215,64 @@ func TestEngine_Pass_GivesTheWidthBackToAWindowThatRoundsIt(t *testing.T) {
 	want := action.Frame{X: 10, Y: 20, Width: 1000, Height: 400}
 	if got := inputs[0].Windows[0].Frame; got != want {
 		t.Errorf("frame = %+v, want %+v", got, want)
+	}
+}
+
+// TestEngine_Pass_KeepsTheWidthTheUserGaveANarrowedWindow pins that the layout
+// reads the width the user gave a narrowed window, also after a pass that placed
+// nothing, and the width of a window that floats.
+func TestEngine_Pass_KeepsTheWidthTheUserGaveANarrowedWindow(t *testing.T) {
+	t.Parallel()
+
+	resized := action.Frame{X: 210, Y: 20, Width: 700, Height: 500}
+	narrowed := action.Frame{X: 210, Y: 20, Width: 600, Height: 500}
+
+	for name, test := range map[string]struct {
+		answer string
+		now    action.Frame
+	}{
+		"a pass that only focuses": {answer: `{focus: 1}`, now: resized},
+		"floating and resized":     {answer: `{unmanaged: [1]}`, now: resized},
+		"floating at the limit":    {answer: `{unmanaged: [1]}`, now: narrowed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			ctx := context.Background()
+			desktop := newDesktop()
+			desktop.windows = action.WindowsInfo{Windows: []action.WindowEntry{
+				{Number: 1, PID: 10, App: "A", Frame: action.Frame{Width: 500, Height: 500}},
+			}}
+
+			cfg := enabled(
+				`jq -c 'if .event.kind == "window_focus" then ` + test.answer +
+					` else {frames: [{number: 1, frame: {x: 10, y: 20, width: 1000, height: 500}}]} end'`,
+			)
+			cfg.SingleMaxWidth = 600
+
+			engine := tiling.New(desktop, nil, nil)
+			engine.Update(cfg, shell)
+
+			for _, kind := range []string{created, focusedKind} {
+				err := engine.Pass(ctx, tiling.Event{Kind: kind})
+				if err != nil {
+					t.Fatalf("Pass() error = %v", err)
+				}
+
+				// The engine reads the windows back after a pass.
+				engine.Wait()
+
+				desktop.windows.Windows[0].Frame = test.now
+			}
+
+			inputs, _, err := engine.Preview(ctx, tiling.Event{Kind: tiling.EventPreview})
+			if err != nil {
+				t.Fatalf("Preview() error = %v", err)
+			}
+
+			if got := inputs[0].Windows[0].Frame; got != test.now {
+				t.Errorf("frame = %+v, want %+v", got, test.now)
+			}
+		})
 	}
 }

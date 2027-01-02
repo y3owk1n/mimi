@@ -134,6 +134,7 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 		}
 
 		e.rememberFrames(windows, false)
+		e.keepLandedWidthsLocked()
 		suspect := e.refusedLocked(windows)
 		shrunk := e.shrunkLocked(windows)
 		animated := e.animation != nil
@@ -197,6 +198,7 @@ func (e *Engine) rememberLater(appliedAt time.Time) {
 		held := e.mouseDown != nil && e.mouseDown()
 		if e.appliedAt.Equal(appliedAt) && !held {
 			e.rememberFrames(windows, true)
+			e.keepLandedWidthsLocked()
 		}
 	})
 }
