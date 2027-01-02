@@ -80,7 +80,8 @@ func (e *Engine) adoptLocked(input Input, inFront map[uint32]uint64) {
 		}
 	}
 
-	if chosen, ok := e.chosen[before]; ok {
+	// A layout the user set for this space stays, the configured one included.
+	if chosen, ok := e.chosen[before]; ok && !e.picked[input.spaceID] {
 		e.chosen[input.spaceID] = chosen
 	}
 

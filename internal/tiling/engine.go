@@ -235,6 +235,8 @@ type Engine struct {
 	// window server's identifier for the space.
 	configLayouts atomic.Pointer[config.TilingConfig]
 	chosen        map[uint64]string
+	// picked is each space whose layout the user set, also to default.
+	picked map[uint64]bool
 	// chosenFor is the layoutSignature of the config chosen was made under.
 	chosenFor string
 	// savePath is the file the engine saves to, or "", session the login it
@@ -272,6 +274,7 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 		taken:       map[uint32]float64{},
 		writtenAt:   map[string]uint64{},
 		visits:      map[string]visit{},
+		picked:      map[uint64]bool{},
 		pending:     map[string]bool{},
 		applied:     map[uint32]action.Frame{},
 		requested:   map[uint32]action.Frame{},

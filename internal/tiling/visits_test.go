@@ -2,6 +2,7 @@ package tiling_test
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -227,12 +228,22 @@ func TestEngine_Reset_LastsThroughAReconnect(t *testing.T) {
 }
 
 // TestEngine_ChooseLayout_WinsOverTheLayoutBeforeAReconnect pins that a layout
-// chosen right after a display connects again is the one that runs.
+// chosen right after a display connects again is the one that runs, also when
+// macOS moves the windows back after that.
 func TestEngine_ChooseLayout_WinsOverTheLayoutBeforeAReconnect(t *testing.T) {
 	t.Parallel()
 
-	for name, want := range map[string]float64{boxesLayout: 200, action.LayoutDefault: 300} {
-		t.Run(name, func(t *testing.T) {
+	for _, test := range []struct {
+		name  string
+		empty bool
+		want  float64
+	}{
+		{name: boxesLayout, want: 200},
+		{name: action.LayoutDefault, want: 300},
+		{name: boxesLayout, empty: true, want: 200},
+		{name: action.LayoutDefault, empty: true, want: 300},
+	} {
+		t.Run(fmt.Sprintf("%s, empty %t", test.name, test.empty), func(t *testing.T) {
 			t.Parallel()
 
 			ctx := context.Background()
@@ -249,18 +260,34 @@ func TestEngine_ChooseLayout_WinsOverTheLayoutBeforeAReconnect(t *testing.T) {
 				t.Fatalf("ChooseLayout(%s) error = %v", wideLayout, err)
 			}
 
+			// The engine reads the windows back after a pass.
+			engine.Wait()
+
 			desktop.displays[0].ID = 8
 			desktop.spaceIDs = map[uint32]uint64{8: 6000}
 			desktop.allSpaces = []uint64{1, 6000}
 
-			_, err = engine.ChooseLayout(ctx, name)
+			if test.empty {
+				desktop.windows = windowsNumbered()
+			}
+
+			_, err = engine.ChooseLayout(ctx, test.name)
 			if err != nil {
-				t.Fatalf("ChooseLayout(%s) error = %v", name, err)
+				t.Fatalf("ChooseLayout(%s) error = %v", test.name, err)
+			}
+
+			engine.Wait()
+
+			desktop.windows = windowsNumbered(1)
+
+			err = engine.Pass(ctx, tiling.Event{Kind: created})
+			if err != nil {
+				t.Fatalf("Pass() error = %v", err)
 			}
 
 			got := desktop.applied[len(desktop.applied)-1][0].Frame.Width
-			if got != want {
-				t.Fatalf("width = %v, want %v", got, want)
+			if got != test.want {
+				t.Fatalf("width = %v, want %v", got, test.want)
 			}
 		})
 	}

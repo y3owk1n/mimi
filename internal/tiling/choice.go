@@ -116,6 +116,7 @@ func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error)
 		return Choices{}, err
 	}
 
+	e.picked[front.spaceID] = true
 	e.saveLocked()
 
 	if e.layoutAtLocked(front) == before {
