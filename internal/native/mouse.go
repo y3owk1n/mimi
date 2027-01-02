@@ -60,12 +60,12 @@ func goMouseMoved(x, y C.double) {
 	}
 }
 
-// WindowAtPoint is the window under the point, by owner and number: the
-// frontmost layer 0 window of a regular application whose frame holds
-// the point. It reads the window server only. When a menu, a popover, a
-// floating panel or a system prompt is in front at that point, it returns
-// nothing, so the pointer resting there does not focus the window beneath.
-func WindowAtPoint(point Point) (int, uint32, bool) {
+// WindowAtPoint is the window under the point, the frontmost layer 0 window of
+// a regular application whose frame holds the point. It reads the window server
+// only. When a menu, a popover, a floating panel or a system prompt is in front
+// at that point, it returns nothing, so the pointer resting there does not focus
+// the window beneath.
+func WindowAtPoint(point Point) (ListedWindow, bool) {
 	return WindowAmong(WindowList(true), point, os.Getpid(), isStackbar)
 }
 
@@ -84,7 +84,7 @@ func WindowAmong(
 	point Point,
 	self int,
 	solid func(number uint32) bool,
-) (int, uint32, bool) {
+) (ListedWindow, bool) {
 	for _, win := range windows {
 		own := win.PID == self
 		if (own && !solid(win.Number) && win.Layer != popUpMenuLayer) ||
@@ -99,13 +99,13 @@ func WindowAmong(
 		}
 
 		if own || win.Layer != 0 || !win.Regular {
-			return 0, 0, false
+			return ListedWindow{}, false
 		}
 
-		return win.PID, win.Number, true
+		return win, true
 	}
 
-	return 0, 0, false
+	return ListedWindow{}, false
 }
 
 // FrontWindowNumber is the number of the window in front, or 0 when there

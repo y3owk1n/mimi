@@ -15,8 +15,8 @@ import (
 // Desktop is what the engine reads and drives: where a point lands, which
 // window is in front, whether a button is held, and how to focus a window.
 type Desktop struct {
-	WindowAt   func(native.Point) (int, uint32, bool)
-	Frontmost  func() uint32
+	WindowAt   func(native.Point) (native.ListedWindow, bool)
+	Frontmost  func() (native.ListedWindow, bool)
 	ButtonDown func() bool
 	Focus      func(number uint32) error
 	Start      func() bool
@@ -27,7 +27,7 @@ type Desktop struct {
 func NativeDesktop() Desktop {
 	return Desktop{
 		WindowAt:   native.WindowAtPoint,
-		Frontmost:  native.FrontWindowNumber,
+		Frontmost:  native.FrontWindow,
 		ButtonDown: native.LeftMouseButtonDown,
 		Focus:      action.FocusWindowNumber,
 		Start:      native.StartMouseMonitor,
@@ -124,31 +124,53 @@ func (e *Engine) settle(point native.Point) {
 		return
 	}
 
-	_, number, found := e.desktop.WindowAt(point)
+	window, found := e.desktop.WindowAt(point)
 	if !found {
 		return
 	}
 
 	e.mu.Lock()
-	crossed := number != e.last
-	e.last = number
+	crossed := window.Number != e.last
+	e.last = window.Number
 	e.mu.Unlock()
 
-	if !crossed || number == e.desktop.Frontmost() {
+	if !crossed || e.keepsFocus(window) {
 		return
 	}
 
 	// The focus waits behind any running action. An action that switches
 	// spaces can put another window under the pointer before the focus runs.
-	// Focusing the old window would then switch back to its space.
+	// Focusing the old window would then switch back to its space. An action can
+	// also focus a small window that the one under the pointer would hide.
 	err := e.serialize(func() error {
-		if _, under, found := e.desktop.WindowAt(point); !found || under != number {
+		under, found := e.desktop.WindowAt(point)
+		if !found || under.Number != window.Number || e.keepsFocus(under) {
 			return nil
 		}
 
-		return e.desktop.Focus(number)
+		return e.desktop.Focus(window.Number)
 	})
 	if err != nil {
-		e.logger.Debugw("focus failed", "window", number, "err", err)
+		e.logger.Debugw("focus failed", "window", window.Number, "err", err)
 	}
+}
+
+// keepsFocus reports whether the focus stays where it is while the pointer is
+// over window. It does when window already has the focus, and when raising window
+// would hide the one that has the focus.
+func (e *Engine) keepsFocus(window native.ListedWindow) bool {
+	front, found := e.desktop.Frontmost()
+
+	return found && (front.Number == window.Number || hides(window, front))
+}
+
+// hides reports whether raising window would hide all of front. That is so when
+// front is a normal window and all of it is inside window. A window on top stays
+// in front.
+func hides(window, front native.ListedWindow) bool {
+	outer, inner := window.Frame, front.Frame
+
+	return front.Layer == 0 &&
+		inner.X >= outer.X && inner.Y >= outer.Y &&
+		inner.X+inner.W <= outer.X+outer.W && inner.Y+inner.H <= outer.Y+outer.H
 }

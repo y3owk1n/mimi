@@ -345,6 +345,8 @@ focus_follows_mouse = true
 
 The pointer has to rest for 40 ms, so crossing a window does not focus it. The desktop, menus, popovers, and tab bars change nothing, and nothing changes while a mouse button is down.
 
+A focused window keeps the focus when all of it is inside the window under the pointer, because the larger window would hide it. Click the larger window to focus it.
+
 ---
 
 ## Hooks

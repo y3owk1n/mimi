@@ -56,9 +56,9 @@ func TestWindowAmong(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
-			_, got, found := native.WindowAmong(windows, test.point, self, isBar)
-			if got != test.want || found != test.found {
-				t.Fatalf("got %d, %t; want %d, %t", got, found, test.want, test.found)
+			got, found := native.WindowAmong(windows, test.point, self, isBar)
+			if got.Number != test.want || found != test.found {
+				t.Fatalf("got %d, %t; want %d, %t", got.Number, found, test.want, test.found)
 			}
 		})
 	}
