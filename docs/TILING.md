@@ -238,6 +238,19 @@ A `padding` command applies to the space in front on each display.
 
 ---
 
+## One window on a wide display
+
+A window that is alone fills the whole display. To keep it narrower and in the middle, set a limit in points:
+
+```toml
+[tiling]
+single_max_width = 1600
+```
+
+The limit ends when a second window opens beside it. A floating window does not count.
+
+---
+
 ## More than one display
 
 mimi tiles each display by itself. A window you move to another display leaves the layout of the first and joins the one there. Each layout keeps its state for each display and space, so a switch of space on one display changes nothing on the other.

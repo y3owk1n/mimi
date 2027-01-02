@@ -28,25 +28,31 @@ const tabSlack = 32.0
 // whatever it was.
 //
 // A layout can repeat the list it was handed and still place every window. When
-// the list comes from another layout, the windows it places are its own. The
-// caller holds the lock.
+// the list comes from another layout, the windows it places are its own, as
+// leftAloneLocked says. The caller holds the lock.
 func (e *Engine) keepUnmanaged(input Input, out Output) {
 	for _, win := range input.Windows {
 		delete(e.unmanaged, win.Number)
 	}
 
-	for _, number := range out.Unmanaged {
+	for _, number := range e.leftAloneLocked(input, out) {
 		e.unmanaged[number] = true
 	}
+}
 
+// leftAloneLocked is the windows out leaves alone, less the ones it only repeats
+// from another layout's list and places. The caller holds the lock.
+func (e *Engine) leftAloneLocked(input Input, out Output) []uint32 {
 	layout := e.layoutOfLocked(input)
 
-	for _, frame := range out.Frames {
-		before, _, _ := e.asks.layoutOf(frame.Number)
-		if before != layout && slices.Contains(input.Unmanaged, frame.Number) {
-			delete(e.unmanaged, frame.Number)
-		}
-	}
+	return slices.DeleteFunc(slices.Clone(out.Unmanaged), func(number uint32) bool {
+		before, _, _ := e.asks.layoutOf(number)
+
+		return before != layout && slices.Contains(input.Unmanaged, number) &&
+			slices.ContainsFunc(out.Frames, func(frame action.WindowFrame) bool {
+				return frame.Number == number
+			})
+	})
 }
 
 // newWindowWait is how long a window_created pass waits for the window
@@ -290,6 +296,11 @@ func (e *Engine) renameLocked(was, now uint32) {
 	if height, ok := e.taken[was]; ok {
 		delete(e.taken, was)
 		e.taken[now] = height
+	}
+
+	if narrowed, ok := e.narrowed[was]; ok {
+		delete(e.narrowed, was)
+		e.narrowed[now] = narrowed
 	}
 
 	for _, stacks := range e.stacks {

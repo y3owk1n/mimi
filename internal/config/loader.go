@@ -358,6 +358,10 @@ func validate(cfg *Config) error {
 		errs = append(errs, "tiling.gap must be >= 0")
 	}
 
+	if cfg.Tiling.SingleMaxWidth < 0 {
+		errs = append(errs, "tiling.single_max_width must be >= 0")
+	}
+
 	if cfg.Tiling.TimeoutSecs < 1 {
 		errs = append(errs, "tiling.timeout_secs must be >= 1")
 	}

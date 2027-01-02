@@ -149,6 +149,8 @@ type Engine struct {
 	// drawing, by number. Like unmanaged, it keeps an entry for a window that
 	// has closed.
 	taken map[uint32]float64
+	// narrowed is each window tiling.single_max_width made narrower.
+	narrowed map[uint32]narrowing
 	// held is the tab being dragged outside every bar, or nil.
 	held atomic.Pointer[heldTab]
 	// seen is every window the last pass laid out, by number, nil before the
@@ -272,6 +274,7 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 		visible:     map[int]action.Frame{},
 		stacks:      map[uint32][]PlacedStack{},
 		taken:       map[uint32]float64{},
+		narrowed:    map[uint32]narrowing{},
 		writtenAt:   map[string]uint64{},
 		visits:      map[string]visit{},
 		picked:      map[uint64]bool{},
@@ -331,7 +334,7 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	e.configLayouts.Store(&cfg)
 
 	wasEnabled, hadLayouts, hadConfig := e.configuredOn, layoutSignature(e.layouts), e.configured
-	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
+	hadBar, hadRules, hadMaxWidth := e.layouts.Stackbar, e.layouts.Rules, e.layouts.SingleMaxWidth
 
 	e.configuredOn = cfg.Enabled
 	if !cfg.Enabled {
@@ -384,11 +387,12 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 		e.setFailureLocked(nil)
 	}
 
-	// The tab bar's height comes off the windows, and a rule may take one in or
-	// out, so a change to either lays them out again. A pause ends with a pass of
-	// its own.
+	// The tab bar's height comes off the windows, a rule may take one in or out,
+	// and the width limit resizes one, so a change to any lays them out again. A
+	// pause ends with a pass of its own.
 	if !cfg.Enabled || e.paused.Load() ||
 		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar &&
+			hadMaxWidth == cfg.SingleMaxWidth &&
 			reflect.DeepEqual(hadRules, cfg.Rules)) {
 		return
 	}
@@ -829,6 +833,10 @@ func (e *Engine) reduceAll(ctx context.Context, inputs []Input) ([]Output, error
 		return outputs[:failed], cause
 	}
 
+	for index, input := range inputs {
+		outputs[index].narrowed = e.limitSingleLocked(input, outputs[index])
+	}
+
 	return outputs, nil
 }
 
@@ -920,6 +928,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		before = append(before, out.Before...)
 		after = append(after, out.After...)
 
+		e.keepNarrowedLocked(out)
 		e.keepVisitLocked(input)
 		e.keepUnmanaged(input, out)
 		e.keepStacks(input, out.Frames, out.Stacks)

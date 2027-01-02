@@ -110,6 +110,9 @@ relayout_on_drag = true
 # Points between tiled windows and at the display's edges. Leave unset to
 # follow the macOS tiled-window margin, the setting resize_window honours.
 # gap = 12
+# The widest a window gets when it is tiled alone on a display, in points. The
+# window sits in the middle. 0 is no limit.
+single_max_width = 0
 
 # A layout for one display, one space, or a space on a display, in place of
 # layout above. The last entry that matches decides, and layout covers the
