@@ -7,11 +7,25 @@
 package baseline_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/y3owk1n/mimi/internal/native"
 )
+
+// dockLayer is the window server's layer for the Dock.
+const dockLayer = 20
+
+// dockCovers reports whether a window of the Dock is over the point.
+func dockCovers(point native.Point) bool {
+	return slices.ContainsFunc(native.WindowList(true), func(win native.ListedWindow) bool {
+		frame := win.Frame
+
+		return win.Layer == dockLayer && point.X >= frame.X && point.X < frame.X+frame.W &&
+			point.Y >= frame.Y && point.Y < frame.Y+frame.H
+	})
+}
 
 func TestWindowAtPoint_FindsTheWindowUnderAVisibleDock(t *testing.T) {
 	pids := launchHelper(t, 1)
@@ -24,6 +38,12 @@ func TestWindowAtPoint_FindsTheWindowUnderAVisibleDock(t *testing.T) {
 			center := native.Point{
 				X: front.Frame.X + front.Frame.W/2,
 				Y: front.Frame.Y + front.Frame.H/2,
+			}
+
+			if !dockCovers(center) {
+				t.Skip(
+					"the Dock has no window over the point, as when it is hidden",
+				)
 			}
 
 			under, found := native.WindowAtPoint(center)
