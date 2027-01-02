@@ -421,3 +421,60 @@ func TestEngine_Run_FullScreenSwitchIsNotADrag(t *testing.T) {
 	cancel()
 	<-done
 }
+
+// TestEngine_Run_GivesTheWidthBackToAWindowThatRoundsItLate pins that the layout
+// gets its own width back for a terminal that rounds its width after the engine
+// read it.
+func TestEngine_Run_GivesTheWidthBackToAWindowThatRoundsItLate(t *testing.T) {
+	t.Parallel()
+
+	desktop := &snappingDesktop{frame: action.Frame{Width: 500, Height: 500}}
+	engine := New(desktop, nil, nil)
+	engine.resizeGrace = time.Minute
+	engine.Update(config.TilingConfig{
+		Enabled:        true,
+		RelayoutOnDrag: true,
+		SingleMaxWidth: 600,
+		DebounceMS:     10,
+		TimeoutSecs:    5,
+		Layout:         `jq -c '{frames: [{number: 1, frame: {x: 0, y: 0, width: 1000, height: 800}}]}'`,
+	}, "/bin/sh")
+
+	sub := make(chan events.Event, 1)
+
+	go engine.Run(t.Context(), sub)
+
+	waitForCount(t, desktop, 1)
+
+	// A preview waits for the pass, which starts the read-back before it ends.
+	_, _, err := engine.Preview(t.Context(), Event{Kind: EventPreview})
+	if err != nil {
+		t.Fatalf("Preview() error = %v", err)
+	}
+
+	engine.Wait()
+
+	desktop.mu.Lock()
+	desktop.frame.Width = 595
+	desktop.mu.Unlock()
+
+	sub <- events.Event{Kind: events.WindowResize, PID: 10}
+
+	var got action.Frame
+
+	want := action.Frame{Width: 1000, Height: 800}
+	for deadline := time.Now().Add(5 * time.Second); got != want && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+
+		inputs, _, err := engine.Preview(t.Context(), Event{Kind: EventPreview})
+		if err != nil {
+			t.Fatalf("Preview() error = %v", err)
+		}
+
+		got = inputs[0].Windows[0].Frame
+	}
+
+	if got != want {
+		t.Errorf("frame = %+v, want %+v", got, want)
+	}
+}

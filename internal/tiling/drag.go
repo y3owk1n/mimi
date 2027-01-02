@@ -157,6 +157,7 @@ func (e *Engine) userDragged() (string, []uint32) {
 
 	if e.ownWriteLocked() {
 		e.rememberFrames(windows, false)
+		e.keepLandedWidthsLocked()
 
 		return "", nil
 	}
