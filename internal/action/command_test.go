@@ -38,7 +38,7 @@ func spaceCommandFor(t *testing.T, name action.Name, arg string) action.Command 
 	case action.NameMoveWindowToSpace:
 		cmd, err = action.NewMoveWindowToSpaceCommand([]string{arg}, false)
 	case action.NameFocusWindow, action.NameResizeWindow, action.NameMoveWindowToDisplay,
-		action.NameFocusApp, action.NameApplyFrames, action.NameTiling,
+		action.NameFocusApp, action.NameToggleApp, action.NameApplyFrames, action.NameTiling,
 		action.NameCloseWindow, action.NameMinimizeWindow, action.NameFullscreenWindow,
 		action.NameFocusDisplay, action.NameUnminimizeWindow, action.NameStatus,
 		action.NameEvents, action.NameQuery, action.NameMoveWindow,

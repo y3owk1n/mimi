@@ -694,6 +694,8 @@ extern CFArrayRef SLSCopySpacesForWindows(int cid, int mask, CFArrayRef windows)
 // does, and moves them there. Space 0 drops the binding and leaves the
 // windows where they are. It reports success either way.
 extern CGError SLSProcessAssignToSpace(int cid, pid_t pid, uint64_t sid);
+// The same for every space. Binding the process to one space ends it.
+extern CGError SLSProcessAssignToAllSpaces(int cid, pid_t pid);
 extern CGError SLSGetSymbolicHotKeyValue(int hotKey, unichar *character, unichar *keyCode, uint64_t *modifiers);
 extern bool SLSIsSymbolicHotKeyEnabled(int hotKey);
 extern CGError SLSSetSymbolicHotKeyEnabled(int hotKey, bool enabled);
@@ -857,6 +859,10 @@ static bool mimiAssignProcessToSpace(pid_t pid, NSArray<NSNumber *> *windows, ui
 	SLSProcessAssignToSpace(cid, pid, 0);
 
 	return moved;
+}
+
+int MimiShowOnEverySpace(int pid) {
+	return SLSProcessAssignToAllSpaces(SLSMainConnectionID(), (pid_t)pid) == kCGErrorSuccess ? 1 : 0;
 }
 
 /// Move a window by assigning its application to the space. That moves

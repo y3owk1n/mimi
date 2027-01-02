@@ -41,6 +41,7 @@ Look in this order:
 | --- | --- |
 | Switch space, move a window to a space or display | `mimi action space`, `move_window_to_space`, `move_window_to_display` |
 | Focus a window by direction, app, or cycle | `mimi action focus_window`, `focus_app` |
+| Show or hide an app on every space with one key | `mimi action toggle_app` |
 | Resize or place one window | `mimi action resize_window` |
 | Place several windows, once or from a script | `mimi-arrange` |
 | Read the desktop as JSON | `mimi query` |

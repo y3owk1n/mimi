@@ -113,6 +113,10 @@ int MimiRaiseWindowNumber(int pid, uint32_t number);
 /// Reopen an application as a Dock click would. An application with no window
 /// opens one and comes to the front.
 int MimiReopenApplication(int pid);
+/// Hide an application. Returns 0 when it is not running.
+int MimiHideApplication(int pid);
+/// Put every window of an application on every space, and its new ones too.
+int MimiShowOnEverySpace(int pid);
 
 #pragma mark - Screen Functions
 

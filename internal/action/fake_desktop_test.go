@@ -71,6 +71,10 @@ type fakeDesktop struct {
 	appWindows map[int][]action.AppWindow
 	// reopenedApp is the last application reopened for having no window.
 	reopenedApp int
+	// hiddenApp and everySpaceApp are the last application hidden, and the last
+	// one put on every space.
+	hiddenApp     int
+	everySpaceApp int
 
 	displays    []action.Display
 	displaysErr error
@@ -412,6 +416,18 @@ func (d *fakeDesktop) FrameUnanswered(action.WindowID) bool { return false }
 
 func (d *fakeDesktop) ReopenApplication(pid int) error {
 	d.reopenedApp = pid
+
+	return nil
+}
+
+func (d *fakeDesktop) HideApplication(pid int) error {
+	d.hiddenApp = pid
+
+	return nil
+}
+
+func (d *fakeDesktop) ShowOnEverySpace(pid int) error {
+	d.everySpaceApp = pid
 
 	return nil
 }

@@ -611,3 +611,13 @@ int MimiReopenApplication(int pid) {
 		return [app activateWithOptions:0] ? 1 : 0;
 	}
 }
+
+int MimiHideApplication(int pid) {
+	@autoreleasepool {
+		NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:(pid_t)pid];
+		// hide returns NO even when the application hides.
+		[app hide];
+
+		return app ? 1 : 0;
+	}
+}

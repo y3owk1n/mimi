@@ -259,18 +259,18 @@ func TestExecutor_FocusApp_ErrorPaths(t *testing.T) {
 	}
 }
 
-func TestParseFocusAppArg(t *testing.T) {
+func TestParseAppArg(t *testing.T) {
 	t.Parallel()
 
-	got, err := action.ParseFocusAppArg([]string{"  " + safariBundleID + " "})
+	got, err := action.ParseAppArg(action.NameFocusApp, []string{"  " + safariBundleID + " "})
 	if err != nil || got != safariBundleID {
-		t.Fatalf("ParseFocusAppArg(padded) = %q, %v, want the trimmed name and nil", got, err)
+		t.Fatalf("ParseAppArg(padded) = %q, %v, want the trimmed name and nil", got, err)
 	}
 
 	for _, args := range [][]string{nil, {""}, {"   "}, {appQuery, "Mail"}} {
-		_, err := action.ParseFocusAppArg(args)
+		_, err := action.ParseAppArg(action.NameFocusApp, args)
 		if err == nil || !derrors.IsCode(err, derrors.CodeInvalidInput) {
-			t.Errorf("ParseFocusAppArg(%q) error = %v, want invalid input", args, err)
+			t.Errorf("ParseAppArg(%q) error = %v, want invalid input", args, err)
 		}
 	}
 }

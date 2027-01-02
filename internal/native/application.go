@@ -157,6 +157,30 @@ func ReopenApplication(pid int) error {
 	return nil
 }
 
+// HideApplication hides an application, as Command-H does.
+func HideApplication(pid int) error {
+	if C.MimiHideApplication(C.int(pid)) == 0 {
+		return derrors.Newf(derrors.CodeActionFailed, "application %d is not running", pid)
+	}
+
+	return nil
+}
+
+// ShowOnEverySpace puts every window of an application on every space of its
+// display, and the ones it opens later too. It lasts until the application quits
+// or MoveApplicationToSpace moves it.
+func ShowOnEverySpace(pid int) error {
+	if C.MimiShowOnEverySpace(C.int(pid)) == 0 {
+		return derrors.Newf(
+			derrors.CodeActionFailed,
+			"macOS did not put application %d on every space",
+			pid,
+		)
+	}
+
+	return nil
+}
+
 // SpaceIndexes maps every Mission Control space id to its 1-based index.
 func SpaceIndexes() map[uint64]int {
 	spaces := Spaces()

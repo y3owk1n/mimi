@@ -109,6 +109,13 @@ func everyPayloadSet() []payloadCase {
 			},
 		},
 		{
+			name: "toggle_app with every field set",
+			cmd: action.Command{
+				Name:      action.NameToggleApp,
+				ToggleApp: action.ToggleAppArgs{App: "com.apple.Safari"},
+			},
+		},
+		{
 			name: "resize_window with nothing set",
 			cmd:  action.Command{Name: action.NameResizeWindow},
 		},
