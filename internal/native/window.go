@@ -154,9 +154,16 @@ func (e *Element) PID() (int, error) {
 
 // IsRealWindow reports whether the window is a top-level window the user
 // sees as standalone. A browser extension's popup is not, though
-// Accessibility calls it a window.
-func (e *Element) IsRealWindow() bool {
-	return e.ref != nil && C.MimiWindowIsReal(e.ref) != 0 //nolint:nlreturn // cgo call expansion
+// Accessibility calls it a window. The second result is whether the window is
+// also not a palette or a panel.
+func (e *Element) IsRealWindow() (bool, bool) {
+	if e.ref == nil {
+		return false, false
+	}
+
+	kind := C.MimiWindowIsReal(e.ref) //nolint:nlreturn // cgo call expansion
+
+	return kind != 0, kind == standardWindow
 }
 
 // Number returns the window server's number for the window, which is stable
@@ -530,8 +537,8 @@ func writeError(result C.int, message string) error {
 // that did not answer in time.
 const minimizedUnanswered = -2
 
-// standardWindow is what MimiCopyApplicationWindowElements gives for a real
-// window with the standard subrole.
+// standardWindow is what MimiWindowIsReal and MimiCopyApplicationWindowElements
+// give for a real window with the standard subrole.
 const standardWindow = 2
 
 // ApplicationWindowElements asks one application for its windows: a round

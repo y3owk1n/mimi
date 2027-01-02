@@ -168,6 +168,8 @@ static atomic_int gQueued;
 static atomic_int gWantRefocus;
 // The last window given to MimiBordersSetFocusedOnTop.
 static atomic_uint gFocusedOnTop;
+// The windows on top that have had the focus and still exist.
+static NSMutableSet<NSNumber *> *gOnTop;
 
 #pragma mark - Helpers
 
@@ -787,13 +789,20 @@ static void mimiSyncOnMain(BOOL refocus) {
 	    CFBridgingRelease(MimiCopyRealWindowsOnSpaces((__bridge CFArrayRef)spaces, &radiiRef));
 	NSArray<NSNumber *> *radii = CFBridgingRelease(radiiRef);
 	// The window server does not count Firefox's picture in picture video as a
-	// real window, so a focused window on top is added when it is not there.
+	// real window. A window on top is added once it has had the focus, and keeps
+	// its border after that.
 	uint32_t focusedOnTop = atomic_load(&gFocusedOnTop);
-	if (focusedOnTop && ![numbers containsObject:@(focusedOnTop)]) {
-		numbers = [numbers arrayByAddingObject:@(focusedOnTop)];
-		radii = [radii arrayByAddingObject:@(MimiWindowRadius(focusedOnTop))];
+	if (focusedOnTop)
+		[gOnTop addObject:@(focusedOnTop)];
+	for (NSNumber *number in gOnTop) {
+		if ([numbers containsObject:number])
+			continue;
+		numbers = [numbers arrayByAddingObject:number];
+		radii = [radii arrayByAddingObject:@(MimiWindowRadius(number.unsignedIntValue))];
 	}
 	CFArrayRef described = mimiDescribe(numbers);
+	if (described)
+		[gOnTop intersectSet:[NSSet setWithArray:[(__bridge NSArray *)described valueForKey:(id)kCGWindowNumber]]];
 
 	pid_t self = getpid();
 	// The window server lists the windows on the screen front to back.
@@ -936,8 +945,10 @@ void MimiBordersSetStyle(const MimiBorderStyle *style) {
 	MimiBorderStyle copy = *style;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		mimiWatchAppearance();
-		if (!gBorders)
+		if (!gBorders) {
 			gBorders = [NSMutableDictionary new];
+			gOnTop = [NSMutableSet new];
+		}
 		// A border drawn on the other side of its window has to change
 		// places with it, so a change of placement starts over.
 		if (gEnabled && gStyle.inside != copy.inside)

@@ -40,7 +40,9 @@ bool MimiActivationReplaced(uint64_t turn);
 int MimiActivateWindowInTurn(void *window, uint64_t turn);
 /// Return the process identifier of the application owning the window, or 0.
 int MimiGetWindowPID(void *window);
-/// Whether the window is a real top-level window, by MimiAXIsRealWindow.
+/// Return 0 when the window is not a real top-level one. Return 1 when it is, or
+/// 2 when it also has the standard subrole. MimiAXIsRealWindow decides what is
+/// real.
 int MimiWindowIsReal(void *window);
 /// Return the window server's number for the window, or 0 when it has none.
 uint32_t MimiGetWindowNumber(void *window);

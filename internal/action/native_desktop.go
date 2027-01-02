@@ -349,13 +349,16 @@ func (d *nativeDesktop) FrontmostWindow() (Window, error) {
 		return Window{ID: entry.id, PID: pid, Number: number}, nil
 	}
 
+	isWindow, isStandard := element.IsRealWindow()
+
 	d.lastID++
 	d.windows[d.lastID] = element
 	d.entries[number] = &windowEntry{
-		id:       d.lastID,
-		element:  element,
-		pid:      pid,
-		isWindow: element.IsRealWindow(),
+		id:         d.lastID,
+		element:    element,
+		pid:        pid,
+		isWindow:   isWindow,
+		isStandard: isStandard,
 	}
 
 	return Window{ID: d.lastID, PID: pid, Number: number}, nil
