@@ -18,7 +18,7 @@ func TestExecutor_ToggleApp(t *testing.T) {
 		wantShown  int
 	}{
 		{name: "another application is in front", focused: 0, wantShown: appPID},
-		{name: "nothing is in front", focused: -1, wantShown: appPID},
+		{name: "no window is in front", focused: -1, wantShown: appPID},
 		{name: "it is in front", focused: 1, wantHidden: appPID},
 	} {
 		t.Run(test.name, func(t *testing.T) {

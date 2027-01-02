@@ -21,7 +21,8 @@ func (e *Executor) ToggleApp(query string) error {
 
 	e.dropWaitingFocus()
 
-	// An error here means nothing is in front.
+	// An error here means no window is in front. An application in front with no
+	// window has nothing to hide, so it opens one below.
 	front, _, err := e.desktop.FrontWindow()
 	if err == nil && front.PID == pid {
 		err = e.desktop.HideApplication(pid)

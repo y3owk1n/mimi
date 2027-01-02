@@ -125,6 +125,7 @@ mimi action toggle_app Ghostty || open -a Ghostty    # start it when it is not r
 ```
 
 - It applies to every window of the app, and to the ones it opens later.
+- An app with no window opens one, also when the app is in front.
 - The space in front does not change. The one exception is a full-screen space, which macOS leaves to show the app.
 - With more than one display, the app stays on the display it is on.
 - The app stays on every space until it quits. To end that sooner, bring the app to the front and run `mimi action move_window_to_space 1 --whole-app`.

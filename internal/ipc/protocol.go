@@ -14,9 +14,10 @@ import (
 // It is carried on every request and compared for strict equality by the
 // daemon. Bump it whenever the encoded shape of a request changes in a way an
 // older daemon would read wrongly — a renamed or removed field, or a field
-// whose meaning changed. TestRequest_EncodesTheGoldenBytes is what makes such
+// whose meaning changed. Bump it for a new action too, because an older daemon
+// refuses a name it does not know. TestRequest_EncodesTheGoldenBytes is what makes such
 // a change visible.
-const ProtocolVersion = 12
+const ProtocolVersion = 13
 
 // Request is the envelope one command travels in over the daemon's Unix
 // socket.
