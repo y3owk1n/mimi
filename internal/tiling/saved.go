@@ -146,15 +146,23 @@ func replaceFile(path string, data []byte) error {
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to create the directory")
 	}
 
-	next := path + ".new"
-
-	err = os.WriteFile(next, data, 0o600) //nolint:mnd
+	// CreateTemp makes a new file that only the user can read, and follows no
+	// link another user left in a shared directory.
+	next, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
 	if err != nil {
-		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to write the layouts")
+		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to create the next file")
 	}
 
-	err = os.Rename(next, path)
+	_, err = next.Write(data)
+
+	err = errors.Join(err, next.Close())
+	if err == nil {
+		err = os.Rename(next.Name(), path)
+	}
+
 	if err != nil {
+		_ = os.Remove(next.Name())
+
 		return derrors.Wrapf(err, derrors.CodeActionFailed, "failed to replace the layouts")
 	}
 

@@ -306,6 +306,8 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	// A layout the user switched to gives way to a change of the layouts in the
 	// config, which would otherwise seem to do nothing.
+	hadChosen := len(e.chosen)
+
 	// A layout restored from before a restart is kept while tiling has not been on
 	// yet. Tiling stays off until the user allows Accessibility.
 	if e.configuredOn && !cfg.Enabled {
@@ -314,6 +316,10 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	if cfg.Enabled && e.chosenFor != layoutSignature(cfg) {
 		e.chosen, e.chosenFor = nil, layoutSignature(cfg)
+	}
+
+	if len(e.chosen) != hadChosen {
+		e.saveLocked()
 	}
 
 	e.configLayouts.Store(&cfg)

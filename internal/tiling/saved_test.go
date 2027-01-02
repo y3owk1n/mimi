@@ -92,7 +92,7 @@ func TestEngine_Remember_ForgetsWhatResetDropped(t *testing.T) {
 
 // TestEngine_Remember_KeepsTheLayoutSwitchedTo pins that mimi tiling layout
 // outlasts a restart, also one where tiling starts off because macOS has not
-// allowed Accessibility yet. A config that names other layouts ends it.
+// allowed Accessibility yet. A config that names other layouts ends it for good.
 func TestEngine_Remember_KeepsTheLayoutSwitchedTo(t *testing.T) {
 	t.Parallel()
 
@@ -122,6 +122,8 @@ func TestEngine_Remember_KeepsTheLayoutSwitchedTo(t *testing.T) {
 		{name: "same config", configs: []config.TilingConfig{rows}, want: boxesLayout},
 		{name: "off at first", configs: []config.TilingConfig{off, rows}, want: boxesLayout},
 		{name: "another layout", configs: []config.TilingConfig{wide}, want: wideLayout},
+		// The last one ended the choice, so it does not come back.
+		{name: "same config after another", configs: []config.TilingConfig{rows}, want: rowsLayout},
 	} {
 		choices, err := restarted(newDesktop(), path, "login", test.configs...).Choices()
 		if err != nil {
