@@ -83,6 +83,8 @@ type windowEntry struct {
 	// isWindow is whether it is a real top-level window rather than a sheet
 	// or a popup. It never changes.
 	isWindow bool
+	// isStandard is whether it is a real window and not a palette or a panel.
+	isStandard bool
 }
 
 // knownWindowsFor is how long an enumeration is trusted by number. Within
@@ -180,7 +182,10 @@ func (d queryDesktop) FrontmostWindow() (Window, error) {
 		return cmp.Compare(left.Order, right.Order)
 	})
 
-	index := slices.IndexFunc(windows, func(win Window) bool { return win.PID == front.PID })
+	index := slices.IndexFunc(
+		windows,
+		func(win Window) bool { return win.PID == front.PID && !win.OnTop },
+	)
 	if index < 0 {
 		return d.nativeDesktop.FrontmostWindow()
 	}
@@ -208,12 +213,14 @@ func (d *nativeDesktop) EnsureAccessible() error {
 
 // FocusableWindows enumerates the focusable windows on the active space:
 // the window server's on-screen windows at the ordinary layer owned by a
-// regular, visible application, that Accessibility calls windows. They are
-// ordered top to bottom, then left to right, then by application, and the
-// focused one is the frontmost of them: the window server orders its list
-// front to back, and the window with keyboard focus is in front of every
-// other application's. Asking the Accessibility server instead was measured
-// to wait on the application just activated.
+// regular, visible application, that Accessibility calls windows, and the
+// standard windows such an application keeps on top. They are ordered top to
+// bottom, then left to right, then by application, and the focused one is the
+// frontmost of them. The window server orders its list front to back, and the
+// window with keyboard focus is in front of every other application's. A window
+// on top counts only when native.FocusedOnTop names it. Asking the
+// Accessibility server every time was measured to wait on the application just
+// activated.
 func (d *nativeDesktop) FocusableWindows() ([]Window, int, error) {
 	windows, focused, _ := d.listOnScreen(learnAndMark)
 
@@ -1004,10 +1011,11 @@ func (d *nativeDesktop) learn(onScreen []native.ListedWindow, learn learning) {
 		d.lastID++
 		d.windows[d.lastID] = window.Element
 		d.entries[window.Number] = &windowEntry{
-			id:       d.lastID,
-			element:  window.Element,
-			pid:      pid,
-			isWindow: window.IsWindow,
+			id:         d.lastID,
+			element:    window.Element,
+			pid:        pid,
+			isWindow:   window.IsWindow,
+			isStandard: window.IsStandard,
 		}
 		delete(d.missing, window.Number)
 	}
@@ -1114,7 +1122,7 @@ func (d *nativeDesktop) unknownOwners(
 	unknown := map[int]bool{}
 
 	for _, window := range onScreen {
-		if window.Layer != 0 || !window.Regular {
+		if !listable(window) {
 			continue
 		}
 
@@ -1133,14 +1141,24 @@ func (d *nativeDesktop) unknownOwners(
 	return unknown
 }
 
+// listable is whether a listing takes the window. It takes the windows of a
+// regular, visible application at the ordinary layer or on top.
+func listable(window native.ListedWindow) bool {
+	return window.Regular && (window.Layer == 0 || window.Layer == native.OnTopLayer)
+}
+
 // listOnScreen is the on-screen listing behind FocusableWindows and
 // KnownOnScreen. learn says what to do about the windows the desktop has not
 // seen.
 func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]geometry.Rect) {
 	onScreen := native.WindowList(true)
 
+	// Both can wait for an application, so they come before the lock.
+	focusedOnTop := uint32(0)
+
 	if learn != learnNothing {
 		d.learn(onScreen, learn)
+		focusedOnTop = native.FocusedOnTop(onScreen)
 	}
 
 	d.mu.Lock()
@@ -1151,7 +1169,7 @@ func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]
 	unlisted := 0
 
 	for _, window := range onScreen {
-		if window.Layer != 0 || !window.Regular {
+		if !listable(window) {
 			continue
 		}
 
@@ -1165,11 +1183,12 @@ func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]
 			continue
 		}
 
-		if !entry.isWindow {
+		onTop := window.Layer == native.OnTopLayer
+		if !entry.isWindow || (onTop && !entry.isStandard) {
 			continue
 		}
 
-		if focused == 0 {
+		if focused == 0 && (!onTop || window.Number == focusedOnTop) {
 			focused = window.Number
 		}
 
@@ -1181,6 +1200,7 @@ func (d *nativeDesktop) listOnScreen(learn learning) ([]Window, int, map[uint32]
 			PID:    entry.pid,
 			Number: window.Number,
 			Order:  len(windows),
+			OnTop:  onTop,
 		})
 	}
 

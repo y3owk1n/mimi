@@ -47,11 +47,15 @@ func SetBorderStyle(style BorderStyle) {
 	C.MimiBordersSetStyle(&cStyle)
 }
 
-// SyncBorders brings the borders up to date with the windows. refocus asks
-// Accessibility which window is focused first; a drag leaves focus alone,
-// so a caller reporting one passes false. Calls made before the last has
-// drawn fold into it.
+// SyncBorders brings the borders up to date with the windows. refocus finds
+// the focused window again. A drag leaves focus alone, so a caller reporting
+// one passes false. Calls made before the last has drawn fold into it. With
+// refocus it can wait for an application, so call it off the main thread.
 func SyncBorders(refocus bool) {
+	if refocus {
+		C.MimiBordersSetFocusedOnTop(C.uint32_t(FocusedOnTop(WindowList(true))))
+	}
+
 	C.MimiBordersSync(boolToInt(refocus))
 }
 

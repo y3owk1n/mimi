@@ -683,7 +683,8 @@ void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **num
 			}
 			elements[kept] = (void *)CFRetain(window);
 			ids[kept] = number;
-			realWindows[kept] = MimiAXReadRealWindow(window, appElement, answered) ? 1 : 0;
+			if (MimiAXReadRealWindow(window, appElement, answered))
+				realWindows[kept] = MimiAXIsStandardWindow(window) ? 2 : 1;
 			kept++;
 		}
 		CFRelease(value);

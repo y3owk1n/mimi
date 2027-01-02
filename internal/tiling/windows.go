@@ -72,7 +72,7 @@ type Placement struct {
 	Tiled []uint32 `json:"tiled"`
 	// Floating is the windows a layout was given and leaves alone.
 	Floating []uint32 `json:"floating"`
-	// KeptOut is the windows a rule keeps from the layout.
+	// KeptOut is the windows a rule keeps from the layout, and the ones on top.
 	KeptOut []uint32 `json:"keptOut"`
 	// Stacks is the windows of each stack, in the order of its tabs.
 	Stacks [][]uint32 `json:"stacks"`

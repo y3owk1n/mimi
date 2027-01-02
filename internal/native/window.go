@@ -492,12 +492,13 @@ func MinSizes(numbers []uint32) map[uint32]Size {
 }
 
 // ApplicationWindow is one of an application's windows as Accessibility
-// lists it: the element, its window server number, and whether it is a real
-// top-level window rather than a sheet or a popup.
+// lists it. IsWindow is whether it is a real top-level window and not a sheet or
+// a popup. IsStandard is whether it is also not a palette or a panel.
 type ApplicationWindow struct {
-	Element  *Element
-	Number   uint32
-	IsWindow bool
+	Element    *Element
+	Number     uint32
+	IsWindow   bool
+	IsStandard bool
 }
 
 // minimizedInTime is Minimized, reporting false instead of an error when the
@@ -528,6 +529,10 @@ func writeError(result C.int, message string) error {
 // minimizedUnanswered is MimiWindowIsMinimized's answer for an application
 // that did not answer in time.
 const minimizedUnanswered = -2
+
+// standardWindow is what MimiCopyApplicationWindowElements gives for a real
+// window with the standard subrole.
+const standardWindow = 2
 
 // ApplicationWindowElements asks one application for its windows: a round
 // trip into it, so a caller asks only when it must. It reports false when the
@@ -560,9 +565,10 @@ func ApplicationWindowElements(pid int) ([]ApplicationWindow, bool) {
 
 	for index := range windows {
 		windows[index] = ApplicationWindow{
-			Element:  &Element{ref: refs[index], number: uint32(ids[index])},
-			Number:   uint32(ids[index]),
-			IsWindow: isWindow[index] != 0,
+			Element:    &Element{ref: refs[index], number: uint32(ids[index])},
+			Number:     uint32(ids[index]),
+			IsWindow:   isWindow[index] != 0,
+			IsStandard: isWindow[index] == standardWindow,
 		}
 	}
 

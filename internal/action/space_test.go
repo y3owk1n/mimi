@@ -578,6 +578,40 @@ func TestExecutor_Space_FocusesTheFrontWindowOfTheTargetSpace(t *testing.T) {
 	wantFocused(t, desktop, 2)
 }
 
+// TestExecutor_Space_GoesPastAWindowOnTop pins that a space switch does not
+// focus a picture in picture video. Such a video is on every space and in front
+// of every window.
+func TestExecutor_Space_GoesPastAWindowOnTop(t *testing.T) {
+	t.Parallel()
+
+	for name, test := range map[string]struct {
+		onSpace []uint32
+		want    action.WindowID
+	}{
+		"to the window behind it":  {[]uint32{3, 2}, 2},
+		"and an empty space parks": {[]uint32{3}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := desktopWithFocusOnOtherDisplay()
+			desktop.windows = append(
+				desktop.windows,
+				fakeWindow{id: 3, pid: 103, number: 3, onTop: true},
+			)
+			desktop.spaceWindows[42] = test.onSpace
+
+			err := action.NewExecutor(desktop).
+				ExecuteCommand(spaceCommandFor(t, action.NameSpace, "2"))
+			if err != nil {
+				t.Fatalf("ExecuteCommand(space 2) error = %v, want nil", err)
+			}
+
+			wantFocused(t, desktop, test.want)
+		})
+	}
+}
+
 func TestExecutor_Space_LeavesFocusAloneWhenItIsAlreadyThere(t *testing.T) {
 	t.Parallel()
 

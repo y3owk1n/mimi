@@ -57,6 +57,33 @@ func TestEngine_Inputs_LeaveOutAWindowARuleKeepsFromTheLayout(t *testing.T) {
 	}
 }
 
+// TestEngine_Inputs_LeaveOutAWindowOnTop pins that the layout never gets a
+// window on top, such as a picture in picture video, even with no rule.
+func TestEngine_Inputs_LeaveOutAWindowOnTop(t *testing.T) {
+	t.Parallel()
+
+	desktop := newPairDesktop()
+	desktop.onTop = true
+
+	engine := New(desktop, nil, nil)
+	engine.Update(
+		config.TilingConfig{Enabled: true, TimeoutSecs: 5, Layout: "cat"},
+		"/bin/sh",
+	)
+
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+
+	inputs, err := engine.inputsLocked(Event{Kind: "preview"})
+	if err != nil {
+		t.Fatalf("inputsLocked() error = %v, want nil", err)
+	}
+
+	if len(inputs) != 1 || len(inputs[0].Windows) != 1 || inputs[0].Windows[0].Number != 2 {
+		t.Fatalf("inputs = %+v, want one input with window 2 alone", inputs)
+	}
+}
+
 // TestEngine_Run_IgnoresADragOfAWindowARuleKeepsOut pins that dragging a
 // window a rule keeps out raises no pass.
 func TestEngine_Run_IgnoresADragOfAWindowARuleKeepsOut(t *testing.T) {

@@ -10,6 +10,7 @@ extern int SLSMainConnectionID(void);
 extern CGError _SLPSGetFrontProcess(ProcessSerialNumber *psn);
 extern CGError SLSGetConnectionIDForPSN(int cid, ProcessSerialNumber *psn, int *connection);
 extern CGError SLSConnectionGetPID(int connection, pid_t *pid);
+extern AXError _AXUIElementGetWindow(AXUIElementRef element, CGWindowID *number);
 
 #import <Cocoa/Cocoa.h>
 
@@ -45,6 +46,40 @@ void *MimiGetFocusedApplication(void) {
 		AXUIElementRef axApp = AXUIElementCreateApplication(pid);
 		return (void *)axApp;
 	}
+}
+
+bool MimiAXIsStandardWindow(AXUIElementRef window) {
+	CFTypeRef subrole = NULL;
+	if (AXUIElementCopyAttributeValue(window, kAXSubroleAttribute, &subrole) != kAXErrorSuccess || !subrole)
+		return false;
+	bool standard = CFEqual(subrole, kAXStandardWindowSubrole);
+	CFRelease(subrole);
+	return standard;
+}
+
+// How long a read in MimiFocusedStandardWindow waits for the application, in
+// seconds.
+static const float kMimiFocusedWindowTimeout = 0.1f;
+
+uint32_t MimiFocusedStandardWindow(int pid) {
+	AXUIElementRef app = AXUIElementCreateApplication((pid_t)pid);
+	if (!app)
+		return 0;
+	AXUIElementSetMessagingTimeout(app, kMimiFocusedWindowTimeout);
+	CFTypeRef window = NULL;
+	AXError error = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute, &window);
+	CFRelease(app);
+	if (error != kAXErrorSuccess || !window)
+		return 0;
+
+	CGWindowID number = 0;
+	if (CFGetTypeID(window) == AXUIElementGetTypeID()) {
+		AXUIElementSetMessagingTimeout((AXUIElementRef)window, kMimiFocusedWindowTimeout);
+		if (MimiAXIsStandardWindow((AXUIElementRef)window))
+			_AXUIElementGetWindow((AXUIElementRef)window, &number);
+	}
+	CFRelease(window);
+	return number;
 }
 
 int MimiFrontmostPid(void) {

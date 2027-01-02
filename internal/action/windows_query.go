@@ -23,6 +23,9 @@ type WindowEntry struct {
 	// listing itself is ordered by position rather than by this, so a caller
 	// that wants the window on top reads it here.
 	Order int `json:"order"`
+	// OnTop is whether the window stays over the normal ones, as a browser's
+	// picture in picture video does. No layout gets such a window.
+	OnTop bool `json:"onTop,omitempty"`
 	// Space is the 1-based Mission Control index of the space the window is
 	// on, or 0 when it is on every space.
 	Space int `json:"space"`
@@ -501,6 +504,7 @@ func (e *Executor) listKnown(lister knownLister, known map[uint32]string) Window
 			Title:      title,
 			Frame:      frameOf(frame),
 			Order:      win.Order,
+			OnTop:      win.OnTop,
 			Unanswered: e.frameUnanswered(win),
 		})
 	}
@@ -557,6 +561,7 @@ func (e *Executor) listWindows(known map[uint32]string) (WindowsInfo, bool, erro
 			Title:      title,
 			Frame:      frameOf(frame),
 			Order:      win.Order,
+			OnTop:      win.OnTop,
 			Unanswered: e.frameUnanswered(win),
 		})
 	}

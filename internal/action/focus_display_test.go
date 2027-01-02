@@ -24,6 +24,10 @@ func TestExecutor_FocusDisplay_FocusesTheWindowInFrontOnThatDisplay(t *testing.T
 	t.Parallel()
 
 	desktop := desktopWithWindowsOnBothDisplays()
+	// A window on top is in front of the others, but focus_display skips it.
+	desktop.windows = append(desktop.windows,
+		fakeWindow{id: 4, pid: 103, number: 4, order: 0, onTop: true, frame: leftHalfOfRight},
+	)
 
 	cmd, err := action.NewFocusDisplayCommand([]string{"2"})
 	if err != nil {

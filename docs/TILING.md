@@ -209,11 +209,9 @@ For an app, or for small windows, add a rule. The layout then never sees them:
 [[tiling.rules]]
 bundle_id = "com.apple.finder"
 manage = false
-
-[[tiling.rules]]
-title = "^Picture in Picture$"
-manage = false
 ```
+
+A picture in picture video needs no rule. mimi never gives one to a layout.
 
 The default config has rules for the usual ones in its comments. A rule can also open an app on a certain space or display. See [Rules](CONFIGURATION.md#rules).
 

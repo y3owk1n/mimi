@@ -19,6 +19,8 @@ type pairDesktop struct {
 	mu      sync.Mutex
 	frames  map[uint32]action.Frame
 	applies int
+	// onTop keeps window 1 over the others.
+	onTop bool
 }
 
 func newPairDesktop() *pairDesktop {
@@ -33,7 +35,7 @@ func (d *pairDesktop) Windows() (action.WindowsInfo, error) {
 	defer d.mu.Unlock()
 
 	return action.WindowsInfo{Focused: 0, Windows: []action.WindowEntry{
-		{Number: 1, PID: 10, App: "A", Frame: d.frames[1]},
+		{Number: 1, PID: 10, App: "A", Frame: d.frames[1], OnTop: d.onTop},
 		{Number: 2, PID: 11, App: "B", Frame: d.frames[2]},
 	}}, nil
 }

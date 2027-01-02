@@ -423,13 +423,15 @@ func (e *Engine) readInputsLocked(quick bool) (desktopRead, error) {
 	return read, nil
 }
 
-// managedLocked is windows less the ones tiling.rules keep from the layout,
-// with the focused index following the window it named. The second result
-// is whether the focused window was kept out. The engine never places a
-// window a rule keeps out, so a drag of it raises no pass and it gets no
-// drop zone. The caller holds the lock.
+// managedLocked is windows less the ones on top, which no layout can place
+// beside the others, and the ones tiling.rules keep from the layout, with the
+// focused index following the window it named. The second result is whether
+// the focused window was kept out. The engine never places a window that is
+// kept out, so a drag of it raises no pass and it gets no drop zone. The
+// caller holds the lock.
 func (e *Engine) managedLocked(windows action.WindowsInfo) (action.WindowsInfo, bool) {
-	if len(e.rules) == 0 {
+	onTop := func(win action.WindowEntry) bool { return win.OnTop }
+	if len(e.rules) == 0 && !slices.ContainsFunc(windows.Windows, onTop) {
 		return windows, false
 	}
 
@@ -446,7 +448,7 @@ func (e *Engine) managedLocked(windows action.WindowsInfo) (action.WindowsInfo, 
 			Width:    win.Frame.Width,
 			Height:   win.Frame.Height,
 		}
-		if !config.Managed(e.rules, target) {
+		if win.OnTop || !config.Managed(e.rules, target) {
 			continue
 		}
 
@@ -592,7 +594,7 @@ func (e *Engine) logLeftOut(read desktopRead, inputs []Input) {
 		managed[win.Number] = true
 	}
 
-	reasons := []string{"rule", "full_screen", "menu_bar", "other_space", "no_layout"}
+	reasons := []string{"on_top", "rule", "full_screen", "menu_bar", "other_space", "no_layout"}
 	left := make(map[string][]uint32)
 
 	for _, win := range read.listed {
@@ -603,7 +605,10 @@ func (e *Engine) logLeftOut(read desktopRead, inputs []Input) {
 		display, _ := action.DisplayOf(win.Frame, read.displays)
 
 		reason := cmp.Or(read.notHere(win, display), "no_layout")
-		if !managed[win.Number] {
+		switch {
+		case win.OnTop:
+			reason = "on_top"
+		case !managed[win.Number]:
 			reason = "rule"
 		}
 
