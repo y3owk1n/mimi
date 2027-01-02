@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.25.0](https://github.com/y3owk1n/mimi/compare/v0.24.0...v0.25.0) (2027-01-02)
+
+
+### Features
+
+* **action:** show or hide an app on every space with toggle_app ([#587](https://github.com/y3owk1n/mimi/issues/587)) ([327b5c4](https://github.com/y3owk1n/mimi/commit/327b5c46ab8b6b8004505c49806dbab71bf4e16b))
+* **tiling:** keep layouts and floating windows when mimi restarts ([#584](https://github.com/y3owk1n/mimi/issues/584)) ([bba2410](https://github.com/y3owk1n/mimi/commit/bba241063913803b4a0f328f35e6336a558d3b32))
+* **tiling:** limit the width of a window tiled alone ([#586](https://github.com/y3owk1n/mimi/issues/586)) ([884affa](https://github.com/y3owk1n/mimi/commit/884affae163f21ded22a3b0502d6cd39b96cd97d))
+
+
+### Bug Fixes
+
+* **border:** keep an inside border off the sheets of its window ([#583](https://github.com/y3owk1n/mimi/issues/583)) ([e487fe7](https://github.com/y3owk1n/mimi/commit/e487fe72d3010210dcbd402529f2536516e7b6f9))
+* **focus,border:** reach picture in picture and modal windows ([#578](https://github.com/y3owk1n/mimi/issues/578)) ([1671ef1](https://github.com/y3owk1n/mimi/commit/1671ef11aebd7470baded04967ce415fb0467474))
+* **mouse:** follow the pointer while the Dock is visible ([#581](https://github.com/y3owk1n/mimi/issues/581)) ([b2acda2](https://github.com/y3owk1n/mimi/commit/b2acda238a3eb376f0bd20c2f78b29f5fee4c638))
+* **mouse:** keep a small window in front when the pointer leaves it ([#580](https://github.com/y3owk1n/mimi/issues/580)) ([e70439d](https://github.com/y3owk1n/mimi/commit/e70439d24a048f5f3d1f7014a1659afc78a42e09))
+* **tiling:** keep a terminal in place when you drag its bottom edge ([#588](https://github.com/y3owk1n/mimi/issues/588)) ([d8a4d1a](https://github.com/y3owk1n/mimi/commit/d8a4d1a45e2768feef91fe7e7b1e7f47bbe39c78))
+* **tiling:** keep the arrangement of a display that reconnects ([#585](https://github.com/y3owk1n/mimi/issues/585)) ([e22ce46](https://github.com/y3owk1n/mimi/commit/e22ce4648ad743cb8ea332b0bc5a9125b950ba7b))
+
 ## [0.24.0](https://github.com/y3owk1n/mimi/compare/v0.23.1...v0.24.0) (2026-12-28)
 
 
