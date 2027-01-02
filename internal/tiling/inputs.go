@@ -541,7 +541,7 @@ func (e *Engine) buildInputsLocked(event Event, read desktopRead) []Input {
 		}
 
 		if len(input.Windows) > 0 {
-			e.adoptLocked(input, displays)
+			e.adoptLocked(input, read.spaceIDs)
 		}
 
 		if len(input.Windows) == 0 || e.layoutOfLocked(input) == "" {

@@ -3,8 +3,6 @@ package tiling
 import (
 	"slices"
 	"strings"
-
-	"github.com/y3owk1n/mimi/internal/action"
 )
 
 // spaceLister is a Desktop that can list every space by the window server's
@@ -51,28 +49,27 @@ func (e *Engine) keepVisitLocked(input Input) {
 	}
 }
 
-// adoptLocked gives a space that no pass has visited the states and the layout
-// it had before. macOS gives a display another identifier when it connects
-// again. It also makes a new first space for the display, and moves the other
-// spaces back from the displays that held them. The caller holds the lock.
-func (e *Engine) adoptLocked(input Input, displays []action.DisplayEntry) {
-	now := spaceKeyPrefix(input.Display.ID, input.spaceID)
-	if _, seen := e.visits[now]; seen || input.spaceID == 0 {
+// adoptLocked gives a space the states and the layout it had before, when it has
+// moved to another display or is new. macOS gives a display another identifier
+// when it connects again. It also makes a new first space for the display, and
+// moves the other spaces back from the displays that held them. inFront is the
+// space in front on each display. The caller holds the lock.
+func (e *Engine) adoptLocked(input Input, inFront map[uint32]uint64) {
+	if input.spaceID == 0 {
 		return
 	}
 
-	was, before := e.visitBeforeLocked(input, displays)
+	was, before := e.visitBeforeLocked(input, inFront)
 	if was == "" {
 		return
 	}
 
+	now := spaceKeyPrefix(input.Display.ID, input.spaceID)
+	e.dropStatesLocked(now)
+
 	for _, key := range e.stateKeysLocked() {
 		command, ok := strings.CutPrefix(key, was)
-		if !ok {
-			continue
-		}
-
-		if _, held := e.states[now+command]; !held {
+		if ok {
 			e.keepState(now+command, e.states[key])
 		}
 	}
@@ -81,16 +78,32 @@ func (e *Engine) adoptLocked(input Input, displays []action.DisplayEntry) {
 		e.chosen[input.spaceID] = chosen
 	}
 
+	// This counts as a visit, so nothing adopts over a later choice or reset.
+	e.writes++
+	e.visits[now] = visit{windows: e.visits[was].windows, at: e.writes}
+
 	e.logger.Debugw("layout state moved to another space", "from", was, "to", now)
 }
 
 // visitBeforeLocked finds what input's space was before, as the key of that
 // visit and its space, or "" when it finds none. It is the same space on a
-// display that is gone. Otherwise it is a space that is gone, with more than
-// half of its windows here. The caller holds the lock.
-func (e *Engine) visitBeforeLocked(input Input, displays []action.DisplayEntry) (string, uint64) {
+// display that no longer shows it, when that visit is the later one. For a
+// space with no visit, it is otherwise the latest one that is gone and has more
+// than half of its windows here. The caller holds the lock.
+func (e *Engine) visitBeforeLocked(input Input, inFront map[uint32]uint64) (string, uint64) {
+	own, seen := e.visits[spaceKeyPrefix(input.Display.ID, input.spaceID)]
+
+	// Every display shows the same space when Displays have separate Spaces is
+	// off, and each keeps its own states then.
+	was, before := e.latestVisitLocked(func(display uint32, space uint64, held visit) bool {
+		return space == input.spaceID && inFront[display] != space && held.at > own.at
+	})
+	if was != "" || seen || len(e.visits) == 0 {
+		return was, before
+	}
+
 	lister, can := e.desktop.(spaceLister)
-	if !can || len(e.visits) == 0 {
+	if !can {
 		return "", 0
 	}
 
@@ -101,26 +114,8 @@ func (e *Engine) visitBeforeLocked(input Input, displays []action.DisplayEntry) 
 		return "", 0
 	}
 
-	var (
-		best      string
-		bestSpace uint64
-		// bestRank puts the same space first, then the one with the most
-		// windows in common, then the latest visit.
-		bestRank []uint64
-	)
-
-	for key, held := range e.visits {
-		display, space, _, ok := splitStateKey(key)
-		if !ok {
-			continue
-		}
-
-		connected := slices.ContainsFunc(displays, func(d action.DisplayEntry) bool {
-			return d.ID == display
-		})
-		same := space == input.spaceID && !connected
-
-		shared := uint64(0)
+	return e.latestVisitLocked(func(_ uint32, space uint64, held visit) bool {
+		shared := 0
 
 		for _, win := range input.Windows {
 			if slices.Contains(held.windows, win.Number) {
@@ -128,19 +123,44 @@ func (e *Engine) visitBeforeLocked(input Input, displays []action.DisplayEntry) 
 			}
 		}
 
-		if !same && (slices.Contains(spaces, space) || shared*2 <= uint64(len(held.windows))) {
-			continue
-		}
+		return !slices.Contains(spaces, space) && shared*2 > len(held.windows)
+	})
+}
 
-		rank := []uint64{0, shared, held.at}
-		if same {
-			rank[0] = 1
-		}
+// latestVisitLocked is the key and the space of the latest visit that matches,
+// or "". The caller holds the lock.
+func (e *Engine) latestVisitLocked(
+	matches func(display uint32, space uint64, held visit) bool,
+) (string, uint64) {
+	var (
+		latest string
+		newest uint64
+		sid    uint64
+	)
 
-		if slices.Compare(rank, bestRank) > 0 {
-			best, bestSpace, bestRank = key, space, rank
+	for key, held := range e.visits {
+		display, space, _, ok := splitStateKey(key)
+		if ok && held.at > newest && matches(display, space, held) {
+			latest, newest, sid = key, held.at, space
 		}
 	}
 
-	return best, bestSpace
+	return latest, sid
+}
+
+// dropStatesLocked forgets the states whose key starts with prefix, and reports
+// how many there were. The caller holds the lock.
+func (e *Engine) dropStatesLocked(prefix string) int {
+	dropped := 0
+
+	for key := range e.states {
+		if strings.HasPrefix(key, prefix) {
+			delete(e.states, key)
+			delete(e.writtenAt, key)
+
+			dropped++
+		}
+	}
+
+	return dropped
 }

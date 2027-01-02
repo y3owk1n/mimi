@@ -165,16 +165,12 @@ func (e *Engine) Reset(all bool) (int, error) {
 	for display, sid := range ids {
 		prefix := spaceKeyPrefix(display, sid)
 
-		for key := range e.states {
-			if !strings.HasPrefix(key, prefix) {
-				continue
-			}
+		dropped += e.dropStatesLocked(prefix)
 
-			delete(e.states, key)
-			delete(e.writtenAt, key)
-
-			dropped++
-		}
+		// This counts as a visit, so the next pass does not adopt the states of
+		// an earlier one.
+		e.writes++
+		e.visits[prefix] = visit{windows: e.visits[prefix].windows, at: e.writes}
 	}
 
 	return dropped, nil

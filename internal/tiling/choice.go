@@ -99,6 +99,16 @@ func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error)
 		)
 	}
 
+	// A space with no visit may still adopt the layout it had before, which must
+	// not replace the one chosen now.
+	_, seen := e.visits[spaceKeyPrefix(front.displayID, front.spaceID)]
+	if !seen && len(e.visits) > 0 {
+		_, err = e.inputsLocked(Event{Kind: EventReload})
+		if err != nil {
+			return Choices{}, err
+		}
+	}
+
 	now, before := e.choicesLocked(front), e.layoutAtLocked(front)
 
 	err = e.keepChoiceLocked(front.spaceID, now.resolve(name))
