@@ -77,7 +77,7 @@ func (e *Engine) Choices() (Choices, error) {
 
 // ChooseLayout switches the space in front to the layout name, or to the next,
 // the previous or the configured one, and lays its windows out. The choice
-// lasts until the daemon restarts or the config names other layouts.
+// lasts until the user logs out or the config names other layouts.
 func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -105,6 +105,8 @@ func (e *Engine) ChooseLayout(ctx context.Context, name string) (Choices, error)
 	if err != nil {
 		return Choices{}, err
 	}
+
+	e.saveLocked()
 
 	if e.layoutAtLocked(front) == before {
 		return now, nil

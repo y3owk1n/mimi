@@ -237,7 +237,7 @@ Every field is optional. An empty object, or nothing at all, changes nothing.
 | Field | Type | mimi does |
 | --- | --- | --- |
 | `frames` | array of placement | Applies every one in a single write, after `before` and `focus`. A window not named keeps its place this pass and stays managed. |
-| `state` | any JSON | Keeps it for the next pass on this display, space, and layout. Omit the key to keep the previous state. Print `null` to clear it. mimi keeps at most 64 states and drops the one written longest ago past that. |
+| `state` | any JSON | Keeps it for the next pass on this display, space, and layout, also after a restart of the daemon in the same login. Omit the key to keep the previous state. Print `null` to clear it. mimi keeps at most 64 states and drops the one written longest ago past that. |
 | `focus` | integer | Gives that window keyboard focus before the frames move. A window that cannot be focused logs at debug and the frames still apply. |
 | `unmanaged` | array of integer | Stops watching those windows. A drag of one raises no pass and shows no drop zone, unless the user holds a modifier key. mimi hands them back in the input's `unmanaged`. mimi reclassifies only the windows this input listed, so a run for one display changes nothing on another. A window stays unmanaged until a later run for the same display leaves it out. |
 | `stacks` | array of stack | Keeps them for the tab bar and hands them back in the input. mimi drops a stack that names fewer than two windows, or whose windows do not all have the same frame in this output, and the frames still apply. |

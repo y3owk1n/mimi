@@ -115,12 +115,12 @@ func (e *Engine) State() State {
 // null. It reports how many entries it dropped. With all set it forgets every
 // space instead.
 //
-// This is the way out of a layout that has tied its own state in a knot.
-// Without it the only way was restarting the daemon, which threw away every
-// display's state rather than the one that had gone wrong.
+// The user runs it when the state of a layout has gone wrong. A restart of the
+// daemon keeps the state.
 func (e *Engine) Reset(all bool) (int, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	defer e.saveLocked()
 
 	// A minimum belongs to a window, not to a space, so any reset forgets
 	// them all.

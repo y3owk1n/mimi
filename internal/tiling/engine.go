@@ -233,6 +233,13 @@ type Engine struct {
 	// window server's identifier for the space.
 	configLayouts atomic.Pointer[config.TilingConfig]
 	chosen        map[uint64]string
+	// chosenFor is the layoutSignature of the config chosen was made under.
+	chosenFor string
+	// savePath is the file the engine saves to, or "", session the login it
+	// runs in, and lastSaved what the file holds.
+	savePath  string
+	session   string
+	lastSaved []byte
 	// failure is the layout that failed on its last run, or nil, and
 	// failureListeners hear when that starts and ends.
 	failure          atomic.Pointer[Failure]
@@ -299,8 +306,14 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 
 	// A layout the user switched to gives way to a change of the layouts in the
 	// config, which would otherwise seem to do nothing.
-	if !cfg.Enabled || layoutSignature(e.layouts) != layoutSignature(cfg) {
+	// A layout restored from before a restart is kept while tiling has not been on
+	// yet. Tiling stays off until the user allows Accessibility.
+	if e.configuredOn && !cfg.Enabled {
 		e.chosen = nil
+	}
+
+	if cfg.Enabled && e.chosenFor != layoutSignature(cfg) {
+		e.chosen, e.chosenFor = nil, layoutSignature(cfg)
 	}
 
 	e.configLayouts.Store(&cfg)
@@ -900,6 +913,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 	}
 
 	e.keepAsksLocked(inputs, outputs)
+	e.saveLocked()
 
 	frames = append(frames, droppedLoose(event, inputs, outputs)...)
 	e.reserveForStacks(inputs, frames)
