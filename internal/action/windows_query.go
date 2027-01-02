@@ -248,6 +248,22 @@ func QueryActiveSpaceIDs() (map[uint32]uint64, error) {
 	return defaultExecutor.QueryActiveSpaceIDs()
 }
 
+// QuerySpaceIDs lists the window server's identifier of every space on the
+// desktop mimi is running on, in Mission Control order.
+func QuerySpaceIDs() ([]uint64, error) {
+	spaces, err := defaultExecutor.desktop.Spaces()
+	if err != nil {
+		return nil, err
+	}
+
+	ids := make([]uint64, 0, len(spaces))
+	for _, space := range spaces {
+		ids = append(ids, space.ID)
+	}
+
+	return ids, nil
+}
+
 // QueryFullScreenDisplays reports the displays of the desktop mimi is
 // running on that show a full-screen space in front.
 func QueryFullScreenDisplays() (map[uint32]bool, error) {

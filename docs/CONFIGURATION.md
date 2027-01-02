@@ -224,7 +224,7 @@ layout = "~/.config/mimi/tiling/monocle.py"
 
 An entry with both `display` and `space` applies when both match. The last entry that matches decides, and `tiling.layout` covers the rest. You can leave `tiling.layout` out. mimi then does not tile a space that no entry matches.
 
-Each layout remembers its own state for each space, so switching back picks up where you left it. mimi saves the states in `tiling.json` beside `settings.pid_file`, and reads them back when it restarts. They last until you log out, because macOS numbers the windows anew for each login.
+Each layout remembers its own state for each space, so switching back picks up where you left it. mimi saves the states in `tiling.json` beside `settings.pid_file`, and reads them back when it restarts. They last until you log out, because macOS numbers the windows anew for each login. When you connect a display again, its spaces get their states back.
 
 ### When a pass runs
 

@@ -131,6 +131,7 @@ func (e *Engine) Reset(all bool) (int, error) {
 
 		clear(e.states)
 		clear(e.writtenAt)
+		clear(e.visits)
 		clear(e.unmanaged)
 
 		return dropped, nil

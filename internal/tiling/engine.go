@@ -121,6 +121,8 @@ type Engine struct {
 	// this the map would only ever grow.
 	writes    uint64
 	writtenAt map[string]uint64
+	// visits is the last pass on each space, by display and space.
+	visits map[string]visit
 	// unmanaged is every window the layout said it is leaving alone, by
 	// number, as of the last run that was given that window. The engine
 	// watches nothing in here. It raises no pass for a drag of one and
@@ -269,6 +271,7 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 		stacks:      map[uint32][]PlacedStack{},
 		taken:       map[uint32]float64{},
 		writtenAt:   map[string]uint64{},
+		visits:      map[string]visit{},
 		pending:     map[string]bool{},
 		applied:     map[uint32]action.Frame{},
 		requested:   map[uint32]action.Frame{},
@@ -914,6 +917,7 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 		before = append(before, out.Before...)
 		after = append(after, out.After...)
 
+		e.keepVisitLocked(input)
 		e.keepUnmanaged(input, out)
 		e.keepStacks(input, out.Frames, out.Stacks)
 	}

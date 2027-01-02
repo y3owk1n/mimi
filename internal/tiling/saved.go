@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,12 @@ type savedState struct {
 	State json.RawMessage `json:"state"`
 }
 
+// savedVisit is one visit as the file holds it, under its key.
+type savedVisit struct {
+	Key     string   `json:"key"`
+	Windows []uint32 `json:"windows"`
+}
+
 // saved is what the engine keeps in a file, so that a restart of the daemon
 // loses none of it.
 type saved struct {
@@ -26,7 +33,9 @@ type saved struct {
 	// windows and spaces anew for the next one.
 	Session string `json:"session"`
 	// States is in the order the layouts wrote them, oldest first.
-	States    []savedState `json:"states"`
+	States []savedState `json:"states"`
+	// Visits is in the order the passes ran, oldest first.
+	Visits    []savedVisit `json:"visits"`
 	Unmanaged []uint32     `json:"unmanaged"`
 	// Chosen is the layouts the user switched spaces to, and ChosenFor the
 	// layouts of the config at that time.
@@ -74,6 +83,11 @@ func (e *Engine) Remember(path, session string) {
 		e.keepState(state.Key, state.State)
 	}
 
+	for _, at := range held.Visits {
+		e.writes++
+		e.visits[at.Key] = visit{windows: at.Windows, at: e.writes}
+	}
+
 	for _, number := range held.Unmanaged {
 		e.unmanaged[number] = true
 	}
@@ -115,17 +129,22 @@ func (e *Engine) savedLocked() saved {
 	held := saved{
 		Session:   e.session,
 		States:    make([]savedState, 0, len(e.states)),
+		Visits:    make([]savedVisit, 0, len(e.visits)),
 		Unmanaged: make([]uint32, 0, len(e.unmanaged)),
 		Chosen:    e.chosen,
 		ChosenFor: e.chosenFor,
 	}
 
-	for key, state := range e.states {
-		held.States = append(held.States, savedState{Key: key, State: state})
+	for _, key := range e.stateKeysLocked() {
+		held.States = append(held.States, savedState{Key: key, State: e.states[key]})
 	}
 
-	slices.SortFunc(held.States, func(left, right savedState) int {
-		return cmp.Compare(e.writtenAt[left.Key], e.writtenAt[right.Key])
+	for key, at := range e.visits {
+		held.Visits = append(held.Visits, savedVisit{Key: key, Windows: at.windows})
+	}
+
+	slices.SortFunc(held.Visits, func(left, right savedVisit) int {
+		return cmp.Compare(e.visits[left.Key].at, e.visits[right.Key].at)
 	})
 
 	for number := range e.unmanaged {
@@ -135,6 +154,14 @@ func (e *Engine) savedLocked() saved {
 	slices.Sort(held.Unmanaged)
 
 	return held
+}
+
+// stateKeysLocked is the key of every state, the one written longest ago first.
+// The caller holds the lock.
+func (e *Engine) stateKeysLocked() []string {
+	return slices.SortedFunc(maps.Keys(e.states), func(left, right string) int {
+		return cmp.Compare(e.writtenAt[left], e.writtenAt[right])
+	})
 }
 
 // replaceFile writes data to path in one step, so a daemon that stops halfway
