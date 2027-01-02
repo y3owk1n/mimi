@@ -540,6 +540,10 @@ func (e *Engine) buildInputsLocked(event Event, read desktopRead) []Input {
 			input.Windows = append(input.Windows, win)
 		}
 
+		if len(input.Windows) > 0 {
+			e.adoptLocked(input, read.spaceIDs)
+		}
+
 		if len(input.Windows) == 0 || e.layoutOfLocked(input) == "" {
 			// No layout runs here, so no tab bar belongs here.
 			delete(e.stacks, display.ID)

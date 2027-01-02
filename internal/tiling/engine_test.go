@@ -34,11 +34,13 @@ const (
 
 // fakeDesktop is a desktop made of values; every apply lands input applied.
 type fakeDesktop struct {
-	mu       sync.Mutex
-	space    int
-	windows  action.WindowsInfo
-	displays []action.DisplayEntry
-	spaces   map[uint32]int
+	// allSpaces is every space by id, for a test where one is gone.
+	allSpaces []uint64
+	mu        sync.Mutex
+	space     int
+	windows   action.WindowsInfo
+	displays  []action.DisplayEntry
+	spaces    map[uint32]int
 	// spaceIDs is which space is in front per display, when a test names
 	// one; otherwise an id is derived from the space's index, so distinct
 	// spaces stay distinct without every test naming ids.
@@ -100,6 +102,15 @@ func (d *fakeDesktop) ActiveSpaces() (map[uint32]int, error) {
 	}
 
 	return spaces, nil
+}
+
+// SpaceIDs is every space, in a test that names them.
+func (d *fakeDesktop) SpaceIDs() ([]uint64, error) {
+	if d.allSpaces == nil {
+		return nil, derrors.New(derrors.CodeActionFailed, "the test names no spaces")
+	}
+
+	return d.allSpaces, nil
 }
 
 func (d *fakeDesktop) ActiveSpaceIDs() (map[uint32]uint64, error) {
