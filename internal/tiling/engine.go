@@ -149,6 +149,8 @@ type Engine struct {
 	// drawing, by number. Like unmanaged, it keeps an entry for a window that
 	// has closed.
 	taken map[uint32]float64
+	// narrowed is each window tiling.single_max_width made narrower.
+	narrowed map[uint32]narrowing
 	// held is the tab being dragged outside every bar, or nil.
 	held atomic.Pointer[heldTab]
 	// seen is every window the last pass laid out, by number, nil before the
@@ -272,6 +274,7 @@ func New(desktop Desktop, serialize Serializer, logger *zap.SugaredLogger) *Engi
 		visible:     map[int]action.Frame{},
 		stacks:      map[uint32][]PlacedStack{},
 		taken:       map[uint32]float64{},
+		narrowed:    map[uint32]narrowing{},
 		writtenAt:   map[string]uint64{},
 		visits:      map[string]visit{},
 		picked:      map[uint64]bool{},
@@ -831,7 +834,7 @@ func (e *Engine) reduceAll(ctx context.Context, inputs []Input) ([]Output, error
 	}
 
 	for index, input := range inputs {
-		limitSingle(input, outputs[index], float64(e.layouts.SingleMaxWidth))
+		outputs[index].narrowed = e.limitSingleLocked(input, outputs[index])
 	}
 
 	return outputs, nil
@@ -924,6 +927,14 @@ func (e *Engine) passLocked(ctx context.Context, event Event) error {
 
 		before = append(before, out.Before...)
 		after = append(after, out.After...)
+
+		for _, win := range input.Windows {
+			delete(e.narrowed, win.Number)
+		}
+
+		if out.narrowed.number != 0 {
+			e.narrowed[out.narrowed.number] = out.narrowed
+		}
 
 		e.keepVisitLocked(input)
 		e.keepUnmanaged(input, out)

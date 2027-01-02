@@ -163,6 +163,9 @@ type Output struct {
 	// lists. A layout that leaves it out is sent only what mimi tiling cmd
 	// names.
 	Commands []string `json:"commands,omitempty"`
+
+	// narrowed is the frame the engine narrowed after the layout returned it.
+	narrowed narrowing
 }
 
 // Target is the window a drag would act on and how, as the layout names

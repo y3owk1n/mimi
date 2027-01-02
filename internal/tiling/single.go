@@ -1,17 +1,28 @@
 package tiling
 
 import (
+	"math"
 	"slices"
 
 	"github.com/y3owk1n/mimi/internal/action"
 )
 
-// limitSingle narrows the frame of the only window out tiles to maxWidth
-// points, in the middle of the frame the layout gave it. 0 is no limit. A
-// window that cannot get that narrow gets its smallest width.
-func limitSingle(input Input, out Output, maxWidth float64) {
+// narrowing is a frame the width limit changed. The layout gave the window the
+// width from, and it got the width to.
+type narrowing struct {
+	number uint32
+	from   float64
+	to     float64
+}
+
+// limitSingleLocked narrows the frame of the only window out tiles to
+// tiling.single_max_width points, in the middle of the frame the layout gave it,
+// and returns what it changed. A window that cannot get that narrow gets its
+// smallest width. The caller holds the lock.
+func (e *Engine) limitSingleLocked(input Input, out Output) narrowing {
+	maxWidth := float64(e.layouts.SingleMaxWidth)
 	if maxWidth <= 0 {
-		return
+		return narrowing{}
 	}
 
 	var (
@@ -19,15 +30,17 @@ func limitSingle(input Input, out Output, maxWidth float64) {
 		count  int
 	)
 
+	floating := e.leftAloneLocked(input, out)
+
 	for _, win := range input.Windows {
-		if !slices.Contains(out.Unmanaged, win.Number) {
+		if !slices.Contains(floating, win.Number) {
 			single = win
 			count++
 		}
 	}
 
 	if count != 1 {
-		return
+		return narrowing{}
 	}
 
 	if single.MinSize != nil {
@@ -37,8 +50,28 @@ func limitSingle(input Input, out Output, maxWidth float64) {
 	for index := range out.Frames {
 		frame := &out.Frames[index]
 		if frame.Number == single.Number && frame.Frame.Width > maxWidth {
-			frame.Frame.X += (frame.Frame.Width - maxWidth) / 2 //nolint:mnd // the middle
+			narrowed := narrowing{number: single.Number, from: frame.Frame.Width, to: maxWidth}
+			frame.Frame.X += narrowed.side()
 			frame.Frame.Width = maxWidth
+
+			return narrowed
 		}
+	}
+
+	return narrowing{}
+}
+
+// side is the room the limit left on each side of the window.
+func (n narrowing) side() float64 { return (n.from - n.to) / 2 } //nolint:mnd // two sides
+
+// giveBackWidth gives a window the width limit narrowed the width its layout
+// gave it, in the inputs, as giveBackTaken does for the height of a tab bar. A
+// window the user made wider or narrower since keeps its own. The caller holds
+// the lock.
+func (e *Engine) giveBackWidth(win *action.WindowEntry) {
+	narrowed, ok := e.narrowed[win.Number]
+	if ok && math.Abs(win.Frame.Width-narrowed.to) <= samePoint {
+		win.Frame.X -= narrowed.side()
+		win.Frame.Width = narrowed.from
 	}
 }

@@ -180,12 +180,13 @@ func (e *Engine) reserveForStacks(inputs []Input, frames []action.WindowFrame) {
 // giveBackTaken adds the room taken off each stacked window to its frame and
 // its minimum height in the inputs. The layout then sees the window where it
 // put it. Without this, a drag of one edge would read as a drag of the top edge
-// too, and a window at its minimum height would be given too little. The caller
-// holds the lock.
+// too, and a window at its minimum height would be given too little. It gives back
+// the width tiling.single_max_width took too. The caller holds the lock.
 func (e *Engine) giveBackTaken(inputs []Input) {
 	for _, input := range inputs {
 		for index := range input.Windows {
 			win := &input.Windows[index]
+			e.giveBackWidth(win)
 
 			height := e.taken[win.Number]
 			if height == 0 {
