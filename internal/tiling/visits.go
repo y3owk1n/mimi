@@ -11,6 +11,12 @@ type spaceLister interface {
 	SpaceIDs() ([]uint64, error)
 }
 
+// spanner is a Desktop that can tell when every display shows the same space,
+// which is when Displays have separate Spaces is off.
+type spanner interface {
+	SpacesSpanDisplays() bool
+}
+
 // visit is what the last pass on one space of one display found there.
 type visit struct {
 	windows []uint32
@@ -93,8 +99,12 @@ func (e *Engine) adoptLocked(input Input, inFront map[uint32]uint64) {
 func (e *Engine) visitBeforeLocked(input Input, inFront map[uint32]uint64) (string, uint64) {
 	own, seen := e.visits[spaceKeyPrefix(input.Display.ID, input.spaceID)]
 
-	// Every display shows the same space when Displays have separate Spaces is
-	// off, and each keeps its own states then.
+	// When spaces span displays, each display keeps states of its own for a
+	// space. Only a display with none takes the ones of a display that is gone.
+	if spans, can := e.desktop.(spanner); can && seen && spans.SpacesSpanDisplays() {
+		return "", 0
+	}
+
 	was, before := e.latestVisitLocked(func(display uint32, space uint64, held visit) bool {
 		return space == input.spaceID && inFront[display] != space && held.at > own.at
 	})

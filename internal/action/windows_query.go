@@ -264,6 +264,10 @@ func QuerySpaceIDs() ([]uint64, error) {
 	return ids, nil
 }
 
+// QuerySpacesSpanDisplays reports whether every display shows the same space,
+// as they do when Displays have separate Spaces is off.
+func QuerySpacesSpanDisplays() bool { return native.SpacesSpanDisplays() }
+
 // QueryFullScreenDisplays reports the displays of the desktop mimi is
 // running on that show a full-screen space in front.
 func QueryFullScreenDisplays() (map[uint32]bool, error) {

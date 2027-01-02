@@ -125,6 +125,59 @@ func TestEngine_Pass_TakesTheLatestStateOfASpaceThatMoved(t *testing.T) {
 	}
 }
 
+// spanningDesktop is a desktop whose displays all show the same space.
+type spanningDesktop struct{ *fakeDesktop }
+
+func (spanningDesktop) SpacesSpanDisplays() bool { return true }
+
+// TestEngine_Pass_KeepsTheStateOfADisplayWhenAnotherOneGoes pins that with one
+// space over every display, a display keeps its state when another one that ran
+// later is unplugged, and that one has its state back when it returns.
+func TestEngine_Pass_KeepsTheStateOfADisplayWhenAnotherOneGoes(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	desktop := newDesktop()
+	desktop.windows = windowsNumbered(1, 2, 3)
+	desktop.allSpaces = []uint64{5000}
+
+	engine := tiling.New(spanningDesktop{desktop}, nil, nil)
+	engine.Update(enabled(countLayout), shell)
+
+	passes := func(display uint32, count int) string {
+		t.Helper()
+
+		desktop.displays[0].ID = display
+		desktop.spaceIDs = map[uint32]uint64{display: 5000}
+
+		inputs, _, err := engine.Preview(ctx, tiling.Event{Kind: tiling.EventPreview})
+		if err != nil {
+			t.Fatalf("Preview() error = %v", err)
+		}
+
+		for range count {
+			err = engine.Pass(ctx, tiling.Event{Kind: created})
+			if err != nil {
+				t.Fatalf("Pass() error = %v", err)
+			}
+		}
+
+		return string(inputs[0].State)
+	}
+
+	passes(7, 1)
+	// Display 8 is new, so it starts from the state of 7, which is gone.
+	passes(8, 3)
+
+	if got := passes(7, 0); got != "1" {
+		t.Fatalf("state = %s, want 1", got)
+	}
+
+	if got := passes(9, 0); got != "4" {
+		t.Fatalf("state = %s, want 4", got)
+	}
+}
+
 // TestEngine_Reset_LastsThroughAReconnect pins that a display that connects
 // again after a reset starts from null, and not from an older state.
 func TestEngine_Reset_LastsThroughAReconnect(t *testing.T) {

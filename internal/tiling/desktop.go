@@ -43,6 +43,9 @@ func (LiveDesktop) ActiveSpaceIDs() (map[uint32]uint64, error) {
 // SpaceIDs is every space.
 func (LiveDesktop) SpaceIDs() ([]uint64, error) { return action.QuerySpaceIDs() }
 
+// SpacesSpanDisplays is whether every display shows the same space.
+func (LiveDesktop) SpacesSpanDisplays() bool { return action.QuerySpacesSpanDisplays() }
+
 // FullScreenDisplays is the set of displays showing a full-screen space.
 func (LiveDesktop) FullScreenDisplays() (map[uint32]bool, error) {
 	return action.QueryFullScreenDisplays()
