@@ -332,14 +332,18 @@ func (e *Executor) focusFrontWindowOn(index int) error {
 		return nil
 	}
 
-	windows := e.desktop.WindowsOnSpace(target)
-	if len(windows) == 0 {
+	number, err := e.frontNumberOn(target)
+	if err != nil {
+		return err
+	}
+
+	if number == 0 {
 		e.parkOn(target)
 
 		return nil
 	}
 
-	err = e.FocusWindowNumber(windows[0])
+	err = e.FocusWindowNumber(number)
 	if err != nil {
 		return derrors.Wrapf(
 			err,
@@ -350,6 +354,35 @@ func (e *Executor) focusFrontWindowOn(index int) error {
 	}
 
 	return nil
+}
+
+// frontNumberOn is the number of the front window on the space with this
+// identifier, or 0 when it has none. A window on top is on every space and in
+// front of every other, so it does not count.
+func (e *Executor) frontNumberOn(space uint64) (uint32, error) {
+	numbers := e.desktop.WindowsOnSpace(space)
+	if len(numbers) == 0 {
+		return 0, nil
+	}
+
+	listed, _, err := e.desktop.FocusableWindows()
+	if err != nil {
+		return 0, derrors.Wrapf(
+			err,
+			derrors.CodeActionFailed,
+			"failed to get focusable windows",
+		)
+	}
+
+	for _, number := range numbers {
+		if !slices.ContainsFunc(listed, func(win Window) bool {
+			return win.OnTop && win.Number == number
+		}) {
+			return number, nil
+		}
+	}
+
+	return 0, nil
 }
 
 // ensureSpaceExists is the one range check both space actions share. A space
@@ -391,17 +424,23 @@ func (e *Executor) resizeWindow(req geometry.Request, args WindowArgs) error {
 }
 
 // focusDirectional moves focus to the window nearest windows[currentIndex] in
-// the given direction. currentIndex may be -1 when no window is focused.
+// the given direction. currentIndex may be -1 when no window is focused. A
+// window on top is over the others and not beside them. Focus can move from it
+// but not to it.
 func (e *Executor) focusDirectional(
 	windows []Window,
 	currentIndex int,
 	dir geometry.Direction,
 ) error {
-	// A window whose frame cannot be read stays nil, which keeps every index
-	// here an index into windows.
+	// The frame stays nil for a window that is not a target or that cannot be
+	// read. Every index here is then an index into windows.
 	frames := make([]*geometry.Rect, len(windows))
 
 	for index, win := range windows {
+		if win.OnTop && index != currentIndex {
+			continue
+		}
+
 		frame, err := e.desktop.WindowFrame(win.ID)
 		if err != nil {
 			continue
@@ -429,12 +468,14 @@ func (e *Executor) focusDirectional(
 }
 
 // focusRecent focuses the window nearest the front after the focused one. The
-// window server keeps windows in the order they were last in front.
+// window server keeps windows in the order they were last in front, except for
+// one on top, which is always in front and does not count.
 func (e *Executor) focusRecent(windows []Window, focusedIndex int) error {
 	recent := -1
 
 	for index, win := range windows {
-		if index != focusedIndex && (recent < 0 || win.Order < windows[recent].Order) {
+		if index != focusedIndex && !win.OnTop &&
+			(recent < 0 || win.Order < windows[recent].Order) {
 			recent = index
 		}
 	}

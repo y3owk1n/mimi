@@ -6,7 +6,10 @@ package native
 */
 import "C"
 
-import "os"
+import (
+	"os"
+	"slices"
+)
 
 // Point is where the pointer is, in window coordinates.
 type Point struct {
@@ -107,9 +110,7 @@ func WindowAmong(
 
 // FrontWindowNumber is the number of the window in front, or 0 when there
 // is none: the frontmost application's first regular window as the window
-// server lists them, front to back. Accessibility's focused window is not
-// asked. Safari keeps reporting the window that was focused before when
-// the focus moved without a click.
+// server lists them, front to back, or the one FocusedOnTop names.
 func FrontWindowNumber() uint32 {
 	front, _ := FrontWindow()
 
@@ -124,11 +125,47 @@ func FrontWindow() (ListedWindow, bool) {
 		return ListedWindow{}, false
 	}
 
-	for _, win := range WindowList(true) {
-		if win.PID == pid && win.Layer == 0 && win.Regular && win.Alpha > 0 {
+	windows := WindowList(true)
+	onTop := focusedOnTop(windows, pid)
+
+	for _, win := range windows {
+		normal := win.PID == pid && win.Layer == 0 && win.Regular && win.Alpha > 0
+		if win.Number == onTop || (onTop == 0 && normal) {
 			return win, true
 		}
 	}
 
 	return ListedWindow{}, false
+}
+
+// OnTopLayer is the window server's layer for a window that stays over the
+// normal ones, such as a browser's picture in picture video.
+const OnTopLayer = 3
+
+// FocusedOnTop is the number of the window on top that has keyboard focus, or 0
+// when another window or a palette has it. windows is a WindowList of the
+// screen. A window on top is in front with or without the focus, so only its
+// application can tell. mimi asks only when the application in front has such a
+// window. Safari can name a window that lost the focus, so for a normal window
+// mimi uses the order of the window server.
+func FocusedOnTop(windows []ListedWindow) uint32 {
+	return focusedOnTop(windows, int(C.MimiFrontmostPid()))
+}
+
+func focusedOnTop(windows []ListedWindow, pid int) uint32 {
+	onTop := func(win ListedWindow) bool {
+		return win.PID == pid && win.Layer == OnTopLayer && win.Regular && win.Alpha > 0
+	}
+	if pid == 0 || !slices.ContainsFunc(windows, onTop) {
+		return 0
+	}
+
+	number := uint32(C.MimiFocusedStandardWindow(C.int(pid)))
+	if !slices.ContainsFunc(windows, func(win ListedWindow) bool {
+		return win.Number == number && onTop(win)
+	}) {
+		return 0
+	}
+
+	return number
 }

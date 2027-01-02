@@ -59,6 +59,8 @@ mimi action focus_window --number 4242
 | `recent` | The window that was in front before this one. Run it again to return |
 | `floating` | From a tiled window, the floating window that was in front last. From a floating window, the last tiled one. Needs the daemon running with tiling on |
 
+A browser's picture in picture video counts as a floating window. `next`, `prev`, `floating`, and `--number` go to it. The other words, `focus_display`, and a switch of space pass over it, since it is in front of every other window.
+
 | Flag | Description |
 | --- | --- |
 | `--same-app` | Stay within the app of the focused window. Works with every word |
@@ -397,7 +399,7 @@ $ mimi query window
 {"number":4242,"pid":501,"app":"Safari","bundleId":"com.apple.Safari","title":"Start Page","frame":{"x":100,"y":50,"width":1024,"height":768},"order":0,"space":2,"display":1}
 ```
 
-The fields are those of one window in `mimi query windows`.
+The fields are those of one window in `mimi query windows`, without `onTop`.
 
 ### `mimi query windows`
 
@@ -413,6 +415,7 @@ $ mimi query windows
 | `pid`, `app`, `bundleId` | The app |
 | `title`, `frame` | The title, and where the window is |
 | `order` | Its place from front to back, 0 for the one in front |
+| `onTop` | `true` for a window that stays over the others, such as a picture in picture video. Left out for the rest |
 | `space` | The space it is on, or 0 for a window on every space |
 | `display` | The display that holds its centre |
 
@@ -572,7 +575,7 @@ $ mimi tiling windows
 | `layout` | The layout of the window in front |
 | `tiled` | The windows a layout places, stacked ones too |
 | `floating` | The windows a layout leaves alone, as after `float_window` |
-| `keptOut` | The windows that a rule with `manage = false` keeps from the layout |
+| `keptOut` | The windows that a rule with `manage = false` keeps from the layout, and the ones that stay on top, such as a picture in picture video |
 | `stacks` | The windows of each stack, in the order of its tabs |
 
 A window in full screen, or on a display with no layout, is in no list. The lists are empty while the mode is `paused` or `off`.

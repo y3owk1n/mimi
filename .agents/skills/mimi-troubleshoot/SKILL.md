@@ -52,7 +52,7 @@ For tiling, fetch `docs/TILING.md` the same way and read When nothing happens.
 | A hook | `mimi config validate`, then `mimi hooks tail` in the background while the user does the thing, then `mimi hooks fire <kind>` with the values it printed | Validate names a misspelled hook. No line from `tail`, which needs the daemon, means macOS sent no event. `fire` runs the real command, and says which filter skipped it |
 | A hook, only under the login service | `env PATH=<service_path> "$(command -v mimi)" hooks fire <kind>` | Plain `fire` has the `PATH` of your terminal, so it works where the service fails. The `hook commands` check of doctor names the commands to fix |
 | Tiling | `mimi tiling preview`, then `mimi status` | Preview moves nothing and prints the error of the layout. Run it with as many windows open as when it failed, since doctor tries a layout with only a few made-up ones. With a daemon running, status has a `layout` line while the layout is broken |
-| One window is not tiled | `mimi tiling windows`, if the install has it | `floating` is the layout's choice, `keptOut` is a rule in the config. Without the command, compare `mimi query windows` with the preview |
+| One window is not tiled | `mimi tiling windows`, if the install has it | `floating` is the layout's choice, `keptOut` is a rule in the config, or a window that stays on top. Without the command, compare `mimi query windows` with the preview |
 | A config edit | `mimi status`, then `mimi config dump` | `last reload` says whether it applied and what needs a restart. The dump is the file as mimi reads it |
 | The daemon does not start | `mimi services status` | It prints the paths of the output files. A crash at startup is only in the stderr one |
 

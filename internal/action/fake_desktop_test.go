@@ -19,7 +19,9 @@ type fakeWindow struct {
 	// order is where the window sits in the stacking order, 0 for the one in
 	// front. Left unset it is 0 for every window, which is what a test with
 	// no interest in the stack wants.
-	order    int
+	order int
+	// onTop keeps the window over the others.
+	onTop    bool
 	frame    geometry.Rect
 	title    string
 	frameErr error
@@ -228,6 +230,7 @@ func (d *fakeDesktop) FocusableWindows() ([]action.Window, int, error) {
 			PID:    win.pid,
 			Number: win.number,
 			Order:  win.order,
+			OnTop:  win.onTop,
 		})
 
 		if win.frameErrOnce && d.enumerations > 0 {

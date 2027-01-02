@@ -29,6 +29,9 @@ type Window struct {
 	// is then sorted by position, so this is read off the listing before that
 	// sort and is the only record of it left.
 	Order int
+	// OnTop is whether the window stays over the normal ones, as a browser's
+	// picture in picture video does.
+	OnTop bool
 }
 
 // AppWindow is one window of an application as the window server lists it:
@@ -132,9 +135,9 @@ type Desktop interface {
 	FrontmostWindow() (Window, error)
 
 	// FrontWindow is the window in front in the window server's order, by pid
-	// and number, with its frame. It asks no application, so one that is not
-	// responding does not delay it. The Window has no ID. FrontWindow reports
-	// an error when no window is in front.
+	// and number, with its frame. It asks an application only when that one is
+	// in front with a window on top, and waits up to 100 ms for each answer. The
+	// Window has no ID. FrontWindow reports an error when no window is in front.
 	FrontWindow() (Window, geometry.Rect, error)
 
 	// SetWindowFrame moves and resizes one window.

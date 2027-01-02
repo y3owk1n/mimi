@@ -119,6 +119,46 @@ func TestExecutor_FocusFloating_SwitchesSides(t *testing.T) {
 	}
 }
 
+// TestExecutor_FocusWindow_OnTop pins which words reach a window on top, such as
+// a picture in picture video. Window 3 is on top. It is in front of every other
+// window with or without the focus.
+func TestExecutor_FocusWindow_OnTop(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name    string
+		focused int
+		args    action.FocusWindowArgs
+		want    action.WindowID
+	}{
+		{"next goes to it", 1, action.FocusWindowArgs{}, 3},
+		{"a direction goes past it", 1, action.FocusWindowArgs{Direction: "right"}, 4},
+		{"a direction starts from it", 2, action.FocusWindowArgs{Direction: "left"}, 2},
+		{"recent goes past it", 1, action.FocusWindowArgs{Recent: true}, 1},
+		{"recent goes back from it", 2, action.FocusWindowArgs{Recent: true}, 2},
+	}
+
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := rowOfWindows(4, test.focused)
+			desktop.windows[2].onTop = true
+
+			for index, order := range []int{2, 1, 0, 3} {
+				desktop.windows[index].order = order
+			}
+
+			err := action.NewExecutor(desktop).FocusWindow(test.args)
+			if err != nil {
+				t.Fatalf("FocusWindow() error = %v, want nil", err)
+			}
+
+			wantFocused(t, desktop, test.want)
+		})
+	}
+}
+
 func TestExecutor_FocusWindow_BackwardCyclingWrapsToLast(t *testing.T) {
 	t.Parallel()
 

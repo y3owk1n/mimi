@@ -79,7 +79,7 @@ func (e *Executor) frontmostDisplayIndex(displays []DisplayEntry) (int, error) {
 }
 
 // frontWindowOn is the window in front on display, by stacking order, among
-// windows.
+// windows. One on top is always in front, so it does not count.
 func frontWindowOn(display DisplayEntry, windows []WindowEntry) (WindowEntry, bool) {
 	var (
 		front WindowEntry
@@ -87,7 +87,7 @@ func frontWindowOn(display DisplayEntry, windows []WindowEntry) (WindowEntry, bo
 	)
 
 	for _, win := range windows {
-		if win.Display != display.Index {
+		if win.Display != display.Index || win.OnTop {
 			continue
 		}
 

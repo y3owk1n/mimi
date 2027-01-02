@@ -126,6 +126,8 @@ enum { kMimiEdgeTop, kMimiEdgeBottom, kMimiEdgeLeft, kMimiEdgeRight, kMimiEdgeCo
 // does not say.
 @property(nonatomic) double radius;
 @property(nonatomic) BOOL active;
+// level is the window's own level. A modal window is above the normal one.
+@property(nonatomic) int level;
 // painted is whether the edges hold the ring in the current style and
 // colour, drawn with paintedRadius.
 @property(nonatomic) BOOL painted;
@@ -164,6 +166,10 @@ static BOOL gHidden;
 // asks faster than the main thread draws.
 static atomic_int gQueued;
 static atomic_int gWantRefocus;
+// The last window given to MimiBordersSetFocusedOnTop.
+static atomic_uint gFocusedOnTop;
+// The windows on top that have had the focus and still exist.
+static NSMutableSet<NSNumber *> *gOnTop;
 
 #pragma mark - Helpers
 
@@ -178,13 +184,13 @@ static void mimiOrder(MimiBorder *border, int mode, uint32_t number) {
 	CFRelease(transaction);
 }
 
-// Put border right next to its window: under it outside, over it inside.
-// The focused window's inside border goes a level up instead. An
+// Put border right next to its window, at its level. An outside border goes
+// under the window and an inside one over it. The focused window's inside border goes a level up instead. An
 // application that raises its window cannot put it over a border there.
 // The focused window is in front, so a ring a level up draws over nothing
 // else, unless a window of another application floats over it.
 static void mimiOrderBeside(MimiBorder *border, uint32_t number) {
-	int level = gStyle.inside && border.active ? kCGNormalWindowLevel + 1 : kCGNormalWindowLevel;
+	int level = gStyle.inside && border.active ? border.level + 1 : border.level;
 	CFTypeRef transaction = SLSTransactionCreate(SLSMainConnectionID());
 	for (int i = 0; i < kMimiEdgeCount; i++) {
 		uint32_t edge = border->edges[i].number;
@@ -761,9 +767,10 @@ static void mimiFollowBordered(void) {
 // focused window is found again. It is the front process's window nearest
 // the front, among the windows the borders are drawn for. A floating window
 // stays in front of the process's other windows whether it has the focus or
-// not, so it counts only when the process has no other window.
-// Accessibility's focused window is not asked. Safari keeps reporting the
-// window that was focused before when the focus moved without a click.
+// not, so it counts only when it is the one in gFocusedOnTop, or when the
+// process has no other window. Accessibility is not asked about the rest.
+// Safari keeps reporting the window that was focused before when the focus
+// moved without a click.
 static void mimiSyncOnMain(BOOL refocus) {
 	if (!gEnabled)
 		return;
@@ -781,7 +788,21 @@ static void mimiSyncOnMain(BOOL refocus) {
 	NSArray<NSNumber *> *numbers =
 	    CFBridgingRelease(MimiCopyRealWindowsOnSpaces((__bridge CFArrayRef)spaces, &radiiRef));
 	NSArray<NSNumber *> *radii = CFBridgingRelease(radiiRef);
+	// The window server does not count Firefox's picture in picture video as a
+	// real window. A window on top is added once it has had the focus, and keeps
+	// its border after that.
+	uint32_t focusedOnTop = atomic_load(&gFocusedOnTop);
+	if (focusedOnTop)
+		[gOnTop addObject:@(focusedOnTop)];
+	for (NSNumber *number in gOnTop) {
+		if ([numbers containsObject:number])
+			continue;
+		numbers = [numbers arrayByAddingObject:number];
+		radii = [radii arrayByAddingObject:@(MimiWindowRadius(number.unsignedIntValue))];
+	}
 	CFArrayRef described = mimiDescribe(numbers);
+	if (described)
+		[gOnTop intersectSet:[NSSet setWithArray:[(__bridge NSArray *)described valueForKey:(id)kCGWindowNumber]]];
 
 	pid_t self = getpid();
 	// The window server lists the windows on the screen front to back.
@@ -797,7 +818,7 @@ static void mimiSyncOnMain(BOOL refocus) {
 			if ([info[(id)kCGWindowOwnerPID] intValue] != frontPid || ![real containsObject:info[(id)kCGWindowNumber]])
 				continue;
 			uint32_t number = [info[(id)kCGWindowNumber] unsignedIntValue];
-			if ([info[(id)kCGWindowLayer] intValue] != kMimiFloatingLevel) {
+			if (number == focusedOnTop || [info[(id)kCGWindowLayer] intValue] != kMimiFloatingLevel) {
 				focused = number;
 				break;
 			}
@@ -855,7 +876,9 @@ static void mimiSyncOnMain(BOOL refocus) {
 		NSUInteger at = [numbers indexOfObject:key];
 		double radius = at < radii.count ? radii[at].doubleValue : -1;
 		BOOL reshaped = radius != border.radius;
-		BOOL releveled = border.active != active;
+		int level = [info[(id)kCGWindowLayer] intValue];
+		BOOL releveled = border.active != active || border.level != level;
+		border.level = level;
 		border.radius = radius;
 		if (fresh || reshaped || !CGRectEqualToRect(border.targetBounds, bounds) || releveled) {
 			mimiDrawBorder(border, bounds, active);
@@ -922,8 +945,10 @@ void MimiBordersSetStyle(const MimiBorderStyle *style) {
 	MimiBorderStyle copy = *style;
 	dispatch_async(dispatch_get_main_queue(), ^{
 		mimiWatchAppearance();
-		if (!gBorders)
+		if (!gBorders) {
 			gBorders = [NSMutableDictionary new];
+			gOnTop = [NSMutableSet new];
+		}
 		// A border drawn on the other side of its window has to change
 		// places with it, so a change of placement starts over.
 		if (gEnabled && gStyle.inside != copy.inside)
@@ -946,6 +971,8 @@ void MimiBordersSync(int refocus) {
 		mimiSyncOnMain(want);
 	});
 }
+
+void MimiBordersSetFocusedOnTop(uint32_t number) { atomic_store(&gFocusedOnTop, number); }
 
 void MimiBordersClear(void) {
 	dispatch_async(dispatch_get_main_queue(), ^{

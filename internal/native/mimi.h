@@ -14,6 +14,9 @@ bool MimiAXIsRealWindow(AXUIElementRef element, AXUIElementRef appElement);
 /// MimiAXIsRealWindow, which sets answered to false when the application did
 /// not answer in time.
 bool MimiAXReadRealWindow(AXUIElementRef element, AXUIElementRef appElement, bool *answered);
+/// Whether the window has the standard subrole. An application's palettes and
+/// panels have another one, and a browser's picture in picture video has this.
+bool MimiAXIsStandardWindow(AXUIElementRef window);
 
 #pragma mark - Window Functions
 
@@ -23,6 +26,9 @@ void *MimiGetFrontmostWindow(void);
 /// server answers, so an application that is not responding does not delay it.
 /// Accessibility answers when the window server does not.
 int MimiFrontmostPid(void);
+/// The number of the window the application says has its focus, or 0 when that
+/// is no standard window. It waits up to 100 ms for each answer.
+uint32_t MimiFocusedStandardWindow(int pid);
 /// Activate a window's application and focus the window. A newer focus stops an
 /// older one that is still waiting for its application, which then returns 1.
 int MimiActivateWindow(void *window);
@@ -34,7 +40,9 @@ bool MimiActivationReplaced(uint64_t turn);
 int MimiActivateWindowInTurn(void *window, uint64_t turn);
 /// Return the process identifier of the application owning the window, or 0.
 int MimiGetWindowPID(void *window);
-/// Whether the window is a real top-level window, by MimiAXIsRealWindow.
+/// Return 0 when the window is not a real top-level one. Return 1 when it is, or
+/// 2 when it also has the standard subrole. MimiAXIsRealWindow decides what is
+/// real.
 int MimiWindowIsReal(void *window);
 /// Return the window server's number for the window, or 0 when it has none.
 uint32_t MimiGetWindowNumber(void *window);
@@ -144,9 +152,9 @@ int MimiSetWindowPosition(void *window, double x, double y);
 double *MimiCopyWindowList(int onScreenOnly, int *count, char ***names);
 
 /// An application's windows as Accessibility lists them, each with its
-/// window server number and whether it is a real top-level window, for the
-/// ones that have a number. The caller releases each element and frees the
-/// arrays.
+/// window server number, for the ones that have one. *windows has 0 for a window
+/// that is no real top-level one, 1 for a real one, and 2 for a real one with
+/// the standard subrole. The caller releases each element and frees the arrays.
 void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **numbers, int **windows, bool *answered);
 
 #pragma mark - Tiling Margins

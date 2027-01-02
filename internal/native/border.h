@@ -46,10 +46,15 @@ void MimiBordersSetStyle(const MimiBorderStyle *style);
 
 /// Bring the borders up to date with the windows: add one for a window
 /// without, move one whose window moved, drop one whose window is gone.
-/// With refocus set, ask Accessibility which window is focused first; a
-/// drag leaves focus where it was, so a caller reporting one leaves it
-/// unset. Calls made before the last one has run are folded into it.
+/// With refocus set, find the focused window first. A drag leaves focus
+/// where it was, so a caller reporting one leaves it unset. Calls made before
+/// the last one has run are folded into it.
 void MimiBordersSync(int refocus);
+
+/// Set the window on top that has the focus, or 0 when another window has it.
+/// Later syncs use it. A sync runs on the main thread and must not wait for an
+/// application, so the caller finds the window.
+void MimiBordersSetFocusedOnTop(uint32_t number);
 
 /// Take every border off the screen and draw none until the next
 /// MimiBordersSetStyle.

@@ -495,8 +495,10 @@ int MimiWindowIsReal(void *window) {
 	}
 	bool real = MimiAXIsRealWindow((AXUIElementRef)window, appElement);
 	CFRelease(appElement);
+	if (!real)
+		return 0;
 
-	return real ? 1 : 0;
+	return MimiAXIsStandardWindow((AXUIElementRef)window) ? 2 : 1;
 }
 
 bool MimiGetWindowServerFrame(uint32_t number, double *result) {
@@ -683,7 +685,8 @@ void **MimiCopyApplicationWindowElements(int pid, int *count, unsigned int **num
 			}
 			elements[kept] = (void *)CFRetain(window);
 			ids[kept] = number;
-			realWindows[kept] = MimiAXReadRealWindow(window, appElement, answered) ? 1 : 0;
+			if (MimiAXReadRealWindow(window, appElement, answered))
+				realWindows[kept] = MimiAXIsStandardWindow(window) ? 2 : 1;
 			kept++;
 		}
 		CFRelease(value);
