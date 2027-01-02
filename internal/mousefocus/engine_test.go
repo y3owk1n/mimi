@@ -2,6 +2,7 @@ package mousefocus_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -11,8 +12,20 @@ import (
 	"github.com/y3owk1n/mimi/internal/native"
 )
 
-// fakeDesktop has two windows side by side, window 1 on the left and
-// window 2 on the right, and records every focus.
+// listed is the windows of the fake desktop. Windows 1 and 2 are side by side.
+// The pointer never finds the others, which can only be in front: 3 and 5 are
+// inside window 2, and 4 is partly outside it. Window 5 is on top.
+//
+//nolint:gochecknoglobals // read only
+var listed = map[uint32]native.ListedWindow{
+	1: {Number: 1, Frame: native.Frame{W: 500, H: 500}},
+	2: {Number: 2, Frame: native.Frame{X: 500, W: 500, H: 500}},
+	3: {Number: 3, Frame: native.Frame{X: 600, Y: 100, W: 200, H: 200}},
+	4: {Number: 4, Frame: native.Frame{X: 400, Y: 100, W: 200, H: 200}},
+	5: {Number: 5, Frame: native.Frame{X: 600, Y: 100, W: 200, H: 200}, Layer: native.OnTopLayer},
+}
+
+// fakeDesktop has the listed windows and records every focus.
 type fakeDesktop struct {
 	mu        sync.Mutex
 	front     uint32
@@ -24,21 +37,23 @@ type fakeDesktop struct {
 
 func (d *fakeDesktop) desktop() mousefocus.Desktop {
 	return mousefocus.Desktop{
-		WindowAt: func(p native.Point) (int, uint32, bool) {
+		WindowAt: func(p native.Point) (native.ListedWindow, bool) {
 			switch {
 			case p.X < 500:
-				return 10, 1, true
+				return listed[1], true
 			case p.X < 1000:
-				return 11, 2, true
+				return listed[2], true
 			default:
-				return 0, 0, false
+				return native.ListedWindow{}, false
 			}
 		},
-		Frontmost: func() uint32 {
+		Frontmost: func() (native.ListedWindow, bool) {
 			d.mu.Lock()
 			defer d.mu.Unlock()
 
-			return d.front
+			front, found := listed[d.front]
+
+			return front, found
 		},
 		ButtonDown: func() bool {
 			d.mu.Lock()
@@ -116,6 +131,39 @@ func TestEngine_FocusesTheWindowThePointerRestsOn(t *testing.T) {
 	}
 }
 
+// TestEngine_LeavesAWindowItWouldHide pins that the focused window keeps the
+// focus when the window under the pointer would hide it.
+func TestEngine_LeavesAWindowItWouldHide(t *testing.T) {
+	t.Parallel()
+
+	tests := map[string]struct {
+		front uint32
+		want  []uint32
+	}{
+		"all of it is inside":   {front: 3},
+		"part of it is outside": {front: 4, want: []uint32{2}},
+		"it stays on top":       {front: 5, want: []uint32{2}},
+		"no window is in front": {want: []uint32{2}},
+	}
+
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			desktop := &fakeDesktop{front: test.front}
+			moves, settled := runEngine(t, desktop, true)
+
+			moves <- native.Point{X: 700, Y: 400}
+
+			settled()
+
+			if got := desktop.focusedWindows(); !slices.Equal(got, test.want) {
+				t.Fatalf("focused = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestEngine_LeavesFocusAloneWhileAButtonIsDownOrOverNothing(t *testing.T) {
 	t.Parallel()
 
@@ -149,12 +197,12 @@ func TestEngine_SkipsAFocusWhoseWindowLeftThePointerWhileQueued(t *testing.T) {
 	var switchMu sync.Mutex
 
 	switched := false
-	fake.WindowAt = func(point native.Point) (int, uint32, bool) {
+	fake.WindowAt = func(point native.Point) (native.ListedWindow, bool) {
 		switchMu.Lock()
 		defer switchMu.Unlock()
 
 		if switched {
-			return 12, 3, true
+			return listed[3], true
 		}
 
 		return windowAt(point)
