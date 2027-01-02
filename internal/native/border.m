@@ -775,6 +775,10 @@ static void mimiCheckWindows(void) {
 }
 
 static void mimiApply(uint32_t event, uint32_t number) {
+	// Ordering a hidden border puts it back on the screen. The sync after Mission
+	// Control draws what changed.
+	if (gHidden)
+		return;
 	if (!gBorders[@(number)])
 		mimiCheckSheets();
 	else if (event == kMimiWindowServerReordered)
@@ -989,6 +993,9 @@ static void mimiSyncOnMain(BOOL refocus) {
 
 	if (made || dropped || moved)
 		mimiFollowBordered();
+	// A sheet may have opened or closed while the borders were down.
+	if (reshow)
+		mimiCheckSheets();
 }
 
 #pragma mark - C Interface
