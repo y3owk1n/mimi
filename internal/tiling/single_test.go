@@ -100,6 +100,9 @@ func TestEngine_Pass_GivesTheLayoutItsOwnWidthBack(t *testing.T) {
 		t.Fatalf("Pass() error = %v", err)
 	}
 
+	// The engine reads the windows back after a pass.
+	engine.Wait()
+
 	for _, test := range []struct{ now, want action.Frame }{
 		{
 			now:  action.Frame{X: 210, Y: 20, Width: 600, Height: 400},
