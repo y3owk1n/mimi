@@ -7,7 +7,6 @@
 #import <Carbon/Carbon.h>
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
-#include <os/lock.h>
 
 // Windows a layout stacked share one frame, so only the one in front is seen.
 // This draws a tab bar over them, which is how macOS shows several windows in
@@ -788,26 +787,6 @@ static void mimiRoundTabTrack(NSView *track, double radius) {
 
 static NSMutableArray<MimiTabBar *> *gBars;
 
-// The bars' window numbers, for other threads. gNumbersLock guards it.
-static NSSet<NSNumber *> *gBarNumbers;
-static os_unfair_lock gNumbersLock = OS_UNFAIR_LOCK_INIT;
-
-static void mimiKeepBarNumbers(void) {
-	NSMutableSet<NSNumber *> *numbers = [NSMutableSet set];
-	for (MimiTabBar *bar in gBars)
-		[numbers addObject:@((uint32_t)bar.window.windowNumber)];
-	os_unfair_lock_lock(&gNumbersLock);
-	gBarNumbers = numbers;
-	os_unfair_lock_unlock(&gNumbersLock);
-}
-
-bool MimiIsStackbar(uint32_t number) {
-	os_unfair_lock_lock(&gNumbersLock);
-	bool found = [gBarNumbers containsObject:@(number)];
-	os_unfair_lock_unlock(&gNumbersLock);
-	return found;
-}
-
 // macOS moves windows itself when a display comes, goes or changes size, so a
 // bar may no longer be where it was put.
 static void mimiWatchDisplays(void) {
@@ -1025,7 +1004,6 @@ static void mimiSyncTabBars(NSArray<MimiTabBarSpec *> *specs, MimiStackbarMotion
 	}
 
 	gBars = kept;
-	mimiKeepBarNumbers();
 }
 
 void MimiStackbarsSync(const MimiStackbar *bars, int count, const MimiStackTab *tabs, MimiStackbarMotion motion) {
@@ -1058,6 +1036,5 @@ void MimiStackbarsClear(void) {
 		for (MimiTabBar *bar in gBars)
 			[bar hide];
 		gBars = nil;
-		mimiKeepBarNumbers();
 	});
 }

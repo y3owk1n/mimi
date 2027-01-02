@@ -6,6 +6,10 @@
 
 #include <CoreGraphics/CoreGraphics.h>
 
+extern int SLSMainConnectionID(void);
+extern CGError SLSFindWindowAndOwner(
+    int cid, int filter, int count, int options, CGPoint *point, CGPoint *windowPoint, uint32_t *number, int *owner);
+
 // The monitor is a listen-only event tap on mouse moves, which is what an
 // NSEvent global monitor is underneath. It never swallows or delays an
 // event. The tap runs on the daemon's main run loop, so it is installed and
@@ -98,4 +102,13 @@ void MimiMouseMonitorStop(void) {
 		mimiMouseMonitorStopOnRunLoop();
 	});
 	CFRunLoopWakeUp(rl);
+}
+
+uint32_t MimiWindowNumberAtPoint(double x, double y) {
+	CGPoint point = CGPointMake(x, y);
+	CGPoint windowPoint;
+	uint32_t number = 0;
+	int owner = 0;
+	CGError error = SLSFindWindowAndOwner(SLSMainConnectionID(), 0, 1, 0, &point, &windowPoint, &number, &owner);
+	return error == kCGErrorSuccess ? number : 0;
 }

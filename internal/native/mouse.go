@@ -6,10 +6,7 @@ package native
 */
 import "C"
 
-import (
-	"os"
-	"slices"
-)
+import "slices"
 
 // Point is where the pointer is, in window coordinates.
 type Point struct {
@@ -60,49 +57,23 @@ func goMouseMoved(x, y C.double) {
 	}
 }
 
-// WindowAtPoint is the window under the point, the frontmost layer 0 window of
-// a regular application whose frame holds the point. It reads the window server
-// only. When a menu, a popover, a floating panel or a system prompt is in front
-// at that point, it returns nothing, so the pointer resting there does not focus
+// WindowAtPoint is the window under the point, when it is a normal window of a
+// regular application. The window server says which window a click there would
+// go to. A click goes through mimi's borders, and through the empty part of the
+// window that a visible Dock has over the whole display on macOS 27.3. When a
+// menu, a popover, a tab bar, a floating panel or a system prompt is under the
+// point, WindowAtPoint returns nothing. The pointer there then does not focus
 // the window beneath.
 func WindowAtPoint(point Point) (ListedWindow, bool) {
-	return WindowAmong(WindowList(true), point, os.Getpid(), isStackbar)
-}
+	number := uint32(C.MimiWindowNumberAtPoint(C.double(point.X), C.double(point.Y)))
+	if number == 0 {
+		return ListedWindow{}, false
+	}
 
-// popUpMenuLayer is the window server's layer for an open menu.
-const popUpMenuLayer = 101
-
-// WindowAmong is WindowAtPoint over windows listed front to back. The
-// first window whose frame holds the point decides: a layer 0 window of a
-// regular application is returned, anything else returns nothing. Windows
-// owned by self (mimi's borders), windows with alpha 0, and windows below
-// layer 0 (the desktop) are skipped. A window of self's that solid reports, and an
-// open menu, still count, so the pointer on a tab bar or its menu does not
-// focus the window behind it.
-func WindowAmong(
-	windows []ListedWindow,
-	point Point,
-	self int,
-	solid func(number uint32) bool,
-) (ListedWindow, bool) {
-	for _, win := range windows {
-		own := win.PID == self
-		if (own && !solid(win.Number) && win.Layer != popUpMenuLayer) ||
-			win.Alpha == 0 || win.Layer < 0 {
-			continue
+	for _, win := range WindowList(true) {
+		if win.Number == number {
+			return win, win.Layer == 0 && win.Regular
 		}
-
-		frame := win.Frame
-		if point.X < frame.X || point.X >= frame.X+frame.W || point.Y < frame.Y ||
-			point.Y >= frame.Y+frame.H {
-			continue
-		}
-
-		if own || win.Layer != 0 || !win.Regular {
-			return ListedWindow{}, false
-		}
-
-		return win, true
 	}
 
 	return ListedWindow{}, false
