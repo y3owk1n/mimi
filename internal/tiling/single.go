@@ -79,11 +79,17 @@ func (e *Engine) keepNarrowedLocked(out Output) {
 
 // giveBackWidth gives a window the width limit narrowed the width its layout
 // gave it, in the inputs, as giveBackTaken does for the height of a tab bar. A
-// window the user made wider or narrower since keeps its own. The caller holds
-// the lock.
+// window the user made wider or narrower since keeps its own. A terminal rounds
+// its width to whole characters, so this also compares with the width the engine
+// read back. The caller holds the lock.
 func (e *Engine) giveBackWidth(win *action.WindowEntry) {
 	narrowed, ok := e.narrowed[win.Number]
-	if ok && math.Abs(win.Frame.Width-narrowed.to) <= samePoint {
+	if !ok {
+		return
+	}
+
+	unchanged := func(width float64) bool { return math.Abs(win.Frame.Width-width) <= samePoint }
+	if unchanged(narrowed.to) || unchanged(e.applied[win.Number].Width) {
 		win.Frame.X -= narrowed.side()
 		win.Frame.Width = narrowed.from
 	}

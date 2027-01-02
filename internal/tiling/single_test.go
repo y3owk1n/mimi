@@ -2,6 +2,7 @@ package tiling_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 
 	"github.com/y3owk1n/mimi/internal/action"
@@ -158,5 +159,58 @@ func TestEngine_Pass_LimitsAWindowTheLastLayoutFloated(t *testing.T) {
 
 	if got := desktop.applied[0][0].Frame.Width; got != 600 {
 		t.Fatalf("width = %v, want 600", got)
+	}
+}
+
+// roundingDesktop is a desktop whose windows take a width 5 points under the one
+// asked for, as a terminal does when it rounds to whole characters.
+type roundingDesktop struct{ *fakeDesktop }
+
+func (d roundingDesktop) Apply(frames []action.WindowFrame, animation *action.Animation) error {
+	frames = slices.Clone(frames)
+	for index := range frames {
+		frames[index].Frame.Width -= 5
+	}
+
+	return d.fakeDesktop.Apply(frames, animation)
+}
+
+// TestEngine_Pass_GivesTheWidthBackToAWindowThatRoundsIt pins the same for a
+// terminal, which takes the nearest width of whole characters.
+func TestEngine_Pass_GivesTheWidthBackToAWindowThatRoundsIt(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	desktop := newDesktop()
+	desktop.windows = action.WindowsInfo{Windows: []action.WindowEntry{
+		{Number: 1, PID: 10, App: "A", Frame: action.Frame{Width: 500, Height: 500}},
+	}}
+
+	cfg := enabled(
+		`jq -c '{frames: [{number: 1, frame: {x: 10, y: 20, width: 1000, height: 500}}]}'`,
+	)
+	cfg.SingleMaxWidth = 600
+
+	engine := tiling.New(roundingDesktop{desktop}, nil, nil)
+	engine.Update(cfg, shell)
+
+	err := engine.Pass(ctx, tiling.Event{Kind: created})
+	if err != nil {
+		t.Fatalf("Pass() error = %v", err)
+	}
+
+	// The engine reads the windows back after a pass.
+	engine.Wait()
+
+	desktop.windows.Windows[0].Frame.Height = 400
+
+	inputs, _, err := engine.Preview(ctx, tiling.Event{Kind: tiling.EventPreview})
+	if err != nil {
+		t.Fatalf("Preview() error = %v", err)
+	}
+
+	want := action.Frame{X: 10, Y: 20, Width: 1000, Height: 400}
+	if got := inputs[0].Windows[0].Frame; got != want {
+		t.Errorf("frame = %+v, want %+v", got, want)
 	}
 }
