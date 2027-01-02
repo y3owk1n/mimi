@@ -229,66 +229,86 @@ func TestEngine_Reset_LastsThroughAReconnect(t *testing.T) {
 
 // TestEngine_ChooseLayout_WinsOverTheLayoutBeforeAReconnect pins that a layout
 // chosen right after a display connects again is the one that runs, also when
-// macOS moves the windows back after that.
+// macOS moves the windows back after that, and when mimi restarts in between.
 func TestEngine_ChooseLayout_WinsOverTheLayoutBeforeAReconnect(t *testing.T) {
 	t.Parallel()
 
 	for _, test := range []struct {
-		name  string
-		empty bool
-		want  float64
+		name    string
+		empty   bool
+		restart bool
+		want    float64
 	}{
 		{name: boxesLayout, want: 200},
 		{name: action.LayoutDefault, want: 300},
 		{name: boxesLayout, empty: true, want: 200},
 		{name: action.LayoutDefault, empty: true, want: 300},
+		{name: boxesLayout, empty: true, restart: true, want: 200},
+		{name: action.LayoutDefault, empty: true, restart: true, want: 300},
 	} {
-		t.Run(fmt.Sprintf("%s, empty %t", test.name, test.empty), func(t *testing.T) {
-			t.Parallel()
+		t.Run(
+			fmt.Sprintf("%s, empty %t, restart %t", test.name, test.empty, test.restart),
+			func(t *testing.T) {
+				t.Parallel()
 
-			ctx := context.Background()
-			desktop := newDesktop()
-			desktop.windows = windowsNumbered(1)
-			desktop.spaceIDs = map[uint32]uint64{7: 5000}
-			desktop.allSpaces = []uint64{1, 5000}
+				ctx := context.Background()
+				desktop := newDesktop()
+				desktop.windows = windowsNumbered(1)
+				desktop.spaceIDs = map[uint32]uint64{7: 5000}
+				desktop.allSpaces = []uint64{1, 5000}
 
-			engine := tiling.New(desktop, nil, nil)
-			engine.Update(enabled(filepath.Join(layoutDir(t), rowsLayout+".sh")), shell)
+				cfg := enabled(filepath.Join(layoutDir(t), rowsLayout+".sh"))
+				path := filepath.Join(t.TempDir(), "tiling.json")
 
-			_, err := engine.ChooseLayout(ctx, wideLayout)
-			if err != nil {
-				t.Fatalf("ChooseLayout(%s) error = %v", wideLayout, err)
-			}
+				start := func() *tiling.Engine {
+					engine := tiling.New(desktop, nil, nil)
+					engine.Remember(path, "login")
+					engine.Update(cfg, shell)
 
-			// The engine reads the windows back after a pass.
-			engine.Wait()
+					return engine
+				}
 
-			desktop.displays[0].ID = 8
-			desktop.spaceIDs = map[uint32]uint64{8: 6000}
-			desktop.allSpaces = []uint64{1, 6000}
+				engine := start()
 
-			if test.empty {
-				desktop.windows = windowsNumbered()
-			}
+				_, err := engine.ChooseLayout(ctx, wideLayout)
+				if err != nil {
+					t.Fatalf("ChooseLayout(%s) error = %v", wideLayout, err)
+				}
 
-			_, err = engine.ChooseLayout(ctx, test.name)
-			if err != nil {
-				t.Fatalf("ChooseLayout(%s) error = %v", test.name, err)
-			}
+				// The engine reads the windows back after a pass.
+				engine.Wait()
 
-			engine.Wait()
+				desktop.displays[0].ID = 8
+				desktop.spaceIDs = map[uint32]uint64{8: 6000}
+				desktop.allSpaces = []uint64{1, 6000}
 
-			desktop.windows = windowsNumbered(1)
+				if test.empty {
+					desktop.windows = windowsNumbered()
+				}
 
-			err = engine.Pass(ctx, tiling.Event{Kind: created})
-			if err != nil {
-				t.Fatalf("Pass() error = %v", err)
-			}
+				_, err = engine.ChooseLayout(ctx, test.name)
+				if err != nil {
+					t.Fatalf("ChooseLayout(%s) error = %v", test.name, err)
+				}
 
-			got := desktop.applied[len(desktop.applied)-1][0].Frame.Width
-			if got != test.want {
-				t.Fatalf("width = %v, want %v", got, test.want)
-			}
-		})
+				engine.Wait()
+
+				if test.restart {
+					engine = start()
+				}
+
+				desktop.windows = windowsNumbered(1)
+
+				err = engine.Pass(ctx, tiling.Event{Kind: created})
+				if err != nil {
+					t.Fatalf("Pass() error = %v", err)
+				}
+
+				got := desktop.applied[len(desktop.applied)-1][0].Frame.Width
+				if got != test.want {
+					t.Fatalf("width = %v, want %v", got, test.want)
+				}
+			},
+		)
 	}
 }

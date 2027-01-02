@@ -41,6 +41,8 @@ type saved struct {
 	// layouts of the config at that time.
 	Chosen    map[uint64]string `json:"chosen"`
 	ChosenFor string            `json:"chosenFor"`
+	// Picked is the spaces whose layout the user set, also to default.
+	Picked []uint64 `json:"picked"`
 }
 
 // Remember reads what an earlier daemon saved in the file at path, and saves
@@ -92,6 +94,10 @@ func (e *Engine) Remember(path, session string) {
 		e.unmanaged[number] = true
 	}
 
+	for _, space := range held.Picked {
+		e.picked[space] = true
+	}
+
 	e.chosen, e.chosenFor = held.Chosen, held.ChosenFor
 	e.lastSaved = data
 
@@ -133,6 +139,7 @@ func (e *Engine) savedLocked() saved {
 		Unmanaged: make([]uint32, 0, len(e.unmanaged)),
 		Chosen:    e.chosen,
 		ChosenFor: e.chosenFor,
+		Picked:    slices.Sorted(maps.Keys(e.picked)),
 	}
 
 	for _, key := range e.stateKeysLocked() {
