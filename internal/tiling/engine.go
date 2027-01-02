@@ -331,7 +331,7 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 	e.configLayouts.Store(&cfg)
 
 	wasEnabled, hadLayouts, hadConfig := e.configuredOn, layoutSignature(e.layouts), e.configured
-	hadBar, hadRules := e.layouts.Stackbar, e.layouts.Rules
+	hadBar, hadRules, hadMaxWidth := e.layouts.Stackbar, e.layouts.Rules, e.layouts.SingleMaxWidth
 
 	e.configuredOn = cfg.Enabled
 	if !cfg.Enabled {
@@ -384,11 +384,12 @@ func (e *Engine) Update(cfg config.TilingConfig, shell string) {
 		e.setFailureLocked(nil)
 	}
 
-	// The tab bar's height comes off the windows, and a rule may take one in or
-	// out, so a change to either lays them out again. A pause ends with a pass of
-	// its own.
+	// The tab bar's height comes off the windows, a rule may take one in or out,
+	// and the width limit resizes one, so a change to any lays them out again. A
+	// pause ends with a pass of its own.
 	if !cfg.Enabled || e.paused.Load() ||
 		(wasEnabled && hadLayouts == layoutSignature(cfg) && hadBar == cfg.Stackbar &&
+			hadMaxWidth == cfg.SingleMaxWidth &&
 			reflect.DeepEqual(hadRules, cfg.Rules)) {
 		return
 	}
@@ -827,6 +828,10 @@ func (e *Engine) reduceAll(ctx context.Context, inputs []Input) ([]Output, error
 
 	if cause != nil {
 		return outputs[:failed], cause
+	}
+
+	for index, input := range inputs {
+		limitSingle(input, outputs[index], float64(e.layouts.SingleMaxWidth))
 	}
 
 	return outputs, nil

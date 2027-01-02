@@ -282,6 +282,8 @@ window commands. Print the list on every run.
 mimi never animates a window the user has just dragged, whatever `animate` is,
 so the window does not slide away from the pointer.
 
+When a layout tiles one window and its frame is wider than `tiling.single_max_width`, mimi narrows that frame. The next input has the narrower frame.
+
 ### Target
 
 | Field | Type | Present | Meaning |

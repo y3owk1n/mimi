@@ -162,6 +162,7 @@ layout = "~/.config/mimi/tiling/bsp.py"
 | `layout` | None | The command line that runs the layout, through `settings.hook_shell` |
 | `layout_mode` | `"oneshot"` | `oneshot` or `resident`, see [layout_mode](#layout_mode) |
 | `gap` | The macOS tiled-window margin | Points between windows and at the edges of the display |
+| `single_max_width` | `0` | The widest a window gets when it is tiled alone on a display, in points. mimi centers it in the frame the layout gave it. `0` is no limit |
 | `debounce_ms` | `100` | How long windows have to rest before the layout runs |
 | `timeout_secs` | `5` | Kill a layout that runs longer |
 | `command_timeout_secs` | `1` | Kill a `before` or `after` line of the layout that runs longer |

@@ -110,6 +110,9 @@ type TilingConfig struct {
 	// setting resize_window honors; set, it replaces that setting for
 	// layouts, 0 included.
 	Gap *int `json:"gap" toml:"gap"`
+	// SingleMaxWidth is the widest a window tiled alone gets, in points. 0 is
+	// no limit.
+	SingleMaxWidth int `json:"singleMaxWidth" toml:"single_max_width"`
 	// Animation is how the frames a layout returns move into place.
 	Animation AnimationConfig `json:"animation" toml:"animation"`
 	// Dropzone shows, while the user drags a window, where the layout would

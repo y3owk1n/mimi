@@ -66,6 +66,8 @@ curl -fsSL "https://raw.githubusercontent.com/y3owk1n/mimi/${tag:-main}/docs/TIL
 
    `layout` is a command line, so arguments work, as in `master-stack.py 0.6`.
    The gap comes from `tiling.gap`, or from the macOS margin without it.
+   On a wide display, `tiling.single_max_width` limits a window tiled alone,
+   when `mimi config validate` accepts the key.
 
 4. **Choose what floats.** Ask which apps to leave alone, and write one
    `[[tiling.rules]]` entry for each, with `bundle_id` and `manage = false`.
