@@ -79,8 +79,9 @@ A pause keeps everything the layout remembers, and a config reload does not end
 it. Resuming puts the windows back. Restarting the daemon ends a pause.
 `on_tiling_changed` runs a command at each change.
 
-A layout you switched to with `mimi tiling layout` ends when the daemon
-restarts, as a pause does. A reload that names other layouts ends it too.
+A restart of the daemon keeps what each layout remembers, the floating windows,
+and the layouts you switched to with `mimi tiling layout`. They end when you log
+out. A switched layout also ends when a reload names other layouts.
 
 ## When a layout breaks
 

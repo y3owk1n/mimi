@@ -92,7 +92,7 @@ mimi tiling layout next       # the next one
 mimi tiling layout default    # back to the one in the config
 ```
 
-**Layout** in the menu bar menu does the same. Each layout remembers its own state for each space, so going back picks up where you left it. The switch lasts until the daemon restarts.
+**Layout** in the menu bar menu does the same. Each layout remembers its own state for each space, so going back picks up where you left it. mimi keeps the state and the switch when it restarts, until you log out.
 
 The gap between windows is the macOS tiled-window margin, unless you set `tiling.gap`. Tiled windows then line up with the ones you place with `mimi action resize_window`.
 

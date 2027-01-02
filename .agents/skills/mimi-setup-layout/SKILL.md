@@ -106,8 +106,9 @@ curl -fsSL "https://raw.githubusercontent.com/y3owk1n/mimi/${tag:-main}/docs/TIL
 ## Change an existing setup
 
 **Try another layout.** `mimi tiling layout stacked` switches the space in
-front until the daemon restarts, and `mimi tiling layout default` goes back. An
-older mimi has no such command.
+front until the user logs out, and `mimi tiling layout default` goes back. In
+v0.24.0 and earlier, the switch ends when the daemon restarts. An older mimi has
+no such command.
 
 **Switch for good.** Change `layout` and save. mimi keeps the state of each
 layout apart, so there is nothing to reset.

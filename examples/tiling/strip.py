@@ -81,8 +81,8 @@ PEEK = 4
 # leftmost first, each in a column of its own beside the app's others.
 # Everything else opens right of the focused column. Only
 # a new window is placed this way: move, consume, expel, and dragging still
-# rearrange what is there, and that order stays. On startup and reload every
-# window is new, so the strip comes up in this order.
+# rearrange what is there, and that order stays. With no state, as after a login
+# or mimi tiling reset, every window is new, so the strip comes up in this order.
 PRIORITY = []  # e.g. ["com.apple.Terminal", "com.apple.Safari"]
 # {number: (width, height)} for the windows that refuse a smaller size, set
 # from the input once it is read. A column is at least as wide as its

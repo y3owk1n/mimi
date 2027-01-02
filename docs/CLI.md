@@ -523,7 +523,7 @@ mimi tiling layout next       # the next one, by name
 mimi tiling layout default    # back to the one in the config
 ```
 
-You can switch to every layout in the config, and to the other scripts beside them that you can run. The switch lasts until the daemon restarts or the config names other layouts. To keep it, change `layout` or add a [`[[tiling.layouts]]`](CONFIGURATION.md#a-layout-per-display-or-space) entry.
+You can switch to every layout in the config, and to the other scripts beside them that you can run. The switch lasts until you log out or the config names other layouts. To keep it, change `layout` or add a [`[[tiling.layouts]]`](CONFIGURATION.md#a-layout-per-display-or-space) entry.
 
 With no name, it prints the layouts. `commands` is what `mimi tiling cmd` can send to the current one:
 
@@ -606,7 +606,7 @@ mimi tiling reset          # the spaces in front
 mimi tiling reset --all    # every space
 ```
 
-Use it when the layout no longer matches the windows, or when an update let an app's windows get smaller. No window moves until the next event, or until you run `mimi tiling relayout`.
+Use it when the layout no longer matches the windows, or when an update let an app's windows get smaller. A restart of the daemon forgets only the minimum sizes. No window moves until the next event, or until you run `mimi tiling relayout`.
 
 ---
 

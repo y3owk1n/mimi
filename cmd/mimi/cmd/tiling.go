@@ -166,8 +166,7 @@ the engine has learned.
 
 This is the way out of a layout whose state has gone wrong: a tree that no
 longer matches the windows, a master that is not there, or a minimum an
-application no longer has. Restarting the daemon does the same thing to every
-display at once, which is rarely what is wanted.
+application no longer has. Restarting the daemon keeps the state.
 
 It prints how many spaces it forgot. Nothing is laid out by this; the next
 event runs the layout, or mimi tiling relayout does it now. It needs a running
@@ -291,7 +290,7 @@ space keeps the one it has.
 
 The layouts are the ones the config names and the other scripts beside them that
 you can run. "mimi tiling init" puts some there. mimi does not change the config.
-The switch lasts until the daemon restarts or the config names other layouts.
+The switch lasts until you log out or the config names other layouts.
 
 With no name, it prints the layouts as one line of JSON:
 

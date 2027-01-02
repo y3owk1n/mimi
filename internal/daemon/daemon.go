@@ -488,6 +488,10 @@ func setupEventPipeline(
 	hookSub := bus.SubscribeNamed("hooks", hookSubBufSize, reg.KindFilter())
 
 	parts := newEngines(serialize, logger)
+	parts.tiler.Remember(
+		filepath.Join(filepath.Dir(cfg.Settings.PIDFile), "tiling.json"),
+		native.LoginSession(),
+	)
 	parts.update(cfg, accessibilityGranted)
 
 	// An engine's filter admits nothing while the engine is off, so a
