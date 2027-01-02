@@ -308,6 +308,16 @@ func (d *nativeDesktop) ReopenApplication(pid int) error {
 	return native.ReopenApplication(pid)
 }
 
+// HideApplication hides an application, as Command-H does.
+func (d *nativeDesktop) HideApplication(pid int) error {
+	return native.HideApplication(pid)
+}
+
+// ShowOnEverySpace puts an application's windows on every space.
+func (d *nativeDesktop) ShowOnEverySpace(pid int) error {
+	return native.ShowOnEverySpace(pid)
+}
+
 // FrontWindow returns the window in front as the window server lists it.
 func (d *nativeDesktop) FrontWindow() (Window, geometry.Rect, error) {
 	front, found := native.FrontWindow()

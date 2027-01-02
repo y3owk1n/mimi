@@ -62,6 +62,7 @@ fake assumes.
 | ------ | --- |
 | `focus_window` | Accessibility (`AXUIElement`). With `--number` for a window on another space, SkyLight to find its space and the `space` gesture first, as `focus_app` does |
 | `focus_app` | `NSRunningApplication` to find the app, private SkyLight for its real windows and their spaces (`SLSCopyWindowsWithOptionsAndTags`, `SLSCopySpacesForWindows`), the `space` gesture, then Accessibility to raise. An app with no window is reopened through `NSWorkspace` |
+| `toggle_app` | Private SkyLight to put the app on every space (`SLSProcessAssignToAllSpaces`), then `NSWorkspace` to reopen it. `NSRunningApplication` hides it |
 | `space` | Synthetic dock-swipe gesture via `CGEvent`, or the Switch to Desktop N symbolic hotkey while the left mouse button is down |
 | `move_window_to_space` | Up to macOS 27.2, private SkyLight: `SLSBridgedMoveWindowsToManagedSpaceOperation` run through `SLSPerformAsynchronousBridgedWindowManagementOperation`, falling back to `SLSMoveWindowsToManagedSpace`. On 27.3 WindowManager rejects both for another app's window. There a window that is its app's only one moves with `SLSProcessAssignToSpace`, which mimi sets and then clears. The Dock carries any other window. `CoreDockSendDragWindowMessage` makes the Dock hold it while the Switch to Desktop N, Move left a space, or Move right a space symbolic hotkey switches spaces. `--whole-app` always uses `SLSProcessAssignToSpace`. With `--follow`, the `space` gesture and an Accessibility raise |
 | `move_window_to_display` | Accessibility (`AXUIElement`), `NSScreen` for the display list, `SLSSetActiveMenuBarDisplayIdentifier` to activate the target display |
@@ -172,7 +173,7 @@ The executor matches events against configured hooks, applies the `app`, `bundle
 cmd/mimi/           CLI entry point and commands
 cmd/genman/         Man page generator (just genman)
 internal/
-  action/           Action dispatch (focus_window, focus_app, space,
+  action/           Action dispatch (focus_window, focus_app, toggle_app, space,
                     move_window_to_space, focus_display,
                     move_window_to_display, resize_window, move_window,
                     maximize_window, float_window, apply_frames,

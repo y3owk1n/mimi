@@ -23,6 +23,7 @@ const (
 
 	NameMoveWindowToDisplay Name = "move_window_to_display"
 	NameFocusApp            Name = "focus_app"
+	NameToggleApp           Name = "toggle_app"
 	NameApplyFrames         Name = "apply_frames"
 	NameTiling              Name = "tiling"
 	NameFocusDisplay        Name = "focus_display"

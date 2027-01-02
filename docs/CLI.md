@@ -4,7 +4,7 @@ Every command, flag, and output. `mimi <command> --help` and `man mimi-<command>
 
 - [Global flags](#global-flags)
 - [Actions](#actions). Change the desktop once, now.
-  - [Focus](#focus): `focus_window`, `focus_app`, `focus_display`
+  - [Focus](#focus): `focus_window`, `focus_app`, `toggle_app`, `focus_display`
   - [Place a window](#place-a-window): `resize_window`, `move_window`, `maximize_window`, `float_window`, `apply_frames`
   - [Close, minimize, and full screen](#close-minimize-and-full-screen): `close_window`, `minimize_window`, `unminimize_window`, `fullscreen_window`
   - [Spaces and displays](#spaces-and-displays): `space`, `move_window_to_space`, `move_window_to_display`
@@ -114,6 +114,22 @@ notify = ["/Users/me/.local/bin/agent-waiting"]
 ```
 
 The terminal takes the keyboard when it comes forward, even while you type in another app.
+
+#### `mimi action toggle_app <name|bundle-id>`
+
+Show an app on every space and bring it to the front, or hide it when it is in front. One hotkey then opens a terminal or a notes window wherever you are, and hides it again.
+
+```bash
+mimi action toggle_app Ghostty
+mimi action toggle_app Ghostty || open -a Ghostty    # start it when it is not running
+```
+
+- It applies to every window of the app, and to the ones it opens later.
+- An app with no window opens one, also when the app is in front.
+- The space in front does not change. The one exception is a full-screen space, which macOS leaves to show the app.
+- With more than one display, the app stays on the display it is on.
+- The app stays on every space until it quits. To end that sooner, bring the app to the front and run `mimi action move_window_to_space 1 --whole-app`.
+- A layout tiles the app on every space. To keep it floating, add a [rule](CONFIGURATION.md#rules) with `manage = false`.
 
 #### `mimi action focus_display <number|next|prev>`
 

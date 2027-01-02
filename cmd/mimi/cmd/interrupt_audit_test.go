@@ -91,6 +91,11 @@ var interruptAudit = []auditEntry{
 	audited("action focus_app", interruptRunsOn,
 		"as space when the window is on another space, the same dock swipe; "+
 			"otherwise as focus_window, an activation that runs to completion"),
+	audited(
+		"action toggle_app",
+		interruptRunsOn,
+		"as focus_app with no window: the SkyLight call, the hide and the reopen run to completion",
+	),
 	audited("action space", interruptRunsOn,
 		"as focus_window, and the direct path's synthetic dock swipe "+
 			"pumps the run loop for a stretch proportional to the spaces it "+

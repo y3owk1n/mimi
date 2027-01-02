@@ -26,6 +26,7 @@ Examples:
   mimi action move_window left
   mimi action maximize_window
   mimi action focus_app Safari
+  mimi action toggle_app Ghostty
   mimi action space 1
   mimi action space next
   mimi action space prev
@@ -48,6 +49,7 @@ Examples:
 
 	cmd.AddCommand(buildFocusWindowCommand(state))
 	cmd.AddCommand(buildFocusAppCommand(state))
+	cmd.AddCommand(buildToggleAppCommand(state))
 	cmd.AddCommand(buildSpaceCommand(state))
 	cmd.AddCommand(buildMoveWindowToSpaceCommand(state))
 	cmd.AddCommand(buildMoveWindowToDisplayCommand(state))
@@ -113,7 +115,7 @@ Examples:
   mimi action fullscreen_window --number 4242`))
 	cmd.AddCommand(buildApplyFramesCommand(state))
 
-	listUnder(cmd, "Focus", "focus_window", "focus_app", "focus_display")
+	listUnder(cmd, "Focus", "focus_window", "focus_app", "toggle_app", "focus_display")
 	listUnder(cmd, "Place a window",
 		"move_window", "resize_window", "maximize_window", "float_window", "apply_frames")
 	listUnder(cmd, "Close, minimize and full screen",
@@ -304,7 +306,7 @@ The application has to be running; pair with open for the other case:
 Examples:
   mimi action focus_app Safari
   mimi action focus_app com.apple.Safari`,
-		Args: validateFocusAppArg,
+		Args: validateAppArg(action.NameFocusApp),
 		RunE: func(cobraCmd *cobra.Command, args []string) error {
 			focusCmd, err := action.NewFocusAppCommand(args)
 			if err != nil {
@@ -312,6 +314,42 @@ Examples:
 			}
 
 			return state.runAction(cobraCmd, focusCmd)
+		},
+	}
+}
+
+func buildToggleAppCommand(state *cliState) *cobra.Command {
+	return &cobra.Command{
+		Use:   "toggle_app <name|bundle-id>",
+		Short: "Show an application on every space, or hide it when it is in front",
+		Long: `Show an application on every space and bring it to the front, or hide it when it
+is in front. One hotkey then opens a terminal or a notes window wherever you
+are, and hides it again. The space in front does not change, except that
+macOS leaves a full-screen space to show the application.
+
+Every window of the application is on every space of its display, and so is a
+window it opens later. That lasts until the application quits. To end it
+sooner, bring the application to the front and move it to one space:
+  mimi action move_window_to_space 1 --whole-app
+
+The application is named by its name (case does not matter) or its bundle
+identifier, and has to be running. Pair with open for the other case:
+  mimi action toggle_app Ghostty || open -a Ghostty
+
+A layout tiles the application on every space, unless a rule in
+[[tiling.rules]] leaves it out with manage = false.
+
+Examples:
+  mimi action toggle_app Ghostty
+  mimi action toggle_app com.apple.Notes`,
+		Args: validateAppArg(action.NameToggleApp),
+		RunE: func(cobraCmd *cobra.Command, args []string) error {
+			toggleCmd, err := action.NewToggleAppCommand(args)
+			if err != nil {
+				return err
+			}
+
+			return state.runAction(cobraCmd, toggleCmd)
 		},
 	}
 }
@@ -839,13 +877,15 @@ func validateSpaceArg(name action.Name) cobra.PositionalArgs {
 	}
 }
 
-// validateFocusAppArg is validateSpaceArg for focus_app: cobra rejects the
-// argument before RunE runs, with action.ParseFocusAppArg as the rule, which
-// is the rule the constructor in RunE calls.
-func validateFocusAppArg(_ *cobra.Command, args []string) error {
-	_, err := action.ParseFocusAppArg(args)
+// validateAppArg is validateSpaceArg for focus_app and toggle_app: cobra rejects
+// the argument before RunE runs, with action.ParseAppArg as the rule, which is
+// the rule the constructors in RunE call.
+func validateAppArg(name action.Name) cobra.PositionalArgs {
+	return func(_ *cobra.Command, args []string) error {
+		_, err := action.ParseAppArg(name, args)
 
-	return err
+		return err
+	}
 }
 
 // validateDisplayArg is validateSpaceArg for move_window_to_display: cobra

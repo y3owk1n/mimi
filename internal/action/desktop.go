@@ -202,6 +202,13 @@ type Desktop interface {
 	// application with no window opens one and comes to the front.
 	ReopenApplication(pid int) error
 
+	// HideApplication hides an application, as Command-H does.
+	HideApplication(pid int) error
+
+	// ShowOnEverySpace puts an application's windows on every space of their
+	// display, and the ones it opens later too.
+	ShowOnEverySpace(pid int) error
+
 	// MissionControlActive reports whether Mission Control or App Expose is
 	// open, which is the state the space actions refuse to run in.
 	MissionControlActive() bool

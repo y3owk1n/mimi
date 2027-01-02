@@ -40,6 +40,7 @@ type Command struct {
 	FocusDisplay        DisplayArg            `json:"focusDisplay,omitzero"`
 	ResizeWindow        ResizeWindowArgs      `json:"resizeWindow,omitzero"`
 	FocusApp            FocusAppArgs          `json:"focusApp,omitzero"`
+	ToggleApp           ToggleAppArgs         `json:"toggleApp,omitzero"`
 	ApplyFrames         ApplyFramesArgs       `json:"applyFrames,omitzero"`
 	Tiling              TilingArgs            `json:"tiling,omitzero"`
 	// Window is the payload of close_window, minimize_window and
@@ -85,11 +86,17 @@ type FocusAppArgs struct {
 	App string `json:"app"`
 }
 
+// ToggleAppArgs is toggle_app's typed payload: the application, as a bundle
+// identifier or a name.
+type ToggleAppArgs struct {
+	App string `json:"app"`
+}
+
 // NewFocusAppCommand builds focus_app's command from the one positional
-// argument the action takes. The rule is ParseFocusAppArg's, called rather
-// than restated.
+// argument the action takes. The rule is ParseAppArg's, called rather than
+// restated.
 func NewFocusAppCommand(args []string) (Command, error) {
-	app, err := ParseFocusAppArg(args)
+	app, err := ParseAppArg(NameFocusApp, args)
 	if err != nil {
 		return Command{}, err
 	}
@@ -97,22 +104,33 @@ func NewFocusAppCommand(args []string) (Command, error) {
 	return Command{Name: NameFocusApp, FocusApp: FocusAppArgs{App: app}}, nil
 }
 
-// ParseFocusAppArg is the only place focus_app's argument is read: exactly one,
-// naming an application by bundle identifier or name, with surrounding
-// whitespace not part of the name. It runs validateFocusAppArgs on what it
-// read, the check ExecuteCommand applies to a payload off the socket, so the
+// NewToggleAppCommand is NewFocusAppCommand for toggle_app.
+func NewToggleAppCommand(args []string) (Command, error) {
+	app, err := ParseAppArg(NameToggleApp, args)
+	if err != nil {
+		return Command{}, err
+	}
+
+	return Command{Name: NameToggleApp, ToggleApp: ToggleAppArgs{App: app}}, nil
+}
+
+// ParseAppArg is the only place the argument of focus_app and toggle_app is
+// read: exactly one, naming an application by bundle identifier or name, with
+// surrounding whitespace not part of the name. It runs validateAppName on what
+// it read, the check ExecuteCommand applies to a payload off the socket, so the
 // two cannot disagree about what names an application.
-func ParseFocusAppArg(args []string) (string, error) {
+func ParseAppArg(name Name, args []string) (string, error) {
 	if len(args) != 1 {
-		return "", derrors.New(
+		return "", derrors.Newf(
 			derrors.CodeInvalidInput,
-			"focus_app requires exactly one argument: an application name or bundle identifier",
+			"%s requires exactly one argument: an application name or bundle identifier",
+			name,
 		)
 	}
 
 	app := strings.TrimSpace(args[0])
 
-	err := validateFocusAppArgs(FocusAppArgs{App: app})
+	err := validateAppName(name, app)
 	if err != nil {
 		return "", err
 	}
@@ -120,13 +138,14 @@ func ParseFocusAppArg(args []string) (string, error) {
 	return app, nil
 }
 
-// validateFocusAppArgs holds focus_app's one payload rule: the application
-// has to be named.
-func validateFocusAppArgs(args FocusAppArgs) error {
-	if strings.TrimSpace(args.App) == "" {
-		return derrors.New(
+// validateAppName holds the one payload rule of focus_app and toggle_app: the
+// application has to be named.
+func validateAppName(name Name, app string) error {
+	if strings.TrimSpace(app) == "" {
+		return derrors.Newf(
 			derrors.CodeInvalidInput,
-			"focus_app argument cannot be empty: give an application name or bundle identifier",
+			"%s argument cannot be empty: give an application name or bundle identifier",
+			name,
 		)
 	}
 
@@ -826,12 +845,19 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 	case NameFocusDisplay:
 		return e.FocusDisplay(cmd.FocusDisplay)
 	case NameFocusApp:
-		err := validateFocusAppArgs(cmd.FocusApp)
+		err := validateAppName(NameFocusApp, cmd.FocusApp.App)
 		if err != nil {
 			return err
 		}
 
 		return e.FocusApp(cmd.FocusApp.App)
+	case NameToggleApp:
+		err := validateAppName(NameToggleApp, cmd.ToggleApp.App)
+		if err != nil {
+			return err
+		}
+
+		return e.ToggleApp(cmd.ToggleApp.App)
 	case NameResizeWindow:
 		if cmd.ResizeWindow.restores() {
 			err := validateRestore(cmd.ResizeWindow)
@@ -909,7 +935,7 @@ func (e *Executor) ExecuteCommand(cmd Command) error {
 	default:
 		return derrors.Newf(
 			derrors.CodeInvalidInput,
-			"unknown action %q (supported: focus_window, focus_app, space, move_window_to_space, move_window_to_display, focus_display, resize_window, move_window, maximize_window, float_window, close_window, minimize_window, unminimize_window, fullscreen_window, apply_frames, tiling, status, events)",
+			"unknown action %q (supported: focus_window, focus_app, toggle_app, space, move_window_to_space, move_window_to_display, focus_display, resize_window, move_window, maximize_window, float_window, close_window, minimize_window, unminimize_window, fullscreen_window, apply_frames, tiling, status, events)",
 			cmd.Name,
 		)
 	}
