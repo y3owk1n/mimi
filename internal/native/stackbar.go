@@ -99,11 +99,6 @@ func goStackTabEvent(kind C.int, number, into C.uint32_t, index C.int, x, y C.do
 	}
 }
 
-// isStackbar reports whether window number is one of the tab bars.
-func isStackbar(number uint32) bool {
-	return bool(C.MimiIsStackbar(C.uint32_t(number)))
-}
-
 // SyncStackbars shows exactly these tab bars on the spaces in front. Passing
 // none takes every one there off screen.
 func SyncStackbars(bars []Stackbar, motion StackbarMotion) {

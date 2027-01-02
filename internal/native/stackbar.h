@@ -60,7 +60,4 @@ void MimiStackbarsSync(const MimiStackbar *bars, int count, const MimiStackTab *
 /// Take every tab bar down, on every space.
 void MimiStackbarsClear(void);
 
-/// Whether window number is one of the tab bars. Safe from any thread.
-bool MimiIsStackbar(uint32_t number);
-
 #endif  // MIMI_STACKBAR_H
