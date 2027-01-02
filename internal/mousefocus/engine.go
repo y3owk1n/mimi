@@ -134,21 +134,17 @@ func (e *Engine) settle(point native.Point) {
 	e.last = window.Number
 	e.mu.Unlock()
 
-	if !crossed {
-		return
-	}
-
-	front, found := e.desktop.Frontmost()
-	if found && (front.Number == window.Number || hides(window, front)) {
+	if !crossed || e.keepsFocus(window) {
 		return
 	}
 
 	// The focus waits behind any running action. An action that switches
 	// spaces can put another window under the pointer before the focus runs.
-	// Focusing the old window would then switch back to its space.
+	// Focusing the old window would then switch back to its space. An action can
+	// also focus a small window that the one under the pointer would hide.
 	err := e.serialize(func() error {
 		under, found := e.desktop.WindowAt(point)
-		if !found || under.Number != window.Number {
+		if !found || under.Number != window.Number || e.keepsFocus(under) {
 			return nil
 		}
 
@@ -157,6 +153,15 @@ func (e *Engine) settle(point native.Point) {
 	if err != nil {
 		e.logger.Debugw("focus failed", "window", window.Number, "err", err)
 	}
+}
+
+// keepsFocus reports whether the focus stays where it is while the pointer is
+// over window. It does when window already has the focus, and when raising window
+// would hide the one that has the focus.
+func (e *Engine) keepsFocus(window native.ListedWindow) bool {
+	front, found := e.desktop.Frontmost()
+
+	return found && (front.Number == window.Number || hides(window, front))
 }
 
 // hides reports whether raising window would hide all of front. That is so when

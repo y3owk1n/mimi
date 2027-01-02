@@ -236,6 +236,39 @@ func TestEngine_SkipsAFocusWhoseWindowLeftThePointerWhileQueued(t *testing.T) {
 	}
 }
 
+func TestEngine_SkipsAFocusThatWouldHideAWindowFocusedWhileQueued(t *testing.T) {
+	t.Parallel()
+
+	desktop := &fakeDesktop{front: 1}
+
+	// An action ahead in the queue focuses window 3, which is inside the
+	// window under the pointer.
+	serialize := func(fn func() error) error {
+		desktop.mu.Lock()
+		desktop.front = 3
+		desktop.mu.Unlock()
+
+		return fn()
+	}
+
+	engine := mousefocus.New(desktop.desktop(), serialize, nil)
+	engine.Update(config.MouseConfig{FocusFollowsMouse: true})
+
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	moves := make(chan native.Point, 1)
+	go engine.Run(ctx, moves)
+
+	moves <- native.Point{X: 700, Y: 400}
+
+	time.Sleep(120 * time.Millisecond)
+
+	if got := desktop.focusedWindows(); len(got) != 0 {
+		t.Fatalf("focused = %v, want none", got)
+	}
+}
+
 func TestEngine_Update_StartsAndStopsThePointerTap(t *testing.T) {
 	t.Parallel()
 
